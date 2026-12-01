@@ -226,7 +226,8 @@ contracts, architecture, checks and tests in Prompt Studio. The video has chapte
 - [Remote control over WebSocket](docs/remote-control.md) — the protocol behind the CLI and MCP server: trust
   model, tab targeting, errors, limits.
 - [Screen map](docs/navigation-map.md) — every screen and dialog, and the component that owns it.
-- [Development](docs/development.md) — repository layout, tests, and releases.
+- [Development](docs/development.md) — repository layout and checks.
+- [Publishing](docs/publishing.md) — npm OIDC setup, staged approval, release recovery, and Docker publication.
 
 ## Security model
 
