@@ -9,6 +9,9 @@ agent works, so you can review the result and ask for the next change.
 
 ## How it fits together
 
+For the design method and the project format that external tools can generate, see
+[Prompt design principles and compatibility](prompt-design-principles.md).
+
 ```
  you ──chat──▶ AI agent (Claude Code, Codex, …)
                   │  MCP tools

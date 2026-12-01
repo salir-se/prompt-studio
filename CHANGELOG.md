@@ -13,6 +13,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Standalone prompt design principles and compatibility guide for other tools and projects, linked from the main README.
 - MCP agents can list saved suites, opt in to running tests or comparing Git tags, and read per-case results shared with Evaluations (#9).
 - MCP clients can read live editor resources and subscribe over stdio to updates for documents, sections, findings, and recent actions (#10).
 - Section tools for agents (#6): the MCP tools `list_sections`, `read_section`, `edit_section`, `insert_section`,
