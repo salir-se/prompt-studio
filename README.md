@@ -5,6 +5,9 @@ prompt engineering. Your coding agent (Claude Code, Codex, or any MCP client) co
 Studio's MCP server; Prompt Studio shows the result live in your browser: the prompt's sections as a graph,
 its variables, its input and output contracts, and its checks. You review the structure and logic, run and
 test the prompt, and tell the agent what to verify or change next.
+[Watch the 2-minute demo on YouTube](https://www.youtube.com/watch?v=YQs3bQgl55w).
+
+[![Watch: let your AI agent build prompts while you watch (2 min)](https://img.youtube.com/vi/YQs3bQgl55w/hqdefault.jpg)](https://www.youtube.com/watch?v=YQs3bQgl55w)
 
 It runs on your computer, keeps every prompt in Git, and shares nothing until you open a pull request.
 Free and open source under Apache-2.0.
@@ -189,8 +192,6 @@ A project is any folder, usually a Git repository, that contains `prompts/<id>.m
 `skills/<name>/SKILL.md` files. See the [user guide](docs/user-guide.md) for every workflow and its limits.
 
 ## Video tour
-
-[![Watch: let your AI agent build prompts while you watch (2 min)](https://img.youtube.com/vi/YQs3bQgl55w/hqdefault.jpg)](https://www.youtube.com/watch?v=YQs3bQgl55w)
 
 **[Watch the 2-minute tour on YouTube](https://www.youtube.com/watch?v=YQs3bQgl55w).** An AI agent edits a prompt through MCP
 while Prompt Studio shows each change live; then the prompt is run, tested, versioned and shared. The video is recorded
