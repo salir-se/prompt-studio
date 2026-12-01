@@ -3,7 +3,7 @@
  * Smoke-boots the packed `@salir/prompt-studio` npm tarball under Bun before the
  * publish workflow lets it near the registry (ADR-204 amendment 2026-09-15).
  *
- * The publish workflow runs this between `bun pm pack` and `bun publish`. The Dockerfile history
+ * The publish workflow runs this between `bun pm pack` and `npm publish`. The Dockerfile history
  * (infra/docker/prompt-studio.Dockerfile's boot-crash war stories) is exactly why: a package
  * that assembles cleanly can still fail at BOOT on the first unresolved module. This script
  * asserts the properties a `bunx` user depends on, end to end, against the real tarball:

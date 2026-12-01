@@ -44,7 +44,7 @@ describe('buildPackageJson', () => {
     expect(manifest.name).toBe('@salir/prompt-studio');
   });
 
-  it('publishes publicly to npmjs (no provenance flag: bun publish has none)', () => {
+  it('publishes publicly to npmjs with registry authentication handled by the release workflow', () => {
     expect(NPM_PUBLIC_REGISTRY).toBe('https://registry.npmjs.org');
     expect(manifest.publishConfig).toEqual({ registry: NPM_PUBLIC_REGISTRY, access: 'public' });
   });

@@ -53,15 +53,8 @@ skip or a fallback do not count as that test.
 
 ## Releases
 
-1. Update `CHANGELOG.md` and the version in `package.json`.
-2. Push a tag `vX.Y.Z`. The `release` workflow runs the checks, compiles the four binaries, writes
-   `latest.json` with SHA-256 checksums, creates the GitHub Release, pushes the multi-arch Docker image to
-   `ghcr.io/salir-se/prompt-studio` (`X.Y.Z` and `latest`) and, when the `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`
-   secrets are set, the same image to Docker Hub as `salirse/prompt-studio`, and publishes the npm package with `bun publish` (when
-   the `NPM_TOKEN` secret is set; `bun publish` cannot produce npm provenance, so releases carry none).
-
-Docker Hub secrets: `DOCKERHUB_USERNAME` is `salirse`; `DOCKERHUB_TOKEN` is a Docker Hub personal access token
-with **Read & Write** scope. Docker Hub creates the public repository `salirse/prompt-studio` on the first push.
+See [Publishing Prompt Studio](publishing.md) for npm trusted publisher setup, stable releases, staged
+approval, existing-tag recovery, Docker credentials, and publication verification.
 
 Build and try the image locally:
 
@@ -111,7 +104,7 @@ command works as usual.
 
 | Variable | Purpose |
 |---|---|
-| `NPM_PUBLISH_TOKEN` | npmjs.com token of the `salir-se` account (admin of the `salir` npm organization) for publishing `@salir/prompt-studio`. |
+| `NPM_PUBLISH_TOKEN` | Legacy local npm credential; automated releases use OIDC trusted publishing. |
 | `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` | Docker Hub account `salirse` and its personal access token (Read & Write) for pushing `salirse/prompt-studio`. The release workflow reads the same values from GitHub secrets of the same names. |
 
 To use the secrets, a maintainer:
@@ -120,16 +113,9 @@ To use the secrets, a maintainer:
 2. Places the age private key at `.secrets/mise-age.txt` (gitignored; mode `0600`). Never commit it; the
    content guard rejects any file containing an age secret key.
 3. Enters the folder in a shell where mise is active (`eval "$(mise activate bash)"`). mise then exports
-   `NPM_PUBLISH_TOKEN` and `NPM_CONFIG_TOKEN` (the name `bun publish` reads), and clears them when you leave.
-   A pre-release publish (the npm account requires a one-time code):
+   the decrypted local credentials and clears them when you leave. Automated npm publication uses OIDC.
+   See the [staged publishing procedure](publishing.md#stage-a-package-for-human-approval) for local candidates.
+   Without shell activation, prefix commands needing the local secrets with `mise exec --`.
 
-   ```bash
-   bun run build:npm-package -- --version 1.2.0-rc.1
-   cd .output/prompt-studio-npm/package
-   bun publish --tag next --otp=<code>
-   ```
-
-   Without shell activation, prefix commands with `mise exec --`.
-
-Edit secrets with `mise exec -- sops edit .env.secrets.json`. CI does not read this file; the release workflow
-is moving to npm trusted publishing.
+Edit secrets with `mise exec -- sops edit .env.secrets.json`. CI does not read this file; npm publication uses
+trusted publishing. Retire legacy local credentials after the OIDC publisher has been verified.

@@ -5,6 +5,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A standalone publishing guide covering npm OIDC setup, staged approval, release recovery, Docker credentials, and publication verification.
+
+### Changed
+
+- npm releases use trusted publishing (OIDC) on GitHub-hosted runners, independently of Docker publication. An existing tag can be published through a manual recovery run without moving it.
+
 ## [1.2.1] - 2026-12-01
 
 ### Changed
@@ -12,8 +20,7 @@ All notable changes to this project are documented here. The format follows
 - The README opens with a YouTube demo link and clickable video preview before the setup instructions.
 - Prompt and skill Markdown stays clean for copy/paste. Designs and configuration are stored in adjacent `.design.json` files; legacy embedded metadata migrates in Studio's isolated project copy.
 - Bun is the only supported runtime. The npm package `@salir/prompt-studio` now requires Bun 1.4.4 or newer
-  (`engines.bun`), its launchers run under `bun`, and it is published with `bun publish`, which cannot produce npm
-  provenance attestations, so new releases carry none. Run it with `bunx @salir/prompt-studio`.
+  (`engines.bun`) and its launchers run under `bun`. Run it with `bunx @salir/prompt-studio`.
 
 ### Added
 
