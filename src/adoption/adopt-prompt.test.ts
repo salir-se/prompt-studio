@@ -27,7 +27,7 @@ describe('adopt existing source', () => {
       'skills/summary/SKILL.md',
       'skills/summary/references/rules.md',
     ]);
-    const stored = readWorkspacePrompt(result.documents[0].text)!;
+    const stored = readWorkspacePrompt(result.documents[0].text, result.documents[0].designText)!;
     expect(stored.text).toBe(text);
     expect(stored.design.sectionDesigns).toHaveLength(2);
     expect(stored.design.verificationProfiles).toHaveLength(3);

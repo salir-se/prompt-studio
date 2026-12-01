@@ -89,18 +89,24 @@ it('authors and structures a generic prompt, preserves cancelled navigation, and
     await browserExpect(writer).toHaveValue(text);
     await page.getByRole('button', { name: 'Apply changes', exact: true }).click();
     await browserExpect(page.getByText('All writing changes applied', { exact: false })).toBeVisible();
-    const savedPrompt = async () =>
+    const savedDocument = async () =>
       page.evaluate(async () => {
         const token = document.querySelector('meta[name="studio-token"]')?.getAttribute('content') ?? '';
         const response = await fetch('/__studio/prompt-repo', { headers: { 'x-studio-token': token } });
         const project = await response.json();
-        return project.documents.find((document: { id: string }) => document.id === 'document-extraction')
-          ?.text as string;
+        return project.documents.find((document: { id: string }) => document.id === 'document-extraction') as {
+          text: string;
+          designText?: string;
+        };
       });
+    const savedPrompt = async () => (await savedDocument()).text;
     await browserExpect.poll(savedPrompt).toContain('Extract exact facts');
     await browserExpect
       .poll(async () =>
-        readWorkspacePrompt(await savedPrompt())?.design.sectionDesigns.map((section) => section.sectionId),
+        readWorkspacePrompt(
+          (await savedDocument()).text,
+          (await savedDocument()).designText,
+        )?.design.sectionDesigns.map((section) => section.sectionId),
       )
       .toContain('document-extraction.output');
     await page.getByRole('button', { name: 'Design', exact: true }).click();
@@ -116,7 +122,8 @@ it('authors and structures a generic prompt, preserves cancelled navigation, and
     await page.reload();
     await page.getByTestId('prompt-root-document-extraction').click();
     await browserExpect(writer).toHaveValue(/<evidence>/);
-    const stored = readWorkspacePrompt(await savedPrompt());
+    const storedDocument = await savedDocument();
+    const stored = readWorkspacePrompt(storedDocument.text, storedDocument.designText);
     expect(stored?.design.variables.find((entry) => entry.name === 'source_document')).toMatchObject({
       purpose: 'Document to summarize',
       sample: 'Revenue increased 12%.',
@@ -158,7 +165,11 @@ it('authors and structures a generic prompt, preserves cancelled navigation, and
     await downloaded.saveAs(path.join(root, 'project.json'));
     const archive = JSON.parse(await readFile(path.join(root, 'project.json'), 'utf8'));
     const file = archive.files.find((entry: { path: string }) => entry.path === 'prompts/document-extraction.md');
-    expect(readWorkspacePrompt(Buffer.from(file.base64, 'base64').toString('utf8'))?.text).toContain('<evidence>');
+    expect(Buffer.from(file.base64, 'base64').toString('utf8')).toContain('<evidence>');
+    expect(Buffer.from(file.base64, 'base64').toString('utf8')).not.toContain('prompt-studio-design:');
+    expect(
+      archive.files.some((entry: { path: string }) => entry.path === 'prompts/document-extraction.design.json'),
+    ).toBe(true);
     await page.setViewportSize({ width: 375, height: 667 });
     await browserExpect(writer).toBeVisible();
     await page.getByRole('button', { name: 'Graph', exact: true }).click();

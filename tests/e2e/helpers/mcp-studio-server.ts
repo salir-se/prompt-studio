@@ -4,7 +4,11 @@ import { createHttpServer } from '../../../server/app';
 import { ControlHub } from '../../../server/control-hub';
 import { createControlRoutes } from '../../../server/control-routes';
 import { manifestFromPromptRepoFiles } from '../../../src/prompt-repo/layout';
-import { createWorkspacePrompt, workspaceFileForDesign } from '../../../src/prompt-repo/workspace-document';
+import {
+  createWorkspacePrompt,
+  workspaceFileForDesign,
+  workspaceFiles,
+} from '../../../src/prompt-repo/workspace-document';
 
 /**
  * The standalone Studio runtime for MCP outcome tests: the real HTTP server, the real `/__control/ws` gateway and a
@@ -60,7 +64,7 @@ const response = await fetch(`${url}/__studio/prompt-repo/import`, {
   body: JSON.stringify({
     format: 'prompt-studio-project-files@1',
     name: 'Order assistant',
-    files: [
+    files: workspaceFiles([
       workspaceFileForDesign(prompt.design, input.source, ''),
       {
         path: '.prompt-studio/project.json',
@@ -77,7 +81,7 @@ const response = await fetch(`${url}/__studio/prompt-repo/import`, {
           ],
         }),
       },
-    ].map((file) => ({ path: file.path, base64: Buffer.from(file.text).toString('base64') })),
+    ]).map((file) => ({ path: file.path, base64: Buffer.from(file.text).toString('base64') })),
   }),
 });
 if (!response.ok) throw new Error(`MCP fixture import failed: ${await response.text()}`);

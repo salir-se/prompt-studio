@@ -1,4 +1,5 @@
 import { type } from 'arktype';
+import { promptDesignPath } from '../prompt-repo/workspace-document';
 import { DEFAULT_MANIFEST } from './default-manifest';
 import { type StudioManifestParsed, validateStudioManifest } from './manifest-schema';
 
@@ -62,20 +63,22 @@ export async function fetchManifestFileTexts(manifest: StudioManifestParsed): Pr
   const token = readStudioToken();
   if (!token) return texts;
   await Promise.all(
-    manifestFileSourcePaths(manifest).map(async (path) => {
-      try {
-        const response = await fetch(`/__studio/file?path=${encodeURIComponent(path)}`, {
-          headers: { [STUDIO_TOKEN_HEADER]: token },
-        });
-        if (!response.ok) return;
-        const body = (await response.json()) as { ok?: boolean; text?: string };
-        if (body.ok && typeof body.text === 'string') {
-          texts.set(path, body.text);
+    manifestFileSourcePaths(manifest)
+      .flatMap((path) => [path, ...(path.endsWith('.md') ? [promptDesignPath(path)] : [])])
+      .map(async (path) => {
+        try {
+          const response = await fetch(`/__studio/file?path=${encodeURIComponent(path)}`, {
+            headers: { [STUDIO_TOKEN_HEADER]: token },
+          });
+          if (!response.ok) return;
+          const body = (await response.json()) as { ok?: boolean; text?: string };
+          if (body.ok && typeof body.text === 'string') {
+            texts.set(path, body.text);
+          }
+        } catch {
+          // Per-file degrade — see the doc comment.
         }
-      } catch {
-        // Per-file degrade — see the doc comment.
-      }
-    }),
+      }),
   );
   return texts;
 }

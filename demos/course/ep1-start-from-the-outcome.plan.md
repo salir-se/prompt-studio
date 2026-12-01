@@ -26,8 +26,7 @@ Values used below:
   ```
 
 - Input JSON Schema and output JSON Schema: `design.input.jsonSchema` and `design.output.jsonSchema` of the finished
-  prompt (decode the design comment at the end of `examples/order-status/prompts/order-status.md`, or call
-  `readWorkspacePrompt`).
+  prompt (read `design` in `examples/order-status/prompts/order-status.design.json`).
 - Input example: `{"customer_message":"Hi, where is my order ORD-10423?","company_name":"Northwind Outfitters"}`
 
 ## course-intro

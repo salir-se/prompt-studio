@@ -1,5 +1,6 @@
 import { type } from 'arktype';
 import type { PromptRepoDocument } from './layout';
+import type { WorkspaceFile } from './workspace-document';
 import type { ProjectDefinitions } from './project-definitions';
 /**
  * Browser client for the person's prompt repository. The studio server is the
@@ -12,6 +13,7 @@ export interface PromptDocument {
   readonly path: string;
   readonly group?: PromptRepoDocument['group'];
   readonly text: string;
+  readonly designText?: string;
 }
 
 export interface OpenPromptRepo {
@@ -93,7 +95,7 @@ export async function openPromptRepository(url: string, token: string): Promise<
 }
 
 export async function savePromptVersion(
-  documents: readonly { readonly path: string; readonly text: string }[],
+  documents: readonly WorkspaceFile[],
   message: string,
 ): Promise<{ readonly ok: boolean; readonly error?: string }> {
   return (await studioJson('/__studio/prompt-repo/save', {

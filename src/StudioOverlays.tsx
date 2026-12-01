@@ -153,7 +153,7 @@ export function StudioOverlays({
               entry.name,
               workspace
                 .project!.documents.filter((document) => {
-                  const stored = readWorkspacePrompt(document.text);
+                  const stored = readWorkspacePrompt(document.text, document.designText);
                   const selected = doc?.rootId === document.id;
                   const text = selected ? doc.text : (stored?.text ?? document.text);
                   const design = selected ? (selectedRoot?.design ?? stored?.design) : stored?.design;
@@ -163,7 +163,9 @@ export function StudioOverlays({
                     design?.variables.some((variable) => variable.name === entry.name)
                   );
                 })
-                .map((document) => readWorkspacePrompt(document.text)?.design.title ?? document.title),
+                .map(
+                  (document) => readWorkspacePrompt(document.text, document.designText)?.design.title ?? document.title,
+                ),
             ]),
           )}
         />

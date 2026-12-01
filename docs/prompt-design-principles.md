@@ -51,13 +51,15 @@ A normal editable project uses this layout (a developer manifest is not required
 my-project/
   .prompt-studio/project.json
   prompts/support-summary.md
+  prompts/support-summary.design.json
   skills/plain-language/SKILL.md   # optional reusable instructions
 ```
 
 Keep prompts directly under `prompts/` and skill entrypoints at `skills/<name>/SKILL.md`. Prompt filename stems
 and skill folder names must match `[A-Za-z0-9][A-Za-z0-9._-]{0,80}` and be unique across both groups. A Markdown prompt
 without design metadata can be browsed as source; to carry the authored Design contracts and verification
-profiles, use the embedded design format below. A separate `design.json` file is not the normal project format.
+profiles, use the separate `.design.json` file below. Markdown contains only the prompt: no Studio metadata,
+front matter or encoded comments need removing before copying it into an agent.
 
 Studio recognizes Markdown ATX headings (`#` through `######` followed by a space), balanced block XML-style
 tags and uppercase labels such as `MISSION:`. For generated prompts, unique lowercase tag names on their own
@@ -132,7 +134,7 @@ Every variable has all seven fields shown above. The supported choices are:
 
 Project variable and tool names must be unique within their respective lists. A project variable with
 `lifecycle: "server-only"` or `presentation: "redacted"` must have `sample: ""`. Never include credentials in
-prompt text, design metadata, samples, tool descriptions or schemas. Base64 metadata is readable, not encrypted.
+prompt text, design metadata, samples, tool descriptions or schemas. Design JSON is readable project data, not a secret store.
 These declarations do not supply a secret store or implement encoding in another project's runtime.
 
 Every tool definition has `name`, `description` and an `inputSchema` JSON object. Tool names match
@@ -282,35 +284,40 @@ Every AI principle has the fields shown in the example: `id`, `version`, `owner`
 freedom left to the editor. Studio accepts semantic findings only with a registered principle ID and an exact
 source quote, plus a proposed correction. Keep model review separate from deterministic results.
 
-## Store the design with the prompt
+## Store design metadata in a separate file
 
-Append exactly one metadata comment at the end of the prompt Markdown:
+Save the prompt body unchanged as `prompts/support-summary.md`. Store its metadata beside it as
+`prompts/support-summary.design.json`. For skills, the pair is `skills/<name>/SKILL.md` and
+`skills/<name>/SKILL.design.json`. The mapping replaces the final `.md` with `.design.json`.
 
-```text
-<!-- prompt-studio-design:BASE64_PAYLOAD-->
-```
-
-`BASE64_PAYLOAD` is standard Base64 of the UTF-8 bytes of this JSON object:
+The JSON sidecar contains this object (`design` is the complete design object shown above):
 
 ```text
 {"design": <the complete design object>, "configuration": "Default"}
 ```
 
-`configuration` must be a string. Save the prompt body, including a final newline, followed by the comment and
-another newline. Studio reads the body before the first marker; do not put examples of this marker inside a
-prompt or append prose after it. An absent, truncated or invalid payload does not load an authored design.
-Strip the metadata comment before passing the prompt to a model in your own runtime. Re-encode it after any
-design edit; do not modify the encoded bytes by hand.
+`configuration` must be a string. Save ordinary UTF-8 JSON, preferably formatted with a final newline.
+There is no Base64 encoding and no metadata inside Markdown. Read the sidecar separately when a tool needs
+contracts, workflows or verification profiles; send or copy only the Markdown prompt to an LLM agent.
+Keep both files in the same project and Git version so reopening, restoring and sharing preserve the design.
+An absent sidecar means an ordinary prompt without a saved authored design; invalid JSON is an error and must
+not be silently replaced with a blank design.
 
-A Node/Bun writer can assemble the file from the body and design object above:
+A Node/Bun writer can assemble the two file contents from the body and design object above:
 
 ```javascript
-const payload = Buffer.from(JSON.stringify({ design, configuration: 'Default' }), 'utf8').toString('base64');
-const fileText = `${body.trimEnd()}\n<!-- prompt-studio-design:${payload}-->\n`;
+const promptText = body;
+const designText = `${JSON.stringify({ design, configuration: 'Default' }, null, 2)}\n`;
+// Write promptText to support-summary.md and designText to support-summary.design.json.
 ```
 
+When opening legacy projects, Studio moves a valid trailing embedded design comment into the sidecar in its
+isolated repository copy, preserving the prompt body and metadata. The next save/export carries clean Markdown
+and separate JSON. Invalid legacy metadata or conflicting designs are reported instead of discarded. Historic
+Git versions can still be read; newly written prompt files contain no embedded metadata.
+
 The full [order-status example](../examples/order-status/README.md) demonstrates JSON contracts, tool use,
-section designs, shared definitions and an embedded payload together.
+section designs, shared definitions and a separate design file together.
 
 ## Handoff and compatibility checks
 
@@ -324,7 +331,7 @@ Before handing a generated project to another person or tool:
    unresolved issues. Recheck automatic findings and review semantic findings against their source evidence.
 4. Verify valid and invalid JSON samples when structured contracts apply. Run edge cases and happy paths with
    the intended provider and mock tool data, then compare against a fixed baseline before shipping.
-5. Deliver the prompt Markdown with its metadata, `.prompt-studio/project.json` and referenced skills together.
+5. Deliver the clean prompt Markdown with its `.design.json` sidecar, `.prompt-studio/project.json` and referenced skills together.
    Studio test suites, results and run history stay local; project exports and pull requests do not carry them.
    Record any evaluation evidence or reproducible test inputs separately when the receiving project needs them.
 
@@ -344,6 +351,6 @@ published and its API may change between releases:
 - [Variable grammar](../packages/prompts/src/engine.ts) and [strict rendering helpers](../packages/prompts/src/strict-renderer.ts)
 - [Project definitions schema](../src/prompt-repo/project-definitions.ts)
 - [Project layout and document names](../src/prompt-repo/layout.ts)
-- [Metadata encoding and decoding](../src/prompt-repo/workspace-document.ts)
+- [Design file reading and writing](../src/prompt-repo/workspace-document.ts)
 - [Verification profile schema](../packages/prompts/src/verification-contracts.ts)
 - [JSON Schema sample validation](../packages/prompts/src/structured-output.ts)

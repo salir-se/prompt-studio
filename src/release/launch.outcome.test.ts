@@ -208,7 +208,10 @@ describe('prompt-studio with no arguments', () => {
       const committedText = beforeRestart.documents.find(
         (doc: { path: string }) => doc.path === 'prompts/account-research.md',
       ).text;
-      const saved = readWorkspacePrompt(committedText);
+      const saved = readWorkspacePrompt(
+        committedText,
+        beforeRestart.documents.find((doc: { path: string }) => doc.path === 'prompts/account-research.md').designText,
+      );
       expect(saved?.design.tools).toEqual(['web_search']);
       expect(saved?.text).toContain('EDITED-ON-CANVAS');
       expect(beforeRestart.definitions.variables).toEqual(variablesJson.variables);

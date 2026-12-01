@@ -7,6 +7,7 @@ import {
 } from '@prompt-studio/prompts';
 import { describe, expect, it } from 'vitest';
 import projectJson from '../../examples/order-status/.prompt-studio/project.json';
+import orderStatusDesign from '../../examples/order-status/prompts/order-status.design.json?raw';
 import orderStatusFile from '../../examples/order-status/prompts/order-status.md?raw';
 import { workflowProblems } from '../design/design-scope';
 import { validateProjectDefinitions } from './project-definitions';
@@ -17,11 +18,11 @@ import { readWorkspacePrompt } from './workspace-document';
  * the course video and the written guide show these sections, contracts and checks.
  */
 describe('examples/order-status', () => {
-  const loaded = readWorkspacePrompt(orderStatusFile);
+  const loaded = readWorkspacePrompt(orderStatusFile, orderStatusDesign);
 
-  it('opens with its embedded design and no structural issues', () => {
+  it('opens with its separate design and no structural issues', () => {
     // Given: the committed prompt file
-    // When: the editor reads its design comment
+    // When: the editor reads its design JSON
     // Then: the design parses and validates against the Markdown without issues
     expect(loaded).not.toBeNull();
     expect(validatePromptDesign(loaded!.design, loaded!.text)).toEqual([]);

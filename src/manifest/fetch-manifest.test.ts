@@ -104,7 +104,8 @@ describe('manifestFileSourcePaths + fetchManifestFileTexts', () => {
     vi.stubGlobal('fetch', fetchMock);
     const texts = await fetchManifestFileTexts(THIRD_PARTY as never);
     expect(texts.get('vendor/prompts/greeter.md')).toBe('# Greeter\n');
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(texts.has('vendor/prompts/greeter.design.json')).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('returns an empty map with no token — no fetch attempts', async () => {

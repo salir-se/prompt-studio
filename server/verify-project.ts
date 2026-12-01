@@ -8,7 +8,7 @@ import { type } from 'arktype';
 import { authoredPromptRootsFromHeads, promptDesignProviderKey } from '../src/design/prompt-design-project';
 import { runRootVerification } from '../src/panels/root-verification';
 import { readProjectFile } from '../src/prompt-repo/project-files';
-import { readWorkspacePrompt } from '../src/prompt-repo/workspace-document';
+import { promptDesignPath, readWorkspacePrompt } from '../src/prompt-repo/workspace-document';
 import type { RunProvider } from '../src/run/contracts';
 import type { PromptRepoRuntime } from './prompt-repo-routes';
 import { fingerprint } from './run/local-store';
@@ -56,7 +56,14 @@ export function createProjectVerification(options: ProjectVerifyOptions) {
     const snapshot = repository.copy();
     let saved: ReturnType<typeof readWorkspacePrompt>;
     try {
-      saved = readWorkspacePrompt((await readProjectFile(snapshot, input.promptPath)).text);
+      const source = (await readProjectFile(snapshot, input.promptPath)).text;
+      let metadata: string | undefined;
+      try {
+        metadata = (await readProjectFile(snapshot, promptDesignPath(input.promptPath))).text;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      }
+      saved = readWorkspacePrompt(source, metadata);
     } catch {
       return reject(400, 'This saved prompt could not be read. Reopen it before reviewing.');
     }

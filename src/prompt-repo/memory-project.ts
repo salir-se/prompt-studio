@@ -21,6 +21,13 @@ import {
   safeRemote,
   writableProjectPath,
 } from './repository-policy';
+import {
+  promptDesignPath,
+  readWorkspacePrompt,
+  type WorkspaceFile,
+  workspaceFileForDesign,
+  workspaceFiles,
+} from './workspace-document';
 
 export class MemoryRepository {
   vol = new Volume();
@@ -67,11 +74,40 @@ export class MemoryRepository {
       throw error;
     }
   }
+  private async optionalDesign(file: string): Promise<string | undefined> {
+    try {
+      return await this.read(promptDesignPath(file));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+      throw error;
+    }
+  }
   async describe() {
     const layout = manifestFromPromptRepoFiles(this.name, await this.allFiles());
     if (!layout.ok) throw new Error('Project prompt names conflict.');
     const documents = await Promise.all(
-      layout.documents.map(async (document) => ({ ...document, text: await this.read(document.path) })),
+      layout.documents.map(async (document) => {
+        let text = await this.read(document.path);
+        let designText = await this.optionalDesign(document.path);
+        const legacy = readWorkspacePrompt(text);
+        const saved = designText === undefined ? legacy : readWorkspacePrompt(text, designText);
+        if (saved && saved.design.id !== document.id) throw new Error(`Design ID does not match ${document.path}.`);
+        if (legacy) {
+          if (
+            designText !== undefined &&
+            (JSON.stringify(saved?.design) !== JSON.stringify(legacy.design) ||
+              saved?.configuration !== legacy.configuration)
+          )
+            throw new Error(
+              `Conflicting legacy and separate designs for ${document.path}. Preserve both before migrating.`,
+            );
+          designText ??= `${JSON.stringify({ design: legacy.design, configuration: legacy.configuration }, null, 2)}\n`;
+          text = legacy.text;
+          await this.write(promptDesignPath(document.path), designText);
+          await this.write(document.path, text);
+        }
+        return { ...document, text, ...(designText === undefined ? {} : { designText }) };
+      }),
     );
     return {
       ok: true as const,
@@ -92,7 +128,11 @@ export class MemoryRepository {
     await git.add({ fs: this.fs, dir: DIR, filepath: METADATA_PATH });
     await git.commit({ fs: this.fs, dir: DIR, message: 'Create prompt project', author: AUTHOR });
   }
-  async patch(documents: readonly { path: string; text: string }[], definitions?: unknown) {
+  async patch(input: readonly WorkspaceFile[], definitions?: unknown) {
+    for (const document of input) {
+      if (document.designText !== undefined) readWorkspacePrompt(document.text, document.designText);
+    }
+    const documents = workspaceFiles(input);
     const seen = new Set<string>();
     if (definitions !== undefined) {
       for (const file of ['.prompt-studio', METADATA_PATH]) {
@@ -152,7 +192,12 @@ export class MemoryRepository {
   }
   async history(file?: string) {
     if (file && !writableProjectPath(file)) throw new Error('That file is outside the project.');
-    const entries = await git.log({ fs: this.fs, dir: DIR, ...(file ? { filepath: file } : {}) });
+    let entries = await git.log({ fs: this.fs, dir: DIR, ...(file ? { filepath: file } : {}) });
+    if (file?.endsWith('.md')) {
+      const metadata = await git.log({ fs: this.fs, dir: DIR, filepath: promptDesignPath(file), force: true });
+      const ids = new Set([...entries, ...metadata].map((entry) => entry.oid));
+      entries = (await git.log({ fs: this.fs, dir: DIR })).filter((entry) => ids.has(entry.oid));
+    }
     return entries.map(({ oid, commit }) => ({ commit: oid, message: commit.message.trim() }));
   }
   async restore(file: string, oid: string) {
@@ -162,8 +207,29 @@ export class MemoryRepository {
     const { blob } = await git.readBlob({ fs: this.fs, dir: DIR, oid, filepath: file });
     const text = new TextDecoder().decode(blob);
     if (file === METADATA_PATH) await this.patch([], JSON.parse(text));
-    else await this.patch([{ path: file, text }]);
-    return { text, commit: await this.commit(`Restore ${file}`) };
+    else if (file.endsWith('.md')) {
+      let designText: string | undefined;
+      try {
+        const metadata = await git.readBlob({ fs: this.fs, dir: DIR, oid, filepath: promptDesignPath(file) });
+        designText = new TextDecoder().decode(metadata.blob);
+        readWorkspacePrompt(text, designText);
+      } catch (error) {
+        if ((error as { code?: string }).code !== 'NotFoundError') throw error;
+      }
+      const legacy = designText === undefined ? readWorkspacePrompt(text) : null;
+      const restored = legacy
+        ? { ...workspaceFileForDesign(legacy.design, legacy.text, legacy.configuration), path: file }
+        : { path: file, text, designText };
+      if (restored.designText === undefined) {
+        try {
+          await this.fs.promises.unlink(`${DIR}/${promptDesignPath(file)}`);
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+        }
+      }
+      await this.patch([restored]);
+    } else await this.patch([{ path: file, text }]);
+    return { text: await this.read(file), commit: await this.commit(`Restore ${file}`) };
   }
   static async local(location: string, requestedBranch?: string) {
     const absolute = await files.realpath(path.resolve(location));
@@ -311,6 +377,7 @@ export class MemoryRepository {
     }
   }
   async archive(): Promise<ProjectArchive> {
+    await this.describe();
     const exported = [];
     let bytes = 0;
     for (const file of await this.allFiles()) {
@@ -364,7 +431,7 @@ export class MemoryRepository {
     }
     await repo.definitions();
     await repo.describe();
-    for (const file of archive.files) await git.add({ fs: repo.fs, dir: DIR, filepath: file.path });
+    for (const filepath of await repo.allFiles()) await git.add({ fs: repo.fs, dir: DIR, filepath });
     await git.commit({ fs: repo.fs, dir: DIR, author: AUTHOR, message: 'Import prompt project' });
     return repo;
   }

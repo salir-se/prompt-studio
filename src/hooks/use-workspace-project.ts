@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { type ProjectDefinitions, validateProjectDefinitions } from '../prompt-repo/project-definitions';
+import type { WorkspaceFile } from '../prompt-repo/workspace-document';
 import {
   type ProjectArchive,
   projectCommand,
@@ -9,7 +10,7 @@ import {
 
 export type ProjectPatch = {
   files?: readonly { path: string; text: string; expectedHash: string }[];
-  documents?: readonly { readonly path: string; readonly text: string }[];
+  documents?: readonly WorkspaceFile[];
   definitions?: ProjectDefinitions;
 };
 interface Recovery {

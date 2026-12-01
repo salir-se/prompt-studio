@@ -37,14 +37,17 @@ test('#2533: updating a check retains siblings through persistence and reload', 
     await expect(page.getByText('Checks saved and rechecked', { exact: true })).toBeVisible();
   }
   async function readback() {
-    const text = await page.evaluate(async () => {
+    const file = await page.evaluate(async () => {
       const token = document.querySelector('meta[name="studio-token"]')?.getAttribute('content') ?? '';
       const response = await fetch('/__studio/prompt-repo', { headers: { 'x-studio-token': token } });
       if (!response.ok) throw new Error(`Project readback failed (${response.status}).`);
       const project = await response.json();
-      return project.documents.find((file: { id: string }) => file.id === 'contracts').text as string;
+      return project.documents.find((file: { id: string }) => file.id === 'contracts') as {
+        text: string;
+        designText?: string;
+      };
     });
-    const prompt = readWorkspacePrompt(text);
+    const prompt = readWorkspacePrompt(file.text, file.designText);
     if (!prompt) throw new Error('The saved prompt metadata could not be read.');
     return prompt;
   }

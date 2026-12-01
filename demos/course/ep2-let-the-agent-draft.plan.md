@@ -12,8 +12,8 @@ Narration: [`course-ep2-let-the-agent-draft.scenes.json`](../course-ep2-let-the-
   `listSections`, `readSection`, `editSection` (car 7).
 - **Fake model:** not used in this episode.
 
-Texts used below. `FINAL` is the Markdown part of the finished prompt (everything before
-`<!-- prompt-studio-design:`).
+Texts used below. `FINAL` is the clean Markdown in `examples/order-status/prompts/order-status.md`;
+the design is stored separately in `order-status.design.json`.
 
 - `DRAFT` = `FINAL` with three changes:
   1. remove the `## Examples` heading and its `<examples>…</examples>` block;

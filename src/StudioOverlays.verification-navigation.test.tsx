@@ -118,7 +118,7 @@ appTests((harness) => {
       setInputValue(panel().getByRole('textbox', { name: 'Required text' }) as HTMLInputElement, 'Cite every source.');
       click(panel().getByRole('button', { name: 'Add check' }));
       await flushUntil(() => saved.revision > 0);
-      const stored = readWorkspacePrompt(saved.documents[0].text)!;
+      const stored = readWorkspacePrompt(saved.documents[0].text, saved.documents[0].designText)!;
       expect(stored.text).toBe(text);
       expect(
         stored.design.verificationProfiles.find(

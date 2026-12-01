@@ -40,9 +40,10 @@ async function savedPrompt(page: import('@playwright/test').Page) {
     return project.documents.find((document: { id: string }) => document.id === 'contracts') as {
       path: string;
       text: string;
+      designText?: string;
     };
   });
-  const prompt = readWorkspacePrompt(file.text);
+  const prompt = readWorkspacePrompt(file.text, file.designText);
   if (!prompt) throw new Error('The saved prompt metadata could not be read.');
   return { path: file.path, text: prompt.text };
 }

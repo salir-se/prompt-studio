@@ -14,6 +14,7 @@ import {
   projectFileIndex,
   readProjectFile,
 } from '../src/prompt-repo/project-files';
+import { workspaceFiles } from '../src/prompt-repo/workspace-document';
 import { publishGithubProject } from './github-publish';
 import { createProjectTag, parseProjectTag } from './project-tags';
 
@@ -29,7 +30,7 @@ export function defaultPromptRepoDir(): string {
   return path.join(homedir(), 'Salir Prompt Studio', 'repositories');
 }
 const identity = { 'projectId?': 'string', 'revision?': 'number.integer >= 0' } as const;
-const documentBody = type({ '+': 'reject', path: 'string', text: 'string' });
+const documentBody = type({ '+': 'reject', path: 'string', text: 'string', 'designText?': 'string' });
 const openBody = type({ '+': 'reject', 'url?': 'string', 'path?': 'string', 'token?': 'string', 'branch?': 'string' });
 const saveBody = type({
   '+': 'reject',
@@ -226,13 +227,20 @@ export function createPromptRepoHandler(options: {
           const body = saveBody(raw);
           if (body instanceof type.errors) throw new Error('Supply valid project documents.');
           const repo = checkIdentity(body, operation === '/draft').copy();
-          if (body.files?.some((file) => body.documents?.some((document) => document.path === file.path)))
+          if (
+            body.files?.some((file) =>
+              workspaceFiles(body.documents ?? []).some((document) => document.path === file.path),
+            )
+          )
             throw new Error('A file can only be changed once per save.');
           if (body.files) await editProjectFiles(repo, body.files);
           if (body.documents !== undefined || body.definitions !== undefined)
             await repo.patch(body.documents ?? [], body.definitions);
           const commit = operation === '/save' ? await repo.commit(body.message ?? 'Save prompts') : undefined;
-          if (body.documents === undefined && body.definitions === undefined) repo.revision++;
+          if (body.documents === undefined && body.definitions === undefined) {
+            repo.revision++;
+            await repo.describe();
+          }
           if (operation === '/draft' && body.mutationId)
             repo.lastDraft = { mutationId: body.mutationId, revision: repo.revision };
           await store.adopt(repo);
