@@ -367,6 +367,9 @@ The course teaches the difficult cases first, because they fail most often:
 
 ## Checklist
 
+For a standalone reference to these principles and the file format other tools can generate, see
+[Prompt design principles and compatibility](../prompt-design-principles.md).
+
 1. Name who uses the output, and write the job in a few sentences.
 2. Define input and output as JSON Schema before writing instructions.
 3. Declare tools and variables with realistic samples; secrets never go in samples.
