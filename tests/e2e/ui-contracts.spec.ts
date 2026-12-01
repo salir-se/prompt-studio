@@ -1,4 +1,3 @@
-import { readWorkspacePrompt } from '../../src/prompt-repo/workspace-document';
 import { expect, longTool, longVariable, source, test } from './helpers/ui-contract-fixture';
 import { verificationPresetContract } from './helpers/verification-preset-contract';
 
@@ -315,7 +314,8 @@ test('#2521: a parent section edits its children once and preserves surrounding 
     const project = await response.json();
     return project.documents.find((file: { id: string }) => file.id === 'contracts').text;
   });
-  expect(readWorkspacePrompt(persisted)?.text).toBe(edited);
+  expect(persisted).toBe(edited);
+  expect(persisted).not.toContain('prompt-studio-design:');
   await page.reload();
   await page.getByTestId('prompt-root-contracts').click();
   await page.keyboard.press('Alt+1');

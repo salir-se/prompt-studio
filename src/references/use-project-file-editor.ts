@@ -4,7 +4,7 @@ import type { DocumentEditor } from '../hooks/use-document-editor';
 import type { HistoryBoot } from '../hooks/use-history-boot';
 import type { WorkspaceProjectController } from '../hooks/use-workspace-project';
 import { studioJson } from '../prompt-repo/prompt-repo-client';
-import { readWorkspacePrompt, workspaceFileForDesign } from '../prompt-repo/workspace-document';
+import { promptDesignPath, readWorkspacePrompt, workspaceFileForDesign } from '../prompt-repo/workspace-document';
 
 type OpenFile = { path: string; text: string; hash: string };
 export function useProjectFileEditor(
@@ -21,7 +21,8 @@ export function useProjectFileEditor(
   const [saved, setSaved] = useState(false);
   const request = useRef(0);
   const opener = useRef<HTMLElement | null>(null);
-  const native = file ? readWorkspacePrompt(file.text) : null;
+  const projectDocument = workspace.project?.documents.find((candidate) => candidate.path === file?.path);
+  const native = file ? readWorkspacePrompt(file.text, projectDocument?.designText) : null;
   const baseline = native?.text ?? file?.text ?? '';
   const dirty = !!file && draft !== baseline;
   const recoveryKey = useCallback(
@@ -111,9 +112,13 @@ export function useProjectFileEditor(
     setSaving(true);
     setError(undefined);
     setSaved(false);
-    const raw = native ? workspaceFileForDesign(native.design, draft, native.configuration).text : draft;
+    const raw = draft;
     try {
-      await workspace.draft({ files: [{ path: file.path, text: raw, expectedHash: file.hash }] });
+      const updated = native ? workspaceFileForDesign(native.design, draft, native.configuration) : undefined;
+      await workspace.draft({
+        files: [{ path: file.path, text: raw, expectedHash: file.hash }],
+        ...(updated ? { documents: [{ path: promptDesignPath(file.path), text: updated.designText! }] } : {}),
+      });
       const hash = Array.from(
         new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw))),
         (v) => v.toString(16).padStart(2, '0'),
@@ -131,7 +136,7 @@ export function useProjectFileEditor(
           text: draft,
           message: `Edit ${file.path}`,
         });
-        const design = readWorkspacePrompt(raw)?.design;
+        const design = updated ? readWorkspacePrompt(raw, updated.designText)?.design : undefined;
         if (design)
           await provider.commit({
             projectId: activeProjectId,

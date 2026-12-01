@@ -8,6 +8,7 @@
  * Real entrypoint: the studio HTTP server (`createHttpServer`) and git on a local
  * checkout. The file URL stands in for GitHub. Nothing here asserts a skip or a no-op.
  */
+import { createWorkspacePrompt } from '../src/prompt-repo/workspace-document';
 import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import type { Server } from 'node:http';
@@ -132,6 +133,59 @@ describe('prompt repository outcome', () => {
       Buffer.from([0, 255, 7]).toString('base64'),
     );
   });
+  it('rejects invalid or duplicate design-file writes without changing the saved project', async () => {
+    const created = createWorkspacePrompt({
+      id: 'clean',
+      title: 'Clean',
+      configuration: 'Default',
+      tool: '',
+      variable: '',
+    });
+    const initial = await studio('/__studio/prompt-repo/new', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'Clean prompts' }),
+    });
+    const identity = await initial.json();
+    const saved = await studio('/__studio/prompt-repo/draft', {
+      method: 'POST',
+      body: JSON.stringify({
+        projectId: identity.projectId,
+        revision: identity.revision,
+        documents: [created.document],
+      }),
+    });
+    expect(saved.status).toBe(200);
+    const project = await saved.json();
+    const query = new URLSearchParams({
+      projectId: project.projectId,
+      revision: String(project.revision),
+      path: 'prompts/clean.design.json',
+    });
+    const metadata = await (await studio(`/__studio/prompt-repo/file?${query}`)).json();
+    const file = { path: 'prompts/clean.design.json', text: '{}', expectedHash: metadata.hash };
+    for (const documents of [undefined, [created.document]]) {
+      const rejected = await studio('/__studio/prompt-repo/draft', {
+        method: 'POST',
+        body: JSON.stringify({ projectId: project.projectId, revision: project.revision, files: [file], documents }),
+      });
+      expect(rejected.status).toBe(400);
+    }
+    const unchanged = await (await studio('/__studio/prompt-repo')).json();
+    expect(unchanged.revision).toBe(project.revision);
+    expect(unchanged.documents[0]).toMatchObject(created.document);
+    const archive = await (
+      await studio(
+        `/__studio/prompt-repo/export?${new URLSearchParams({ projectId: project.projectId, revision: String(project.revision) })}`,
+      )
+    ).json();
+    expect(
+      Buffer.from(
+        archive.files.find((entry: { path: string }) => entry.path === created.document.path).base64,
+        'base64',
+      ).toString('utf8'),
+    ).toBe(created.text);
+  });
+
   it('recovers an accepted draft receipt and never acknowledges a rejected stale no-op draft', async () => {
     const created = await studio('/__studio/prompt-repo/new', {
       method: 'POST',

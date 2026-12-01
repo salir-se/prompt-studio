@@ -8,7 +8,7 @@
 import { createBlankPromptDesign, type PromptDesign, parsePromptDesign } from '@prompt-studio/prompts';
 import { buildRootCatalog, type CatalogRoot } from '../catalog/root-catalog';
 import type { StudioManifestParsed } from '../manifest/manifest-schema';
-import { workspaceFileForDesign } from '../prompt-repo/workspace-document';
+import { promptDesignPath, workspaceFileForDesign } from '../prompt-repo/workspace-document';
 import releaseNotesText from '../../examples/starter/prompts/release-notes.md?raw';
 import supportTriageText from '../../examples/starter/prompts/support-triage.md?raw';
 
@@ -128,16 +128,14 @@ export const SUPPORT_TRIAGE_DESIGN: PromptDesign = parsePromptDesign(
   }),
 );
 
-/** `prompts/support-triage.md` as Prompt Studio saves it: the example text followed by its design marker. */
-export const SUPPORT_TRIAGE_FILE_TEXT = workspaceFileForDesign(
-  SUPPORT_TRIAGE_DESIGN,
-  supportTriageText,
-  'Default',
-).text;
+/** Clean Markdown and its separately persisted design, as served by the bridge. */
+const supportTriageFile = workspaceFileForDesign(SUPPORT_TRIAGE_DESIGN, supportTriageText, 'Default');
+export const SUPPORT_TRIAGE_FILE_TEXT = supportTriageFile.text;
 
 /** The texts the bridge serves for the starter manifest's file sources, keyed by path. */
 export const STARTER_FILE_TEXTS: ReadonlyMap<string, string> = new Map([
   [SUPPORT_TRIAGE_PATH, SUPPORT_TRIAGE_FILE_TEXT],
+  [promptDesignPath(SUPPORT_TRIAGE_PATH), supportTriageFile.designText!],
   [RELEASE_NOTES_PATH, releaseNotesText],
   [TONE_PATH, TONE_TEXT],
 ]);

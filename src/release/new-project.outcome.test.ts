@@ -15,7 +15,7 @@ import path from 'node:path';
 import * as git from 'isomorphic-git';
 import { afterEach, describe, expect, it } from 'vitest';
 import { RepositoryStore } from '../prompt-repo/memory-repository';
-import { createWorkspacePrompt, readWorkspacePrompt } from '../prompt-repo/workspace-document';
+import { createWorkspacePrompt, promptDesignPath, readWorkspacePrompt } from '../prompt-repo/workspace-document';
 import { installedPromptRepoDir } from './installed-studio';
 
 const APP = path.resolve(import.meta.dirname, '../..');
@@ -193,7 +193,13 @@ describe('a new project prompt repository', () => {
 
     // Then: the commit is the editor's design, and a second open reads that same design back
     expect(saved.status).toBe(200);
-    const savedDesign = readWorkspacePrompt(committed);
+    const metadataBlob = await git.readBlob({
+      fs: active.fs,
+      dir: '/repo',
+      oid: versions[0].commit,
+      filepath: promptDesignPath(created.document.path),
+    });
+    const savedDesign = readWorkspacePrompt(committed, new TextDecoder().decode(metadataBlob.blob));
     expect(savedDesign?.design.tools).toEqual(created.design.tools);
     expect(savedDesign?.design.variables).toEqual(created.design.variables);
     expect(savedDesign?.configuration).toBe('Outreach');
@@ -209,13 +215,19 @@ describe('a new project prompt repository', () => {
     const reloaded = await request(second.port, '/__studio/prompt-repo', {
       headers: { Origin: `http://127.0.0.1:${second.port}`, 'x-studio-token': tokenAgain },
     });
-    const body = JSON.parse(reloaded.body) as { open: boolean; documents: { path: string; text: string }[] };
+    const body = JSON.parse(reloaded.body) as {
+      open: boolean;
+      documents: { path: string; text: string; designText?: string }[];
+    };
     expect(reloaded.status).toBe(200);
     expect(body.open).toBe(true);
     expect(await sourceFiles(repo)).toEqual(originalFiles);
     const reloadedText = body.documents.find((item) => item.path === 'prompts/account-research.md')?.text ?? '';
     expect(reloadedText).toBe(committed);
-    const reloadedDesign = readWorkspacePrompt(reloadedText);
+    const reloadedDesign = readWorkspacePrompt(
+      reloadedText,
+      body.documents.find((item) => item.path === 'prompts/account-research.md')?.designText,
+    );
     expect(reloadedDesign?.design).toEqual(created.design);
     expect(reloadedDesign?.configuration).toBe(created.configuration);
     expect(reloadedDesign?.text).toBe(created.text);

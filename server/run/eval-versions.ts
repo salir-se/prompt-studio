@@ -5,7 +5,7 @@ import { readWorkspacePrompt } from '../../src/prompt-repo/workspace-document';
 import type { PromptCandidate } from '../../src/run/contracts';
 
 export function assertPromptPath(promptPath: string) {
-  if (!writableProjectPath(promptPath) || promptPath === '.prompt-studio/project.json')
+  if (!writableProjectPath(promptPath) || !promptPath.endsWith('.md'))
     throw new Error('Choose a prompt inside this project.');
 }
 export async function taggedVersions(repository: MemoryRepository, promptPath: string): Promise<PromptCandidate[]> {

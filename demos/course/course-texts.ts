@@ -7,21 +7,17 @@ import path from 'node:path';
  */
 const REPO_ROOT = path.resolve(import.meta.dirname, '../..');
 const FINISHED_FILE = readFileSync(path.join(REPO_ROOT, 'examples/order-status/prompts/order-status.md'), 'utf8');
-const MARKER = '<!-- prompt-studio-design:';
 
 export const PROJECT_JSON = JSON.parse(
   readFileSync(path.join(REPO_ROOT, 'examples/order-status/.prompt-studio/project.json'), 'utf8'),
 );
 
-/** The Markdown part of the finished prompt (everything before the design comment). */
-export const FINAL = FINISHED_FILE.slice(0, FINISHED_FILE.indexOf(MARKER)).trimEnd() + '\n';
+/** The finished Markdown is a clean prompt, ready to copy into an agent. */
+export const FINAL = FINISHED_FILE;
 
-// biome-ignore lint/suspicious/noExplicitAny: the decoded design is plain JSON handed to the MCP tools as is.
+// biome-ignore lint/suspicious/noExplicitAny: the design is plain JSON handed to the MCP tools as is.
 export const FINISHED_DESIGN: any = JSON.parse(
-  Buffer.from(
-    FINISHED_FILE.slice(FINISHED_FILE.indexOf(MARKER) + MARKER.length).replace(/-->\s*$/, ''),
-    'base64',
-  ).toString('utf8'),
+  readFileSync(path.join(REPO_ROOT, 'examples/order-status/prompts/order-status.design.json'), 'utf8'),
 ).design;
 
 const between = (text: string, start: string, end: string) => {

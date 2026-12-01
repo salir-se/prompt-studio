@@ -1,9 +1,26 @@
 // @module-tag pure
 import { describe, expect, it } from 'vitest';
 import { buildRootCatalog } from '../catalog/root-catalog';
-import { createWorkspacePrompt, readWorkspacePrompt, workspaceFileForDesign } from './workspace-document';
+import {
+  createWorkspacePrompt,
+  promptDesignPath,
+  readWorkspacePrompt,
+  workspaceFileForDesign,
+} from './workspace-document';
 
 describe('createWorkspacePrompt', () => {
+  it('keeps the Markdown copyable and stores design metadata separately', () => {
+    const created = createWorkspacePrompt({
+      id: 'clean',
+      title: 'Clean',
+      configuration: 'Default',
+      tool: '',
+      variable: '',
+    });
+    expect(created.document.text).toBe(created.text);
+    expect(created.document.text).not.toContain('prompt-studio-design:');
+    expect(JSON.parse(created.document.designText!)).toEqual({ design: created.design, configuration: 'Default' });
+  });
   it('puts the tool, variable, and configuration on the design the editor loads', () => {
     const created = createWorkspacePrompt({
       id: 'account-research',
@@ -12,7 +29,7 @@ describe('createWorkspacePrompt', () => {
       tool: 'web_search',
       variable: 'company',
     });
-    const loaded = readWorkspacePrompt(created.document.text);
+    const loaded = readWorkspacePrompt(created.document.text, created.document.designText);
     expect(created.design.tools).toEqual(['web_search']);
     expect(created.design.variables.map((variable) => [variable.name, variable.lifecycle, variable.sample])).toEqual([
       ['company', 'runtime', ''],
@@ -37,7 +54,10 @@ describe('createWorkspacePrompt', () => {
           ],
         },
       } as never,
-      new Map([[created.document.path, created.document.text]]),
+      new Map([
+        [created.document.path, created.document.text],
+        [promptDesignPath(created.document.path), created.document.designText!],
+      ]),
     );
     expect(catalog[0]?.loadability).toBe('constant');
     expect(catalog[0]?.design?.tools).toEqual(['web_search']);
@@ -46,7 +66,7 @@ describe('createWorkspacePrompt', () => {
   });
 });
 
-it('persists automatically initialized sections with inline variable details in the same file', () => {
+it('persists automatically initialized sections with variable details in a separate JSON file', () => {
   const created = createWorkspacePrompt({
     id: 'summary',
     title: 'Summary',
@@ -65,7 +85,7 @@ it('persists automatically initialized sections with inline variable details in 
   });
   const text = `${created.text}\n<output>\nCite evidence.\n</output>\n`;
   const file = workspaceFileForDesign(created.design, text, created.configuration);
-  const reopened = readWorkspacePrompt(file.text);
+  const reopened = readWorkspacePrompt(file.text, file.designText);
   expect(reopened?.text).toBe(text);
   expect(reopened?.design.sectionDesigns.map((section) => section.sectionId)).toEqual([
     'summary.mission',

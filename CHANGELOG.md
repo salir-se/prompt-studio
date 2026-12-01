@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Prompt and skill Markdown stays clean for copy/paste. Designs and configuration are stored in adjacent `.design.json` files; legacy embedded metadata migrates in Studio's isolated project copy.
 - Bun is the only supported runtime. The npm package `@salir/prompt-studio` now requires Bun 1.4.4 or newer
   (`engines.bun`), its launchers run under `bun`, and it is published with `bun publish`, which cannot produce npm
   provenance attestations, so new releases carry none. Run it with `bunx @salir/prompt-studio`.

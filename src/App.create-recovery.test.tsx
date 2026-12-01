@@ -41,7 +41,7 @@ appTests((h) => {
             expect(patch.revision).toBe(saved.revision);
             const documents = new Map(saved.documents.map((document) => [document.path, document]));
             for (const document of patch.documents ?? []) {
-              const parsed = readWorkspacePrompt(document.text);
+              const parsed = readWorkspacePrompt(document.text, document.designText);
               documents.set(document.path, {
                 ...documents.get(document.path),
                 id: parsed?.design.id ?? 'existing',
@@ -92,12 +92,17 @@ appTests((h) => {
       expect(document.body.textContent).not.toContain('Previous changes are unsaved');
       await h.flushUntil(() => h.queryByTestId('prompt-root-find-correct-email') !== null);
       expect(document.querySelector('[role="dialog"]')).toBeNull();
-      expect(readWorkspacePrompt(saved.documents.find((document) => document.id === 'existing')!.text)?.text).toContain(
-        'Keep this previous edit.',
-      );
       expect(
-        readWorkspacePrompt(saved.documents.find((document) => document.id === 'find-correct-email')!.text)?.design
-          .title,
+        readWorkspacePrompt(
+          saved.documents.find((document) => document.id === 'existing')!.text,
+          saved.documents.find((document) => document.id === 'existing')!.designText,
+        )?.text,
+      ).toContain('Keep this previous edit.');
+      expect(
+        readWorkspacePrompt(
+          saved.documents.find((document) => document.id === 'find-correct-email')!.text,
+          saved.documents.find((document) => document.id === 'find-correct-email')!.designText,
+        )?.design.title,
       ).toBe('Find correct email');
       expect(document.querySelector('[data-testid="edit-error-banner"]')).toBeNull();
     },

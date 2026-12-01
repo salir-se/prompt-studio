@@ -117,7 +117,7 @@ appTests((harness) => {
     setTextareaValue(textarea, 'Research {{region}} using web_search.');
     click(findButtonByAccessibleName(document.body, 'Apply'));
     await flushUntil(() => saved.revision === 1);
-    const recovered = readWorkspacePrompt(saved.documents[0].text);
+    const recovered = readWorkspacePrompt(saved.documents[0].text, saved.documents[0].designText);
     expect(recovered?.text).toContain('Research {{region}} using web_search.');
     expect(recovered?.configuration).toBe('Outreach');
     expect(recovered?.design).toEqual(authored.design);
@@ -210,7 +210,7 @@ appTests((harness) => {
     await settleHistoryWrites();
     click(findButtonByAccessibleName(document.body, 'Retry saving'));
     await flushUntil(() => saved.revision === 2);
-    const recovered = readWorkspacePrompt(saved.documents[0].text);
+    const recovered = readWorkspacePrompt(saved.documents[0].text, saved.documents[0].designText);
     expect(recovered?.text).toContain('Research {{region}} using web_search.');
     expect(recovered?.configuration).toBe('Outreach');
     expect(recovered?.design.input.description).toBe('RECOVERED DESIGN');

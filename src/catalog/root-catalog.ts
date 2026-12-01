@@ -6,7 +6,7 @@ import {
   type PromptDesign,
 } from '@prompt-studio/prompts';
 import type { StudioManifestDocument } from '../manifest/manifest-schema';
-import { readWorkspacePrompt } from '../prompt-repo/workspace-document';
+import { promptDesignPath, readWorkspacePrompt } from '../prompt-repo/workspace-document';
 import type { CanonicalPromptRoot, CanonicalPromptSource } from './canonical-prompt-contract';
 import { bundledCanonicalPromptSource } from './canonical-prompt-source';
 import { bundledPromptContentSource, type PromptContentSource } from './prompt-content-source';
@@ -227,7 +227,13 @@ export function buildRootCatalog(
       document.source.kind === 'symbol'
         ? source.getPromptText(document.source.symbol)
         : (fileTexts?.get(document.source.path) ?? null);
-    const workspace = document.source.kind === 'file' && fetched ? readWorkspacePrompt(fetched) : null;
+    const workspace =
+      document.source.kind === 'file' && fetched
+        ? readWorkspacePrompt(
+            fetched,
+            document.source.path.endsWith('.md') ? fileTexts?.get(promptDesignPath(document.source.path)) : undefined,
+          )
+        : null;
     // A file in the person's folder is theirs to open even before its text has loaded.
     // A missing symbol still has no prompt text, so that row stays unreadable.
     const text = workspace ? workspace.text : document.source.kind === 'file' ? (fetched ?? '') : fetched;

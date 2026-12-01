@@ -86,8 +86,10 @@ expires. It is never included in project files, browser storage, recovery snapsh
 
 ## Files and recovery
 
-Prompt documents use `prompts/<id>.md`; skills use `skills/<name>/SKILL.md`. Authored prompt Markdown retains its
-embedded design metadata. Shared definitions live in `.prompt-studio/project.json` with format
+Prompt documents use `prompts/<id>.md`; skills use `skills/<name>/SKILL.md`. Markdown is the clean prompt, ready to copy into an agent.
+Designs and configuration live beside it in `prompts/<id>.design.json` or
+`skills/<name>/SKILL.design.json`. Opening an older project moves its embedded metadata into these separate
+files in Studio's isolated copy; the source checkout is not changed. Shared definitions live in `.prompt-studio/project.json` with format
 `prompt-studio-project@1`, project name, serializable authored variable definitions, and tools containing
 `name`, `description`, and `inputSchema`. Samples are examples, not credentials; secret/server-only variable
 samples cannot contain values.

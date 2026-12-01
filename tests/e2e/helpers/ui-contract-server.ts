@@ -3,7 +3,11 @@ import path from 'node:path';
 import { text } from 'node:stream/consumers';
 import { createHttpServer } from '../../../server/app';
 import { manifestFromPromptRepoFiles } from '../../../src/prompt-repo/layout';
-import { createWorkspacePrompt, workspaceFileForDesign } from '../../../src/prompt-repo/workspace-document';
+import {
+  createWorkspacePrompt,
+  workspaceFileForDesign,
+  workspaceFiles,
+} from '../../../src/prompt-repo/workspace-document';
 
 // Bun owns the standalone runtime; Playwright's Node process only owns browser assertions.
 const input = JSON.parse(await text(process.stdin)) as {
@@ -53,7 +57,7 @@ const response = await fetch(`${url}/__studio/prompt-repo/import`, {
   body: JSON.stringify({
     format: 'prompt-studio-project-files@1',
     name: 'UI contracts',
-    files: [
+    files: workspaceFiles([
       workspaceFileForDesign(design, input.source, ''),
       { path: 'skills/plain-language/SKILL.md', text: '# Plain language\n\nKeep instructions clear.\n' },
       {
@@ -65,7 +69,7 @@ const response = await fetch(`${url}/__studio/prompt-repo/import`, {
           tools: [{ name: input.longTool, description: 'Verify supplied evidence.', inputSchema: {} }],
         }),
       },
-    ].map((file) => ({ path: file.path, base64: Buffer.from(file.text).toString('base64') })),
+    ]).map((file) => ({ path: file.path, base64: Buffer.from(file.text).toString('base64') })),
   }),
 });
 if (!response.ok) throw new Error(`UI fixture import failed: ${await response.text()}`);

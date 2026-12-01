@@ -175,7 +175,7 @@ export function useHistoryBoot({ historyProviderKind, snapshotStore, setErrorMes
       const seeds = collectShippedTexts([...bootCatalog, ...loadedSkillRoots]);
       if (workspace) {
         for (const document of workspace.documents) {
-          const parsed = readWorkspacePrompt(document.text);
+          const parsed = readWorkspacePrompt(document.text, document.designText);
           const prompt = parsed ?? {
             ...createWorkspacePrompt({
               id: document.id,

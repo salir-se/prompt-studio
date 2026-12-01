@@ -8,8 +8,8 @@ bunx @salir/prompt-studio --repo examples/order-status
 ```
 
 - `prompts/order-status.md` — the prompt: mission, rules, tool use, examples, output format and the customer
-  message, each in its own tagged section. The comment at the end of the file holds the design that the
-  **Design** panel shows: the input and output contracts (JSON Schema), the workflow (Mermaid), one
+  message, each in its own tagged section. This file is a clean prompt, ready to copy into an agent.
+- `prompts/order-status.design.json` — the separate design and configuration that the **Design** panel shows: the input and output contracts (JSON Schema), the workflow (Mermaid), one
   sub-prompt design per section, and the verification profiles with their checks and AI criteria.
 - `.prompt-studio/project.json` — the shared variables (`customer_message`, `company_name`, with sample values)
   and the `lookup_order` tool with its JSON Schema input.

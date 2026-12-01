@@ -218,7 +218,7 @@ contracts, architecture, checks and tests in Prompt Studio. The video has chapte
 - [Use with your AI agent (MCP)](docs/mcp.md) — connect Claude Code, Codex, or any MCP client.
 - [User guide](docs/user-guide.md) — projects, writing, runs, evaluations, verification, GitHub, files and recovery.
 - [Prompt design principles and compatibility](docs/prompt-design-principles.md) — author prompts in other tools
-  and projects with compatible sections, contracts, variables, checks and embedded design metadata.
+  and projects with compatible sections, contracts, variables, checks and separate JSON design files.
 - [Prompt Studio: zero to hero](docs/guides/zero-to-hero.md) — a six-part course that builds a tool-using
   order-status assistant with your agent: contracts, architecture, checks, edge-case tests, and safe changes.
 - [Command-line control](docs/cli.md) — drive the open editor from a terminal.

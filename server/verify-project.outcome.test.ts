@@ -198,7 +198,7 @@ it('rejects modified platform-owned criteria in saved project metadata', async (
   const { send, input, repository, chat } = await setup();
   const { readWorkspacePrompt } = await import('../src/prompt-repo/workspace-document');
   const file = await repository.fs.promises.readFile('/repo/prompts/review-test.md', 'utf8');
-  const saved = readWorkspacePrompt(String(file))!;
+  const saved = readWorkspacePrompt(String(file), await repository.read('prompts/review-test.design.json'))!;
   const design = {
     ...saved.design,
     verificationProfiles: saved.design.verificationProfiles.map((profile) => ({

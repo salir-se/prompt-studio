@@ -8,17 +8,38 @@ import { initializeSectionMetadata } from '../design/section-metadata';
 import type { ProjectVariable } from './project-definitions';
 
 /**
- * The design the editor loads and the git file are produced together.
- * A second open reads that file back into the same design.
+ * Prompt Markdown is always clean. Design and configuration travel as JSON
+ * alongside it and are persisted in a separate .design.json file.
  */
 
 const MARKER = '<!-- prompt-studio-design:';
+
+export interface WorkspaceFile {
+  readonly path: string;
+  readonly text: string;
+  readonly designText?: string;
+}
+
+export function promptDesignPath(path: string): string {
+  if (!path.endsWith('.md')) throw new Error('A prompt design needs a Markdown document.');
+  return `${path.slice(0, -3)}.design.json`;
+}
+
+/** Expand a document mutation into its actual project files. */
+export function workspaceFiles(documents: readonly WorkspaceFile[]): { path: string; text: string }[] {
+  return documents.flatMap((document) => [
+    { path: document.path, text: document.text },
+    ...(document.designText === undefined
+      ? []
+      : [{ path: promptDesignPath(document.path), text: document.designText }]),
+  ]);
+}
 
 export interface WorkspacePrompt {
   readonly design: PromptDesign;
   readonly text: string;
   readonly configuration: string;
-  readonly document: { readonly path: string; readonly text: string };
+  readonly document: WorkspaceFile;
 }
 
 export function createWorkspacePrompt(input: {
@@ -80,43 +101,28 @@ export function createWorkspacePrompt(input: {
   };
 }
 
-export function workspaceFileForDesign(
-  design: PromptDesign,
-  text: string,
-  configuration: string,
-): { readonly path: string; readonly text: string } {
+export function workspaceFileForDesign(design: PromptDesign, text: string, configuration: string): WorkspaceFile {
   return {
     path: `prompts/${design.id}.md`,
-    text: encodeWorkspaceFile(text, initializeSectionMetadata(design, text), configuration),
+    text,
+    designText: `${JSON.stringify({ design: initializeSectionMetadata(design, text), configuration }, null, 2)}\n`,
   };
 }
 
-export function readWorkspacePrompt(fileText: string): Omit<WorkspacePrompt, 'document'> | null {
+export function readWorkspacePrompt(fileText: string, designText?: string): Omit<WorkspacePrompt, 'document'> | null {
+  if (designText !== undefined) {
+    const payload = JSON.parse(designText) as { design?: unknown; configuration?: unknown };
+    if (typeof payload.configuration !== 'string') throw new TypeError('Prompt configuration must be a string.');
+    const design = parsePromptDesign(JSON.stringify(payload.design));
+    return { design, text: fileText, configuration: payload.configuration };
+  }
+  // Read old projects and Git versions for migration; never write metadata into Markdown.
   const start = fileText.indexOf(MARKER);
   if (start < 0) return null;
   const end = fileText.indexOf('-->', start);
-  if (end < 0) return null;
+  if (end < 0 || fileText.slice(end + 3).trim()) throw new TypeError('Invalid legacy prompt design comment.');
   const encoded = fileText.slice(start + MARKER.length, end).trim();
-  try {
-    const payload = JSON.parse(decodeBase64(encoded)) as { design?: unknown; configuration?: unknown };
-    if (typeof payload.configuration !== 'string') return null;
-    const design = parsePromptDesign(JSON.stringify(payload.design));
-    return { design, text: fileText.slice(0, start), configuration: payload.configuration };
-  } catch {
-    return null;
-  }
-}
-
-function encodeWorkspaceFile(text: string, design: PromptDesign, configuration: string): string {
-  const encoded = encodeBase64(JSON.stringify({ design, configuration }));
-  return `${text}${MARKER}${encoded}-->\n`;
-}
-
-function encodeBase64(value: string): string {
-  const bytes = new TextEncoder().encode(value);
-  let binary = '';
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary);
+  return readWorkspacePrompt(fileText.slice(0, start), decodeBase64(encoded));
 }
 
 function decodeBase64(value: string): string {
@@ -129,9 +135,11 @@ function decodeBase64(value: string): string {
 export function workspaceFileForRoot(
   root: { id: string; design?: PromptDesign },
   text: string,
-  existing?: { path: string; text: string },
-): { readonly path: string; readonly text: string } {
-  const configuration = existing ? (readWorkspacePrompt(existing.text)?.configuration ?? 'Default') : 'Default';
+  existing?: WorkspaceFile,
+): WorkspaceFile {
+  const configuration = existing
+    ? (readWorkspacePrompt(existing.text, existing.designText)?.configuration ?? 'Default')
+    : 'Default';
   const file = root.design
     ? workspaceFileForDesign(root.design, text, configuration)
     : { path: `prompts/${root.id}.md`, text };

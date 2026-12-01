@@ -58,7 +58,9 @@ export interface RepositoryData {
 export function writableProjectPath(file: string): boolean {
   return (
     safePath(file) &&
-    (file === METADATA_PATH || /^prompts\/[^/]+\.md$/.test(file) || /^skills\/[^/]+\/SKILL\.md$/.test(file))
+    (file === METADATA_PATH ||
+      /^prompts\/[^/]+\.(?:md|design\.json)$/.test(file) ||
+      /^skills\/[^/]+\/SKILL\.(?:md|design\.json)$/.test(file))
   );
 }
 export function safePath(file: string): boolean {
