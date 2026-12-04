@@ -1,6 +1,8 @@
 # Prompt Studio
 
-[![M8ven Score](https://m8ven.ai/badge/mcp/salir-se-prompt-studio-3sq2m9?v=83c3b5a14fd5600fad42bd12f2dd11e1)](https://m8ven.ai/mcp/salir-se-prompt-studio-3sq2m9?s=readme) [![Prompt Studio | AlternativeTo](https://alternativeto.net/static/badges/badge-wide-color.svg)](https://alternativeto.net/software/prompt-studio/about/?utm_source=badge&utm_medium=referral)
+[![M8ven Score](https://m8ven.ai/badge/mcp/salir-se-prompt-studio-3sq2m9?v=83c3b5a14fd5600fad42bd12f2dd11e1)](https://m8ven.ai/mcp/salir-se-prompt-studio-3sq2m9?s=readme) 
+
+[![Prompt Studio | AlternativeTo](https://alternativeto.net/static/badges/badge-wide-color.svg)](https://alternativeto.net/software/prompt-studio/about/?utm_source=badge&utm_medium=referral)
 
 **See what your AI agent is doing to your prompts.** Prompt Studio is a visual prompt builder for AI-assisted
 prompt engineering. Your coding agent (Claude Code, Codex, or any MCP client) composes prompts through Prompt
