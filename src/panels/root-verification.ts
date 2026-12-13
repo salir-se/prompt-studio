@@ -14,6 +14,7 @@ import {
   runPromptVerificationProfile,
 } from '@prompt-studio/prompts';
 import type { CanonicalPromptSection } from '../catalog/canonical-prompt-contract';
+import { attached } from '../design/annotations';
 import type { CatalogRoot } from '../catalog/root-catalog';
 
 /**
@@ -223,6 +224,20 @@ export function runRootVerification(root: CatalogRoot, text: string): Verificati
           }),
         ),
     ];
+    const consolidated = definition.profiles.find((profile) => profile.scope === 'consolidated');
+    for (const note of root.design?.annotations ?? []) {
+      if (attached(note, text)) continue;
+      findings.push({
+        source: 'deterministic',
+        scope: 'consolidated',
+        profile: { id: consolidated?.id ?? root.id, version: consolidated?.version ?? root.design!.version },
+        ruleId: 'annotation-anchor',
+        severity: 'warning',
+        enforcement: 'edit',
+        subject: note.id,
+        message: `Highlighted text changed. Reattach or remove the note for “${note.quote.slice(0, 100)}” in Write → Notes.`,
+      });
+    }
     const promptScopes = root.design
       ? definition.profiles.flatMap((profile): VerificationSectionResult[] =>
           profile.scope === 'consolidated' &&

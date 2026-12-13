@@ -1,3 +1,4 @@
+import { ANNOTATION_COLORS } from '@prompt-studio/control-protocol';
 import { z } from 'zod';
 
 /**
@@ -36,6 +37,13 @@ const documentArgs = {
     .describe('Variant symbol for variant-resolved documents (the error names the options)'),
 };
 
+const annotationId = z.string().min(1).describe('The id returned by list_annotations or create_annotation.');
+const quote = z.string().min(1).describe('Exact text from read_document, including whitespace.');
+const reasoning = z.string().min(1).describe('Why the highlighted passage matters.');
+const highlightArgs = {
+  start: z.number().int().nonnegative().optional().describe('Zero-based UTF-16 offset. Required for repeated quotes.'),
+  color: z.enum(ANNOTATION_COLORS).optional(),
+};
 const sectionIdArg = z
   .string()
   .describe('Section id from list_sections (for example "role"). Ids can change after a section is renamed.');
@@ -208,6 +216,55 @@ export const TOOLS: readonly ToolDefinition[] = [
       'Remove a section and its sub-sections from the open document. Saved as one commit, so the person can undo it or restore it from History.',
     inputSchema: { ...documentArgs, sectionId: sectionIdArg },
     command: 'removeSection',
+    toArgs: (input) => input,
+  },
+  {
+    name: 'list_annotations',
+    title: 'List reasoning notes',
+    description:
+      'List applied annotations on the open project prompt, including their ids, quotes, colors, reasoning and whether they are still attached.',
+    inputSchema: documentArgs,
+    command: 'listAnnotations',
+    toArgs: (input) => input,
+  },
+  {
+    name: 'read_annotation',
+    title: 'Read a reasoning note',
+    description: 'Read an applied annotation by id on the open prompt, including its reasoning and attachment status.',
+    inputSchema: { ...documentArgs, annotationId },
+    command: 'readAnnotation',
+    toArgs: (input) => input,
+  },
+  {
+    name: 'create_annotation',
+    title: 'Add a reasoning note',
+    description:
+      'Highlight an exact quote in the open project prompt. Saves reasoning for optional whole-prompt AI review without changing the Markdown or running a model. Default color is amber.',
+    inputSchema: { ...documentArgs, quote, reasoning, ...highlightArgs },
+    command: 'createAnnotation',
+    toArgs: (input) => input,
+  },
+  {
+    name: 'update_annotation',
+    title: 'Update a reasoning note',
+    description:
+      'Change reasoning or color, or reattach an annotation by supplying a new quote or start. Omitted fields are preserved. Leaves prompt text unchanged.',
+    inputSchema: {
+      ...documentArgs,
+      annotationId,
+      quote: quote.optional(),
+      reasoning: reasoning.optional(),
+      ...highlightArgs,
+    },
+    command: 'updateAnnotation',
+    toArgs: (input) => input,
+  },
+  {
+    name: 'delete_annotation',
+    title: 'Delete a reasoning note',
+    description: 'Delete one annotation and its reasoning from the open project prompt. Keeps the highlighted text.',
+    inputSchema: { ...documentArgs, annotationId },
+    command: 'deleteAnnotation',
     toArgs: (input) => input,
   },
   {

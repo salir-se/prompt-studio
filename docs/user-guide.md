@@ -37,6 +37,20 @@
    **Publish branch and open PR**. A project created locally first needs an existing GitHub repository URL.
    Review the returned PR link. Publishing is explicit; editing and saving never send work to GitHub by themselves.
 
+## Explain a passage with a reasoning note
+
+In **Write → Markdown**, select a passage and choose **Annotate** or press **Alt+M**.
+Write why the instruction matters, choose a color and select **Add note**.
+Use **Apply changes** to save the notes and text together. **Discard draft** resets both.
+
+Hover over a highlight for a preview. Open **Notes** to read the full reasoning, jump to a passage,
+edit its note or delete it. If the highlighted text changes, **Verify** flags the detached note.
+Select the replacement text and choose **Attach to selection** in **Notes**.
+
+Notes travel with the project's design JSON, including exports and shared versions. They stay out of
+the prompt Markdown, final prompt and normal runs. When you request a whole-prompt AI review, the
+configured reviewer receives attached notes as criteria. Detached notes stay out of the review.
+
 ## Run and compare prompts
 
 Open a project prompt, then choose **Run** (Alt+4). In **Settings**, choose a provider/model, enter its API key,

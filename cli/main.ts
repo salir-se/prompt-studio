@@ -68,6 +68,10 @@ function report(io: CliIo, json: boolean, error: ControlError): number {
 async function commandArgs(parsed: ParsedCommand): Promise<unknown> {
   // `edit` carries its text out-of-band (file or stdin) — lift it into the args before the RPC.
   let args = parsed.args as Record<string, unknown>;
+  if (parsed.reasoningSource) {
+    const source = parsed.reasoningSource;
+    return { ...args, reasoning: 'file' in source ? await readFile(source.file, 'utf8') : await readStdin() };
+  }
   if (parsed.command === 'editDocument' || (parsed.command === 'editSection' && 'source' in args)) {
     const field = parsed.command === 'editDocument' ? 'text' : 'body';
     if (args.source === 'stdin') {

@@ -78,10 +78,17 @@ The catalog holds these commands. Every one runs in a tab, through the same func
 | Documents | `listDocuments`, `openDocument`, `readDocument`, `editDocument`, `resetDocument`, `history` |
 | Configurations | `listConfigurations`, `createConfiguration`, `switchConfiguration` |
 | Sections of the open document | `listSections`, `readSection`, `editSection` (own body only), `insertSection` (`position`: `after` or `firstChild`), `moveSection` (`direction`: `up` or `down`), `removeSection` |
+| Reasoning notes on the open prompt | `listAnnotations`, `readAnnotation`, `createAnnotation`, `updateAnnotation`, `deleteAnnotation` |
 | Design of the open prompt | `getDesign`, `setDesign` (`input`, `workflow`, `output`), `verifySample` (`sample`, `contract`), `listWorkflowPatterns`, `applyWorkflowPattern` (`patternId`) |
 | Verification of the open prompt | `listChecks`, `runChecks`, `getFindings`, `proposeCheck` (`kind`: `rule` or `criterion`), `getProposalStatus` (`proposalId`) |
 | Evaluations of the open project prompt | `listSuites`, `runSuite` (`suiteId`, `allowPaidRun: true`), `getEvaluationResults` (`evaluationId`), `compareVersions` (`suiteId`, `baselineTag`, optional `candidateTag`, `allowPaidRun: true`) |
 | Live editor resources | `readEditorResource` (`resource`: `document`, `sections`, `findings`, or `events`) |
+
+Annotation commands use the open document's `rootId` and optional `variantSymbol`. Create with `quote`,
+`reasoning` and optional `color`. Include the zero-based UTF-16 `start` for repeated text. Read, update
+or delete by `annotationId`. An update accepts any subset of the four creation fields. Each response
+includes the design `version`. Writes use project history and leave the Markdown unchanged.
+See [reasoning notes](mcp.md#reasoning-notes) for attachment and review behavior.
 
 Section and design commands take `rootId` (and `variantSymbol` for a variant) of the open document and a
 `sectionId` from `listSections`; design commands without `sectionId` act on the whole prompt. `setDesign` and

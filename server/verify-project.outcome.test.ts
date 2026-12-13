@@ -344,3 +344,29 @@ it('bounds the complete model context as well as UTF-8 source bytes before spend
   expect(response.body.error).toContain('context limit');
   expect(chat).not.toHaveBeenCalled();
 });
+
+it('uses saved reasoning only for whole-prompt review and leaves the reviewed Markdown untouched', async () => {
+  const { send, input, chat, repository, design, text } = await setup();
+  const note = {
+    id: 'intent',
+    start: text.indexOf('Return prose'),
+    quote: 'Return prose',
+    color: 'sky' as const,
+    reasoning: 'The reader wants a narrative.',
+  };
+  await repository.patch([
+    workspaceFileForDesign(
+      { ...design, annotations: [note, { ...note, id: 'removed', start: null, reasoning: 'Detached rationale' }] },
+      text,
+      '',
+    ),
+  ]);
+  expect((await send(input('section'))).status).toBe(200);
+  expect(chat.mock.calls[0][0].systemPrompt).not.toContain(note.reasoning);
+  const review = await send(input('consolidated'));
+  expect(review.status).toBe(200);
+  expect(review.body.sourceHash).toBe(fingerprint(text));
+  expect(chat.mock.calls[1][0].systemPrompt).toContain(note.reasoning);
+  expect(chat.mock.calls[1][0].systemPrompt).not.toContain('Detached rationale');
+  expect(JSON.stringify(chat.mock.calls[1][0].messages)).not.toContain(note.reasoning);
+});

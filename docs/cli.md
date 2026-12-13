@@ -34,6 +34,28 @@ bun run ps -- call moveSection --params '{"rootId":"support-triage","sectionId":
 
 With the npm package, use `bunx @salir/prompt-studio-cli <command>` instead of `bun run ps --`.
 
+## Highlight text and explain why it matters
+
+Open a project prompt and use an exact quote from its applied Markdown. Use the returned `annotation.id`
+in place of `NOTE_ID` in the following commands.
+
+```bash
+bun run ps -- open order-status
+bun run ps -- create-annotation order-status --quote 'Reply with JSON.' --color mint --reasoning 'The order widget parses JSON.' --json
+bun run ps -- annotations order-status
+bun run ps -- annotation order-status NOTE_ID
+bun run ps -- update-annotation order-status NOTE_ID --reasoning 'The widget needs a machine-readable order status.'
+bun run ps -- delete-annotation order-status NOTE_ID
+```
+
+For multiline reasoning, replace `--reasoning TEXT` with `--file note.txt` or `--stdin`. Colors are `amber`
+(default), `mint`, `sky`, `violet` and `rose`. If the quote occurs more than once, supply `--start N`, its
+zero-based offset in UTF-16 code units. To reattach a note with `attached: false`, update its `--quote`
+or specify the current `--start` of the original quote. Omitted fields keep their values.
+
+The commands use applied notes. Finish local edits before writing. Changes go into project history,
+and the prompt Markdown stays unchanged. See [MCP reasoning notes](mcp.md#reasoning-notes) for the review behavior.
+
 ## Several tabs
 
 With one tab open, commands go to it. With more than one, a command without `--target` fails (exit `4`) and

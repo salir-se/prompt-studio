@@ -10,9 +10,11 @@
  */
 
 import type { BrowserState } from '@prompt-studio/control-protocol';
+import type { PromptAnnotation } from '@prompt-studio/prompts';
 import type { CatalogRoot } from '../catalog/root-catalog';
 import type { HistoryProvider, ProjectRef } from '../vcs/history-provider';
 import { providerKeyFor } from '../vcs/provider-keys';
+import { buildAnnotationCommands } from './annotation-commands';
 import type { ControlHandler } from './control-channel';
 import { buildDesignCommands, type DesignCommandSurface } from './design-commands';
 import { type EditorEvent, readEditorResource } from './editor-resource';
@@ -43,6 +45,7 @@ export interface AppCommandSurface {
   readonly sections?: SectionCommandSurface;
   /** Design contracts of the open prompt (getDesign, setDesign, verifySample, workflow patterns). */
   readonly design?: DesignCommandSurface;
+  readonly saveAnnotations?: (notes: readonly PromptAnnotation[]) => Promise<void>;
   /** Checks, findings and check proposals of the open prompt. */
   readonly verification?: VerificationCommandSurface;
   readonly evaluation?: EvaluationCommandScope;
@@ -88,6 +91,7 @@ export function buildAppCommands(surface: AppCommandSurface): Record<string, Con
   return {
     ...(surface.sections === undefined ? {} : buildSectionCommands(surface.sections)),
     ...(surface.design === undefined ? {} : buildDesignCommands(surface.design)),
+    ...buildAnnotationCommands(surface),
     ...verification,
     ...buildEvaluationCommands(surface.evaluation),
     readEditorResource: (raw) => readEditorResource(surface, raw, verification?.getFindings),

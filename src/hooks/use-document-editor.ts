@@ -15,6 +15,7 @@ import {
   parsePromptTree,
   projectCanonicalPromptTree,
   type PromptDesign,
+  type PromptAnnotation,
   type PromptGraphModel,
   type PromptTree,
   type PromptVerificationState,
@@ -23,6 +24,7 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { ensureSectionedTree } from '../catalog/prose-tree';
 import type { CatalogRoot, CatalogVariant } from '../catalog/root-catalog';
+import { moveAnnotations, sameAnnotations } from '../design/annotations';
 import { promptDesignProviderKey, serializePromptDesign, withPromptStructure } from '../design/prompt-design-project';
 import { runRootVerification, type VerificationRunResult } from '../panels/VerificationPanel';
 import { providerKeyFor } from '../vcs/provider-keys';
@@ -87,7 +89,7 @@ export interface DocumentEditorDeps {
 export function useDocumentEditor({ boot, signal, setErrorMessage, saveDocument }: DocumentEditorDeps) {
   const [selectedRootId, setSelectedRootId] = useState<string | null>(null);
   const [doc, setDoc] = useState<WorkingDocument | null>(null);
-  const [undoStack, setUndoStack] = useState<string[]>([]);
+  const [undoStack, setUndoStack] = useState<{ text: string; notes: readonly PromptAnnotation[] }[]>([]);
   const [verificationResult, setVerificationResult] = useState<VerificationRunResult | null>(null);
 
   const catalogRoot = useMemo(
@@ -163,11 +165,15 @@ export function useDocumentEditor({ boot, signal, setErrorMessage, saveDocument 
    * Being the single write path also makes it ADR-203's auto-commit hook: every text change is
    * recorded on the active project with `commitMessage` — no manual commit ceremony.
    */
-  function replaceDocumentText(nextText: string, commitMessage: string): Promise<void> {
+  function replaceDocumentText(
+    nextText: string,
+    commitMessage: string,
+    notes?: readonly PromptAnnotation[],
+  ): Promise<void> {
     if (!doc) return Promise.resolve();
     setDoc({ ...doc, text: nextText });
     setVerificationResult(null);
-    const saved = commitToActiveProject(doc, nextText, commitMessage);
+    const saved = commitToActiveProject(doc, nextText, commitMessage, notes);
     // Existing fire-and-forget callers keep banner feedback; explicit save flows can await durability.
     void saved.catch(() => {});
     return saved;
@@ -181,7 +187,12 @@ export function useDocumentEditor({ boot, signal, setErrorMessage, saveDocument 
    * document commits under the composite `rootId@variantSymbol` key (ADR-235) so the Critic
    * V1/V2/Neutral pickers keep independent histories.
    */
-  function commitToActiveProject(current: WorkingDocument, nextText: string, message: string): Promise<void> {
+  function commitToActiveProject(
+    current: WorkingDocument,
+    nextText: string,
+    message: string,
+    notes?: readonly PromptAnnotation[],
+  ): Promise<void> {
     if (!boot.history) return Promise.resolve();
     const root = boot.allRoots.find((candidate) => candidate.id === current.rootId);
     const loadable =
@@ -189,7 +200,18 @@ export function useDocumentEditor({ boot, signal, setErrorMessage, saveDocument 
       (root?.loadability === 'resolver-variants' && current.variantSymbol !== undefined);
     if (!loadable) return Promise.resolve();
     const { provider, activeProjectId } = boot.history;
-    const updatedRoot = root ? withPromptStructure(root, nextText) : root;
+    const design = root?.design;
+    const previous = design?.annotations ?? [];
+    const annotations = notes ?? moveAnnotations(previous, current.text, nextText);
+    const changed = design && !sameAnnotations(annotations, previous);
+    const updatedRoot =
+      root &&
+      withPromptStructure(
+        changed ? { ...root, design: { ...design, version: design.version + 1, annotations } } : root,
+        nextText,
+      );
+    // Keep subsequent edits and Verify on the applied notes even while the project write is pending.
+    if (changed && updatedRoot) boot.updateAuthoredRoot(updatedRoot);
     const durableSave = updatedRoot && saveDocument ? saveDocument(updatedRoot, nextText) : Promise.resolve();
     void durableSave.catch((error) => setErrorMessage(`Save failed: ${String(error)}`));
     return (
@@ -206,7 +228,7 @@ export function useDocumentEditor({ boot, signal, setErrorMessage, saveDocument 
               projectId: activeProjectId,
               rootKey: promptDesignProviderKey(current.rootId),
               text: serializePromptDesign(updatedRoot.design),
-              message: `initialize sections for ${current.rootId}`,
+              message: changed ? `update reasoning for ${current.rootId}` : `initialize sections for ${current.rootId}`,
             });
           }
           await provider.persist();
@@ -222,11 +244,15 @@ export function useDocumentEditor({ boot, signal, setErrorMessage, saveDocument 
   }
 
   /** Shared tail of every undoable change: undo point, transactional write, staleness clear. */
-  function commitUndoableEdit(nextText: string, commitMessage: string): Promise<void> {
+  function commitUndoableEdit(
+    nextText: string,
+    commitMessage: string,
+    notes?: readonly PromptAnnotation[],
+  ): Promise<void> {
     if (!doc) return Promise.resolve();
-    const previousText = doc.text;
-    setUndoStack((prev) => [...prev, previousText].slice(-MAX_UNDO_ENTRIES));
-    return replaceDocumentText(nextText, commitMessage);
+    const previousEdit = { text: doc.text, notes: selectedRoot?.design?.annotations ?? [] };
+    setUndoStack((prev) => [...prev, previousEdit].slice(-MAX_UNDO_ENTRIES));
+    return replaceDocumentText(nextText, commitMessage, notes);
   }
 
   /**
@@ -282,9 +308,9 @@ export function useDocumentEditor({ boot, signal, setErrorMessage, saveDocument 
 
   function undo(): void {
     if (!doc || undoStack.length === 0) return;
-    const previousText = undoStack[undoStack.length - 1];
+    const previousEdit = undoStack[undoStack.length - 1];
     setUndoStack(undoStack.slice(0, -1));
-    replaceDocumentText(previousText, 'undo');
+    replaceDocumentText(previousEdit.text, 'undo', previousEdit.notes);
   }
 
   /**

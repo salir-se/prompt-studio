@@ -5,6 +5,8 @@
  * the human output (`--json` prints the raw result instead).
  */
 
+import { ANNOTATION_COLORS } from '@prompt-studio/control-protocol';
+
 export type Transport = 'ws' | 'http';
 
 export interface ParsedCommand {
@@ -19,6 +21,7 @@ export interface ParsedCommand {
   readonly target?: string;
   readonly timeoutMs?: number;
   readonly transport: Transport;
+  readonly reasoningSource?: { file: string } | { stdin: true };
 }
 
 export class CliUsageError extends Error {}
@@ -38,6 +41,10 @@ interface CliOptions {
   timeoutMs?: number;
   transport: Transport;
   params?: string;
+  quote?: string;
+  start?: number;
+  reasoning?: string;
+  color?: string;
 }
 
 function parseFlags(argv: readonly string[]): { flags: CliOptions; positional: string[] } {
@@ -65,7 +72,15 @@ function parseFlags(argv: readonly string[]): { flags: CliOptions; positional: s
     else if (arg === '--from') flags.from = next();
     else if (arg === '--target') flags.target = next();
     else if (arg === '--params') flags.params = next();
-    else if (arg === '--timeout') {
+    else if (arg === '--quote') flags.quote = next();
+    else if (arg === '--reasoning') flags.reasoning = next();
+    else if (arg === '--color') flags.color = next();
+    else if (arg === '--start') {
+      const value = next();
+      if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)))
+        throw new CliUsageError('--start needs a non-negative integer.');
+      flags.start = Number(value);
+    } else if (arg === '--timeout') {
       const value = Number(next());
       if (!Number.isInteger(value) || value < 1 || value > 300_000) {
         throw new CliUsageError('--timeout needs milliseconds from 1 to 300000.');
@@ -101,6 +116,13 @@ Editor commands (each runs in ONE open editor tab):
   section <rootId> <sectionId>                print one section's own body
   edit-section <rootId> <sectionId> --file PATH | --stdin [-m MSG]
                                               replace one section's own body
+  annotations <rootId>                        list applied highlights and reasoning
+  annotation <rootId> <annotationId>          read one note
+  create-annotation <rootId> --quote TEXT --reasoning TEXT [--start N] [--color COLOR]
+  update-annotation <rootId> <annotationId> [--quote TEXT] [--start N] [--reasoning TEXT] [--color COLOR]
+  delete-annotation <rootId> <annotationId>   delete a note and keep the prompt text
+    Use --file PATH or --stdin in place of --reasoning TEXT. Colors include ${ANNOTATION_COLORS.join(', ')}.
+    Repeated quotes need --start N (zero-based UTF-16 offset in the applied Markdown).
   design <rootId> [sectionId]                 print the design contracts of the prompt or of one section
   patterns                                    list the workflow patterns of the Design panel
   checks <rootId> [sectionId]                 list automatic checks and AI criteria (saved and proposed)
@@ -131,6 +153,15 @@ export function parseArgs(argv: readonly string[]): ParsedCommand {
     return flags.variant === undefined ? { rootId } : { rootId, variantSymbol: flags.variant };
   };
 
+  const annotationFields =
+    flags.quote !== undefined ||
+    flags.start !== undefined ||
+    flags.reasoning !== undefined ||
+    flags.color !== undefined;
+  if (annotationFields && name !== 'create-annotation' && name !== 'update-annotation')
+    throw new CliUsageError(
+      'Use --quote, --start, --reasoning and --color with create-annotation or update-annotation.',
+    );
   switch (name) {
     case 'targets':
       return { ...flags2Parsed(flags), kind: 'targets', command: 'targets', args: {} };
@@ -186,6 +217,49 @@ export function parseArgs(argv: readonly string[]): ParsedCommand {
         command: 'editSection',
         args: { ...args, sectionId: third, source: flags.file ?? 'stdin', message: flags.message },
         ...flags2Parsed(flags),
+      };
+    }
+    case 'annotations':
+      if (positional.length > 2)
+        throw new CliUsageError('Use "ps annotation <rootId> <annotationId>" to read one note.');
+      return { command: 'listAnnotations', args: documentArgs(), ...flags2Parsed(flags) };
+    case 'annotation':
+    case 'delete-annotation':
+    case 'create-annotation':
+    case 'update-annotation': {
+      const args = documentArgs();
+      const create = name === 'create-annotation';
+      if (!create && !third)
+        throw new CliUsageError(`${name} needs an annotation id — run "ps annotations ${rootId}".`);
+      if (positional.length > (create ? 2 : 3)) throw new CliUsageError(`Unexpected argument for ${name}.`);
+      if (name === 'annotation' || name === 'delete-annotation')
+        return {
+          command: name === 'annotation' ? 'readAnnotation' : 'deleteAnnotation',
+          args: { ...args, annotationId: third },
+          ...flags2Parsed(flags),
+        };
+      if ([flags.reasoning !== undefined, flags.file !== undefined, flags.stdin].filter(Boolean).length > 1)
+        throw new CliUsageError('Choose just one of --reasoning, --file or --stdin.');
+      if (flags.color !== undefined && !ANNOTATION_COLORS.some((color) => color === flags.color))
+        throw new CliUsageError(`--color must be one of ${ANNOTATION_COLORS.join(', ')}.`);
+      const reasoningSource =
+        flags.file !== undefined ? { file: flags.file } : flags.stdin ? { stdin: true as const } : undefined;
+      if (create && (!flags.quote?.trim() || (!flags.reasoning?.trim() && !reasoningSource)))
+        throw new CliUsageError('create-annotation needs --quote and one of --reasoning, --file or --stdin.');
+      if (!annotationFields && !reasoningSource)
+        throw new CliUsageError('update-annotation needs a change to the reasoning, color or highlighted text.');
+      return {
+        ...flags2Parsed(flags),
+        command: create ? 'createAnnotation' : 'updateAnnotation',
+        args: {
+          ...args,
+          ...(!create && { annotationId: third }),
+          ...(flags.quote !== undefined && { quote: flags.quote }),
+          ...(flags.start !== undefined && { start: flags.start }),
+          ...(flags.color !== undefined && { color: flags.color }),
+          ...(flags.reasoning !== undefined && { reasoning: flags.reasoning }),
+        },
+        reasoningSource,
       };
     }
     case 'design': {

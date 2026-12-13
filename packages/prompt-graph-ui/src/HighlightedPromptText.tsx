@@ -38,10 +38,14 @@ import type { PromptToken, PromptTokenKind } from '@prompt-studio/prompts';
 import { cn } from '@prompt-studio/ui/utils';
 import { useEffect, useRef } from 'react';
 
+interface DisplayToken extends PromptToken {
+  highlight?: { color: string; indices: number[] };
+}
+
 export interface HighlightedPromptTextProps {
   value: string;
   onChange: (value: string) => void;
-  tokens: PromptToken[];
+  tokens: DisplayToken[];
   rows?: number;
   lineNumbers?: boolean;
   ariaLabel?: string;
@@ -78,15 +82,21 @@ const TOKEN_KIND_CLASSES: Record<Exclude<PromptTokenKind, 'text'>, string> = {
  * Plain `'text'` tokens render as bare string children (React escapes them,
  * so a literal `"<b>"` in prompt text can never be interpreted as markup).
  */
-export function HighlightedTokenSpans({ tokens }: { tokens: readonly PromptToken[] }): React.JSX.Element {
+export function HighlightedTokenSpans({ tokens }: { tokens: readonly DisplayToken[] }): React.JSX.Element {
   return (
     <>
       {tokens.map((token, index) => {
-        if (token.kind === 'text') {
+        if (token.kind === 'text' && !token.highlight) {
           return token.text;
         }
         return (
-          <span key={index} data-token-kind={token.kind} className={TOKEN_KIND_CLASSES[token.kind]}>
+          <span
+            key={index}
+            data-token-kind={token.kind}
+            data-highlight={token.highlight?.indices.join(' ')}
+            data-highlight-color={token.highlight?.color}
+            className={token.kind === 'text' ? undefined : TOKEN_KIND_CLASSES[token.kind]}
+          >
             {token.text}
           </span>
         );
@@ -122,7 +132,7 @@ export function HighlightedPromptText({
   id,
   dataTestId,
 }: HighlightedPromptTextProps): React.JSX.Element {
-  const lines: PromptToken[][] = [[]];
+  const lines: DisplayToken[][] = [[]];
   if (lineNumbers) {
     for (const token of tokens) {
       const parts = token.text.split('\n');

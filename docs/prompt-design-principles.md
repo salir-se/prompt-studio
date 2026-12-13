@@ -256,6 +256,19 @@ containing serialized JSON. A tool-call contract records an expected tool; it do
 Keep operational requirements in prompt instructions as well as metadata: a downstream model reading only the
 prompt body does not see the Design panel.
 
+### Reasoning annotations
+
+The optional `design.annotations` array belongs in the design JSON. Each entry has a unique nonempty
+string `id`, a zero-based UTF-16 `start` offset in the Markdown, an exact `quote`, the author's
+`reasoning` and a `color` of `amber`, `mint`, `sky`, `violet` or `rose`. Both text fields must contain
+a non-whitespace character. The end offset is exclusive and equals `start + quote.length` in JavaScript.
+
+When editing the source, update the offset to keep the quote attached. Use `start: null` if the
+passage no longer matches. Studio reports a missing or mismatched anchor during verification and
+keeps the original quote for manual reattachment. Attached notes supply additional criteria during
+opt-in whole-prompt AI review. Keep these derived criteria out of `verificationProfiles` and keep
+all notes out of the Markdown and runtime instructions.
+
 ### Verification profiles and AI principles
 
 A profile has a unique `id`, positive integer `version`, `scope`, `deterministicRules` and `principles`.

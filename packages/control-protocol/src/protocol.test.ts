@@ -82,6 +82,11 @@ describe('validateParams', () => {
         'insertSection',
         'moveSection',
         'removeSection',
+        'listAnnotations',
+        'readAnnotation',
+        'createAnnotation',
+        'updateAnnotation',
+        'deleteAnnotation',
         'getDesign',
         'setDesign',
         'verifySample',
@@ -98,7 +103,7 @@ describe('validateParams', () => {
         'compareVersions',
       ]),
     );
-    expect(names).toHaveLength(30);
+    expect(names).toHaveLength(35);
     for (const command of COMMAND_CATALOG) {
       expect(command).toMatchObject({
         executor: 'browser',
