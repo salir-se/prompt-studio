@@ -92,8 +92,9 @@ export function StudioEditor({
   }
   const writing = usePromptDraft({
     document: doc,
-    onApply(text, message) {
-      editor.commitUndoableEdit(text, message);
+    annotations: selectedRoot?.design?.annotations,
+    onApply(text, message, notes) {
+      editor.commitUndoableEdit(text, message, notes);
       recordEditorEvent('document.applied');
     },
     onError: setErrorMessage,
@@ -185,6 +186,8 @@ export function StudioEditor({
     },
   });
 
+  const canAnnotate = boot.authoredRoots.some((root) => root.id === doc?.rootId);
+  const savingAnnotations = useRef(false);
   useAppControlChannel({
     roots: allRoots,
     loadedDocument: doc,
@@ -193,6 +196,28 @@ export function StudioEditor({
     provider: history?.provider ?? null,
     activeView: view,
     editorDraft: writing,
+    saveAnnotations:
+      canAnnotate && doc
+        ? async (notes) => {
+            if (
+              panels.hasUnsavedChanges ||
+              writer.current?.editingAnnotation() ||
+              selection.editingRoot ||
+              selection.editingSection
+            )
+              throw new Error('Finish the open edit before changing annotations.');
+            if (savingAnnotations.current || workspace.busy || workspace.error)
+              throw new Error('Finish saving the project before changing annotations.');
+            savingAnnotations.current = true;
+            try {
+              writing.discard();
+              await editor.commitUndoableEdit(doc.text, 'edit prompt reasoning', notes);
+              recordEditorEvent('document.applied');
+            } finally {
+              savingAnnotations.current = false;
+            }
+          }
+        : undefined,
     editorEvents,
     selectRoot: (rootId) => {
       const root = allRoots.find((candidate) => candidate.id === rootId);
@@ -475,8 +500,10 @@ export function StudioEditor({
                 variables={registry.knownVariables}
                 tools={selectedRoot?.toolNames ?? []}
                 workflow={selectedRoot?.design?.workflow}
-                onChange={(text) => {
-                  writing.change(text);
+                annotations={writing.notes}
+                onAnnotationsChange={canAnnotate ? writing.changeNotes : undefined}
+                onChange={(text, caretAfter) => {
+                  writing.change(text, caretAfter);
                   recordEditorEvent('document.edited');
                 }}
                 onApply={writing.apply}

@@ -29,6 +29,15 @@ function onDocument(
   };
 }
 
+export const ANNOTATION_COLORS = ['amber', 'mint', 'sky', 'violet', 'rose'] as const;
+const annotationId = { type: 'string', minLength: 1, description: 'Stable note id from listAnnotations.' };
+const annotationFields = {
+  quote: { type: 'string', minLength: 1, description: 'Exact passage in the applied Markdown.' },
+  start: { type: 'integer', minimum: 0, description: 'Zero-based UTF-16 offset. Required for repeated quotes.' },
+  reasoning: { type: 'string', minLength: 1, description: 'Why this passage matters.' },
+  color: { type: 'string', enum: ANNOTATION_COLORS },
+};
+
 const sectionId = {
   type: 'string',
   minLength: 1,
@@ -153,6 +162,31 @@ export const COMMAND_CATALOG: readonly CommandDescriptor[] = [
     'Remove a section with its sub-sections.',
     'document',
     onDocument(['sectionId'], { sectionId }),
+  ),
+  command('listAnnotations', 'List applied reasoning notes, including detached notes.', 'none', documentParams),
+  command(
+    'readAnnotation',
+    'Read a reasoning note and its attachment status.',
+    'none',
+    onDocument(['annotationId'], { annotationId }),
+  ),
+  command(
+    'createAnnotation',
+    'Highlight an exact quote and save its reasoning in the project.',
+    'document',
+    onDocument(['quote', 'reasoning'], annotationFields),
+  ),
+  command(
+    'updateAnnotation',
+    'Change reasoning, color or the highlighted range of a note.',
+    'document',
+    onDocument(['annotationId'], { annotationId, ...annotationFields }),
+  ),
+  command(
+    'deleteAnnotation',
+    'Delete one highlight and its reasoning without changing the prompt.',
+    'document',
+    onDocument(['annotationId'], { annotationId }),
   ),
   // Design contracts and workflow patterns (roadmap #7). Writes are checked like the Design panel's Save.
   command(

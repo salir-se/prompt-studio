@@ -25,6 +25,8 @@ Reply with JSON.
 
 export interface McpAgent {
   readonly client: Client;
+  /** Drive the same tab through the CLI process, using this fixture's isolated port and token. */
+  cli<T = unknown>(...args: string[]): Promise<T>;
   /** Calls one MCP tool; resolves its text, or rejects with the tool's error text. */
   call(name: string, args?: Record<string, unknown>): Promise<string>;
   /** Calls one MCP tool and parses its JSON text. */
@@ -112,7 +114,14 @@ export const test = base.extend<{ agent: McpAgent }, { builtAssets: string }>({
           timeout: 20_000,
         })
         .toBe(true);
-      await use({ client: connected, call, json: async (name, args) => JSON.parse(await call(name, args)) });
+      const cli = async (...args: string[]) => {
+        const { stdout } = await promisify(execFile)('bun', ['cli/main.ts', ...args, '--port', url[2], '--json'], {
+          cwd: appRoot,
+          env: { ...process.env, PROMPT_STUDIO_CONTROL_TOKEN: token },
+        });
+        return JSON.parse(stdout);
+      };
+      await use({ client: connected, call, cli, json: async (name, args) => JSON.parse(await call(name, args)) });
     } finally {
       await client?.close().catch(() => {});
       if (server.exitCode === null) {

@@ -5,8 +5,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-13
+
 ### Added
 
+- Highlight text in the Markdown editor in five colors and explain why it matters. Hover to read a note or open the Notes sidebar to review them together. Notes stay in the project and out of Preview draft and the final prompt.
+- Create, list, read, update, reattach and delete the same notes through MCP and the CLI. Whole-prompt AI review can use attached notes to check whether the instructions serve their intended purpose.
 - A standalone publishing guide covering npm OIDC setup, staged approval, release recovery, Docker credentials, and publication verification.
 
 ### Changed

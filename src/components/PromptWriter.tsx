@@ -4,9 +4,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@prompt-studio/ui/tabs
 import { TimelineScrollRegion } from '@prompt-studio/ui/timeline-scroll-region';
 import { type Ref, useImperativeHandle, useRef, useState } from 'react';
 import { PromptComposer, type PromptComposerHandle } from '../composing/PromptComposer';
+import type { AnnotationProps } from '../composing/ReasoningNotes';
 import { ShortcutControl } from '../shortcuts/ShortcutControl';
 
-export interface PromptWriterProps {
+export interface PromptWriterProps extends AnnotationProps {
   ref?: Ref<PromptComposerHandle>;
   text: string;
   dirty: boolean;
@@ -14,7 +15,7 @@ export interface PromptWriterProps {
   variables: readonly string[];
   tools: readonly string[];
   workflow?: string;
-  onChange: (text: string) => void;
+  onChange: (text: string, caretAfter?: number) => void;
   onApply: () => void;
   onDiscard: () => void;
 }
@@ -26,6 +27,8 @@ export function PromptWriter({
   variables,
   tools,
   workflow,
+  annotations,
+  onAnnotationsChange,
   onChange,
   onApply,
   onDiscard,
@@ -34,6 +37,7 @@ export function PromptWriter({
   const [preview, setPreview] = useState(false);
   const composer = useRef<PromptComposerHandle>(null);
   useImperativeHandle(ref, () => ({
+    editingAnnotation: () => composer.current?.editingAnnotation() ?? false,
     revealSection(id, focus) {
       setPreview(false);
       requestAnimationFrame(() => composer.current?.revealSection(id, focus));
@@ -101,6 +105,8 @@ export function PromptWriter({
             variables={variables}
             tools={tools}
             workflow={workflow}
+            annotations={annotations}
+            onAnnotationsChange={onAnnotationsChange}
           />
         </TabsContent>
       </Tabs>

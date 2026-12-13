@@ -406,3 +406,34 @@
     padding-block: 4px;
   }
 }
+
+[data-highlight-color='amber'] {
+  --ink: #e8ad29;
+}
+[data-highlight-color='mint'] {
+  --ink: #36ba8c;
+}
+[data-highlight-color='sky'] {
+  --ink: #45a5ef;
+}
+[data-highlight-color='violet'] {
+  --ink: #a285f4;
+}
+[data-highlight-color='rose'] {
+  --ink: #f27b93;
+}
+
+.studio-writing-sheet [data-highlight] {
+  background: color-mix(in srgb, var(--ink) 32%, transparent);
+  box-shadow: inset 0 -2px var(--ink);
+  border-radius: 2px;
+}
+.studio-note-quote {
+  border-inline-start: 3px solid var(--ink);
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
+  border-radius: 0 6px 6px 0;
+  padding: 6px 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 13px/1.6 var(--font-mono);
+}

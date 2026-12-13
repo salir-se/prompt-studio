@@ -63,6 +63,12 @@ export const SHORTCUTS = {
   },
   previous: { label: 'Previous section', keys: 'Alt+ArrowUp', group: 'Writing', scope: 'Prompt markdown editor.' },
   next: { label: 'Next section', keys: 'Alt+ArrowDown', group: 'Writing', scope: 'Prompt markdown editor.' },
+  annotate: {
+    label: 'Annotate selection',
+    keys: 'Alt+M',
+    group: 'Writing',
+    scope: 'Select prompt text to add reasoning, or open Notes with no selection.',
+  },
   addSection: {
     label: 'Add section',
     keys: 'Alt+N',

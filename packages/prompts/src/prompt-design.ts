@@ -102,6 +102,20 @@ const AuthoredVariableSchema = lazyType(() =>
   }),
 );
 
+export const ANNOTATION_COLORS = ['amber', 'mint', 'sky', 'violet', 'rose'] as const;
+
+const AnnotationSchema = lazyType(() =>
+  type({
+    id: 'string > 0',
+    start: '(number.integer >= 0) | null',
+    quote: /\S/,
+    reasoning: /\S/,
+    color: type.enumerated(...ANNOTATION_COLORS),
+    '+': 'reject',
+  }),
+);
+export type PromptAnnotation = Readonly<typeof AnnotationSchema.infer>;
+
 export const PromptDesignSchema = lazyType(() =>
   type({
     format: `'${PROMPT_DESIGN_FORMAT}'`,
@@ -117,13 +131,18 @@ export const PromptDesignSchema = lazyType(() =>
     output: AuthoredPromptOutputContractSchema,
     variables: AuthoredVariableSchema.array(),
     verificationProfiles: PromptVerificationProfileSchema.array(),
+    'annotations?': AnnotationSchema.array().narrow(
+      (notes, ctx) =>
+        new Set(notes.map((note) => note.id)).size === notes.length || ctx.mustBe('annotations with unique IDs'),
+    ),
     '+': 'reject',
   }),
 );
 
 type InferredPromptDesign = typeof PromptDesignSchema.infer;
 export type PromptDesign = Readonly<
-  Omit<InferredPromptDesign, 'input' | 'output' | 'sectionDesigns' | 'verificationProfiles'> & {
+  Omit<InferredPromptDesign, 'input' | 'output' | 'sectionDesigns' | 'verificationProfiles' | 'annotations'> & {
+    readonly annotations?: readonly PromptAnnotation[];
     readonly input: PromptInputContract;
     readonly output: PromptOutputContract;
     readonly sectionDesigns: readonly PromptSectionDesign[];

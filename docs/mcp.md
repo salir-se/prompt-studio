@@ -59,6 +59,27 @@ one commit, and the person sees the graph and the outline change while the agent
 Section ids come from `list_sections`. A nested section's id is its path (`tools/retry`). For an XML section, its
 tag (`output_format`) also works. An unknown id fails with `missing_target` and asks the agent to list sections.
 
+### Reasoning notes
+
+Use `open_document` first. Pass the open prompt's `rootId` and, for a variant, `variantSymbol`.
+The tools read applied notes. Finish local drafts and open edits before writing.
+
+| Tool | What it does |
+|---|---|
+| `list_annotations` | Returns `annotations` with each note's `id`, `quote`, `start`, `color`, `reasoning` and `attached` status. |
+| `read_annotation` | Returns one `annotation` by `annotationId`. |
+| `create_annotation` | Requires an exact `quote` from `read_document` and nonblank `reasoning`. Accepts `color` and `start`. Keep the returned `annotation.id` for later edits. |
+| `update_annotation` | Pass `annotationId` and one or more of `reasoning`, `color`, `quote` and `start`. Omitted fields are preserved. |
+| `delete_annotation` | Removes the highlight and its reasoning by `annotationId`. Returns the id in `deleted`. |
+
+Colors are `amber` (default), `mint`, `sky`, `violet` and `rose`. For repeated text, include `start`, the
+zero-based UTF-16 offset in the applied Markdown. An ambiguous quote or mismatched position fails with
+`invalid_input`. When text edits detach a note (`attached: false`), update its quote or give the new
+start of the original quote to reattach it.
+
+Notes stay in the project and never enter the final prompt. Editing a note does not run a model.
+If you run whole-prompt AI review, the reviewer receives the attached passages and reasoning.
+
 ### Evaluations
 
 Open the project prompt first. These tools use its saved suites and the model selected in Run Settings. A run

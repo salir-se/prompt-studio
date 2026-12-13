@@ -10,6 +10,7 @@ import {
 } from '@prompt-studio/prompts';
 import type { CanonicalPromptRoot, CanonicalPromptSection } from '../catalog/canonical-prompt-contract';
 import type { CatalogRoot } from '../catalog/root-catalog';
+import { annotationPrinciples } from './annotations';
 import { initializeSectionMetadata } from './section-metadata';
 
 const PROMPT_DESIGN_KEY_PREFIX = '__prompt-design__-';
@@ -148,6 +149,7 @@ function canonicalRootFromDesign(design: PromptDesign, text: string): CanonicalP
     );
   }
   const sectionIds = sections.map((section) => section.id);
+  const reviewNotes = annotationPrinciples(design, text);
   for (let index = 0; index < profiles.length; index += 1) {
     const profile = profiles[index];
     if (profile?.scope !== 'consolidated') continue;
@@ -164,7 +166,10 @@ function canonicalRootFromDesign(design: PromptDesign, text: string): CanonicalP
           },
         ],
       },
-      structurePrinciples(design.id, design.version, design, sectionIds),
+      [
+        ...structurePrinciples(design.id, design.version, design, sectionIds),
+        ...reviewNotes.filter((note) => !profile.principles.some((existing) => existing.id === note.id)),
+      ],
     );
   }
   return { id: design.id, text, toolNames: design.tools, sections, profiles };

@@ -12,6 +12,60 @@ import { cliExitCode } from './main';
  */
 
 describe('parseArgs', () => {
+  it('maps annotation commands and reads multiline reasoning only for explicit file or stdin flags', () => {
+    const rootId = 'orders';
+    const annotationId = 'note-1';
+    expect(parseArgs(['annotations', rootId])).toMatchObject({ command: 'listAnnotations', args: { rootId } });
+    expect(parseArgs(['annotation', rootId, annotationId])).toMatchObject({
+      command: 'readAnnotation',
+      args: { rootId, annotationId },
+    });
+    expect(
+      parseArgs([
+        'create-annotation',
+        rootId,
+        '--quote',
+        'JSON',
+        '--start',
+        '0',
+        '--color',
+        'rose',
+        '--file',
+        'why.md',
+      ]),
+    ).toMatchObject({
+      command: 'createAnnotation',
+      args: { rootId, quote: 'JSON', start: 0, color: 'rose' },
+      reasoningSource: { file: 'why.md' },
+    });
+    expect(parseArgs(['update-annotation', rootId, annotationId, '--stdin'])).toMatchObject({
+      command: 'updateAnnotation',
+      args: { rootId, annotationId },
+      reasoningSource: { stdin: true },
+    });
+    expect(parseArgs(['update-annotation', rootId, annotationId, '--reasoning', 'Keep the schema.'])).toMatchObject({
+      command: 'updateAnnotation',
+      args: { rootId, annotationId, reasoning: 'Keep the schema.' },
+    });
+    expect(parseArgs(['delete-annotation', rootId, annotationId])).toMatchObject({
+      command: 'deleteAnnotation',
+      args: { rootId, annotationId },
+    });
+  });
+
+  it.each([
+    ['create-annotation', 'orders', '--quote', 'JSON'],
+    ['annotation', 'orders'],
+    ['delete-annotation', 'orders'],
+    ['update-annotation', 'orders', 'id'],
+    ['update-annotation', 'orders', 'id', '--start', '-1'],
+    ['update-annotation', 'orders', 'id', '--color', 'red'],
+    ['update-annotation', 'orders', 'id', '--stdin', '--reasoning', 'duplicate'],
+    ['update-annotation', 'orders', 'id', '--file', 'note.md', '--stdin'],
+  ])('rejects invalid annotation arguments %s', (...args) => {
+    expect(() => parseArgs(args)).toThrow(CliUsageError);
+  });
+
   it('maps every subcommand to its control call', () => {
     expect(parseArgs(['docs'])).toMatchObject({ command: 'listDocuments' });
     expect(parseArgs(['read', 'scout'])).toMatchObject({ command: 'readDocument', args: { rootId: 'scout' } });

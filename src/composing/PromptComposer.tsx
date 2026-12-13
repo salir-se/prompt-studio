@@ -1,20 +1,34 @@
 import { HighlightedPromptText } from '@prompt-studio/prompt-graph-ui';
-import { type PromptTreeNode, tokenizePromptText } from '@prompt-studio/prompts';
+import { type PromptAnnotation, type PromptTreeNode, tokenizePromptText } from '@prompt-studio/prompts';
 import { Button } from '@prompt-studio/ui/button';
 import { Combobox, ComboboxInput, ComboboxItem, ComboboxList } from '@prompt-studio/ui/combobox';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@prompt-studio/ui/dialog';
-import { ListOrdered, ListTree, Plus, Workflow } from '@prompt-studio/ui/icons';
+import { Highlighter, MessageSquareText, ListOrdered, ListTree, Plus, Workflow } from '@prompt-studio/ui/icons';
 import { Input } from '@prompt-studio/ui/input';
 import { Label } from '@prompt-studio/ui/label';
 import { Popover } from '@prompt-studio/ui/popover';
-import { type Ref, useImperativeHandle, useMemo, useState } from 'react';
+import { type Ref, useEffect, useImperativeHandle, useMemo, useState } from 'react';
+import { matchesShortcut } from '../shortcuts/shortcuts';
 import { ShortcutControl } from '../shortcuts/ShortcutControl';
 import { ToolbarButton } from '../shortcuts/ToolbarButton';
 import { useShortcutEducation } from '../shortcuts/shortcut-context';
 import { CompletionMenu } from './CompletionMenu';
+import { highlightTokens } from './highlights';
+import { applyNativeEdit } from './native-edit';
+import { AnnotatedSheet, type AnnotationProps, ReasoningDialog, ReasoningNotes } from './ReasoningNotes';
 import { useComposing } from './use-composing';
 
+const NO_NOTES: readonly PromptAnnotation[] = [];
+
+/** Native textarea offsets count CRLF as a single newline. */
+function sourceOffset(text: string, position: number) {
+  let offset = position;
+  for (let i = text.indexOf('\r\n'); i >= 0 && i < offset; i = text.indexOf('\r\n', i + 2)) offset++;
+  return offset;
+}
+
 export interface PromptComposerHandle {
+  editingAnnotation: () => boolean;
   revealSection: (id: string, focus?: boolean) => void;
 }
 
@@ -23,19 +37,22 @@ export function PromptComposer({
   variables,
   tools,
   workflow,
+  annotations = NO_NOTES,
+  onAnnotationsChange,
   onChange,
   ref,
-}: {
+}: AnnotationProps & {
   text: string;
   variables: readonly string[];
   tools: readonly string[];
   workflow?: string;
-  onChange: (text: string) => void;
+  onChange: (text: string, caretAfter?: number) => void;
   ref?: Ref<PromptComposerHandle>;
 }) {
   const { lineNumbers, setLineNumbers } = useShortcutEducation();
   const composer = useComposing(text, variables, workflow, onChange);
   useImperativeHandle(ref, () => ({
+    editingAnnotation: () => draft !== undefined,
     revealSection(id, focus = true) {
       const previousFocus = document.activeElement;
       const section = composer.sections.find((item) => item.id === id);
@@ -47,7 +64,41 @@ export function PromptComposer({
     section.title.toLowerCase().includes(composer.query.toLowerCase()),
   );
   const [name, setName] = useState('');
-  const tokens = useMemo(() => tokenizePromptText(text, { variables, tools }), [text, variables, tools]);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [selected, setSelected] = useState(false);
+  const [draft, setDraft] = useState<PromptAnnotation>();
+  const tokens = useMemo(
+    () => highlightTokens(tokenizePromptText(text, { variables, tools }), text, annotations),
+    [text, variables, tools, annotations],
+  );
+  const container = composer.container;
+  useEffect(() => {
+    const field = container.current?.querySelector('textarea');
+    if (!field) return;
+    const trackSelection = () => setSelected(!!field.value.slice(field.selectionStart, field.selectionEnd).trim());
+    field.addEventListener('selectionchange', trackSelection);
+    return () => field.removeEventListener('selectionchange', trackSelection);
+  }, [container]);
+  function selection() {
+    const field = composer.editor();
+    if (!field || field.selectionStart === field.selectionEnd) return;
+    const start = sourceOffset(text, field.selectionStart);
+    const quote = text.slice(start, sourceOffset(text, field.selectionEnd));
+    if (quote.trim()) return { start, quote };
+  }
+  function annotate() {
+    const range = selection();
+    if (range) setDraft({ ...range, id: crypto.randomUUID(), color: 'amber', reasoning: '' });
+  }
+  function saveNote(note: PromptAnnotation) {
+    onAnnotationsChange?.([...annotations.filter((item) => item.id !== note.id), note]);
+    setDraft(undefined);
+    setNotesOpen(true);
+  }
+  function closeNotes() {
+    setNotesOpen(false);
+    composer.editor()?.focus();
+  }
   const validName = /^[A-Za-z][A-Za-z0-9_]*$/.test(name);
   const step = composer.guide?.steps.find((item) => item.tag === composer.active?.tag);
   function insert(child: boolean) {
@@ -63,12 +114,29 @@ export function PromptComposer({
         if (event.target instanceof HTMLTextAreaElement) composer.blur();
       }}
       onFocus={(event) => {
-        if (event.target instanceof HTMLTextAreaElement) composer.track();
+        if (event.target instanceof HTMLTextAreaElement && event.target === composer.editor()) {
+          composer.track();
+        }
       }}
       className="relative flex min-h-0 min-w-0 flex-1 flex-col"
-      onKeyDown={composer.keyDown}
+      onKeyDown={(event) => {
+        if (
+          event.target instanceof HTMLTextAreaElement &&
+          onAnnotationsChange &&
+          matchesShortcut(event, 'annotate') &&
+          !event.nativeEvent.isComposing
+        ) {
+          event.preventDefault();
+          if (selection()) annotate();
+          else setNotesOpen(true);
+          return;
+        }
+        composer.keyDown(event);
+      }}
       onSelect={(event) => {
-        if (event.target instanceof HTMLTextAreaElement) composer.track();
+        if (event.target instanceof HTMLTextAreaElement && event.target === composer.editor()) {
+          composer.track();
+        }
       }}
       onCompositionStart={composer.startComposition}
       onCompositionEnd={composer.endComposition}
@@ -223,6 +291,35 @@ export function PromptComposer({
           aria-pressed={lineNumbers}
           onClick={() => setLineNumbers(!lineNumbers)}
         />
+        {(onAnnotationsChange || annotations.length > 0) && (
+          <>
+            <span className="mx-1 h-4 border-l" aria-hidden="true" />
+            {onAnnotationsChange && (
+              <ShortcutControl id="annotate">
+                <Button
+                  size="sm"
+                  type="button"
+                  className="px-2"
+                  variant={selected ? 'default' : 'ghost'}
+                  disabled={!selected}
+                  onClick={annotate}
+                >
+                  <Highlighter /> Annotate
+                </Button>
+              </ShortcutControl>
+            )}
+            <Button
+              size="sm"
+              type="button"
+              className="px-2"
+              variant={notesOpen ? 'secondary' : 'ghost'}
+              aria-expanded={notesOpen}
+              onClick={() => setNotesOpen(!notesOpen)}
+            >
+              <MessageSquareText /> Notes{annotations.length ? ' ' + annotations.length : ''}
+            </Button>
+          </>
+        )}
         <span className="ml-auto hidden truncate text-xs text-muted-foreground lg:block" title={composer.active?.title}>
           {step ? `${step.title}: ${step.hint}` : 'Ctrl + Space · suggestions'}
         </span>
@@ -238,19 +335,61 @@ export function PromptComposer({
           {composer.error}
         </p>
       )}
-      <HighlightedPromptText
-        value={text}
-        onChange={(value) => {
-          onChange(value);
-          composer.track();
-        }}
-        tokens={tokens}
-        lineNumbers={lineNumbers}
-        rows={20}
-        ariaLabel="Prompt markdown"
-        containerClassName="studio-writing-sheet m-4 min-h-0 flex-1 sm:m-6"
-        className="h-full min-h-0 resize-none overflow-auto"
-      />
+      <div className="relative flex min-h-0 flex-1">
+        <AnnotatedSheet notes={annotations}>
+          <HighlightedPromptText
+            value={text}
+            onChange={(value) => {
+              onChange(value, composer.editor()?.selectionEnd);
+              setSelected(false);
+              composer.track();
+            }}
+            tokens={tokens}
+            lineNumbers={lineNumbers}
+            rows={20}
+            ariaLabel="Prompt markdown"
+            containerClassName="studio-writing-sheet m-4 min-h-0 flex-1 sm:m-6"
+            className="h-full min-h-0 resize-none overflow-auto"
+          />
+        </AnnotatedSheet>
+        {notesOpen && (
+          <ReasoningNotes
+            text={text}
+            notes={annotations}
+            selection={selected}
+            close={closeNotes}
+            edit={onAnnotationsChange ? setDraft : undefined}
+            jump={(note) => {
+              const field = composer.editor();
+              if (!field) return;
+              if (window.matchMedia('(max-width: 767px)').matches) setNotesOpen(false);
+              const start = text.slice(0, note.start).replaceAll('\r\n', '\n').length;
+              applyNativeEdit(field, {
+                text: field.value,
+                selectionStart: start,
+                selectionEnd: start + note.quote.replaceAll('\r\n', '\n').length,
+              });
+              setSelected(true);
+            }}
+            reattach={(note) => {
+              const range = selection();
+              if (range) saveNote({ ...note, ...range });
+            }}
+          />
+        )}
+      </div>
+      {draft && (
+        <ReasoningDialog
+          note={draft}
+          editing={annotations.some((item) => item.id === draft.id)}
+          close={() => setDraft(undefined)}
+          save={saveNote}
+          remove={() => {
+            onAnnotationsChange?.(annotations.filter((item) => item.id !== draft.id));
+            setDraft(undefined);
+          }}
+        />
+      )}
       <p className="studio-editor-key-hint shrink-0 px-4 pb-2 text-xs text-muted-foreground sm:px-6">
         Tab indents · Shift+Tab outdents · Esc then Tab leaves the editor
       </p>

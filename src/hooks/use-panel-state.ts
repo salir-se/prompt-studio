@@ -101,6 +101,7 @@ export function usePanelState(
   }, [dirty, hasDraft]);
   return {
     activePanel,
+    hasUnsavedChanges: dirty || hasDraft,
     retainedEvaluation: retainedPanel === 'evaluate',
     toggleEvaluations(): boolean {
       if (retainedPanel === 'evaluate') {

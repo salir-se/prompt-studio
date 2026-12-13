@@ -421,7 +421,9 @@ export function VerificationChecksEditor({
                 {!!derived.length && (
                   <details className="text-sm">
                     <summary className="cursor-pointer">
-                      Criteria derived from Design contracts · {derived.length}
+                      Criteria derived from Design contracts
+                      {design?.annotations?.length && canonical.scope === 'consolidated' ? ' and notes' : ''} ·{' '}
+                      {derived.length}
                     </summary>
                     <ul className="mt-3 space-y-3">
                       {derived.map((criterion) => (
@@ -432,6 +434,9 @@ export function VerificationChecksEditor({
                     </ul>
                     <p className="mt-3 text-xs text-muted-foreground">
                       Edit input, workflow and output in Design to change these criteria.
+                      {!!design?.annotations?.length &&
+                        canonical.scope === 'consolidated' &&
+                        ' Edit reasoning in Write → Notes.'}
                     </p>
                   </details>
                 )}

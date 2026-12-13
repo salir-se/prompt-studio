@@ -116,3 +116,28 @@ it.each(['role="dialog"', 'role="menu"', 'data-studio-panels'])(
     }
   },
 );
+
+it('restores draft highlights on text undo and guards note-only changes against newer metadata', () => {
+  const note = { id: 'why', start: 0, quote: 'Original', color: 'mint' as const, reasoning: 'Preserve intent.' };
+  const onApply = vi.fn();
+  const onError = vi.fn();
+  const { result, rerender } = renderHook(
+    ({ annotations }) => usePromptDraft({ document: initial, annotations, onApply, onError }),
+    {
+      initialProps: { annotations: [note] },
+    },
+  );
+  act(() => result.current.change('Different instructions'));
+  expect(result.current.notes[0].start).toBeNull();
+  act(() => result.current.change(initial.text));
+  expect(result.current.notes).toEqual([note]);
+  expect(result.current.dirty).toBe(false);
+  act(() => result.current.changeNotes([{ ...note, reasoning: 'My change' }]));
+  expect(result.current.dirty).toBe(true);
+  rerender({ annotations: [{ ...note, reasoning: 'Another change' }] });
+  expect(result.current.stale).toBe(true);
+  act(() => result.current.apply());
+  expect(onApply).not.toHaveBeenCalled();
+  act(() => result.current.discard());
+  expect(result.current.notes[0].reasoning).toBe('Another change');
+});

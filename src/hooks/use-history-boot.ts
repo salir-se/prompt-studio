@@ -234,6 +234,9 @@ export function useHistoryBoot({ historyProviderKind, snapshotStore, setErrorMes
     shippedTexts,
     history,
     setHistory,
+    updateAuthoredRoot(root: CatalogRoot) {
+      setAuthoredRoots((roots) => roots.map((current) => (current.id === root.id ? root : current)));
+    },
     async refreshAuthoredRoots(projectId: string): Promise<readonly CatalogRoot[]> {
       if (!history) return [];
       const authored = authoredPromptRootsFromHeads(await history.provider.heads(projectId));

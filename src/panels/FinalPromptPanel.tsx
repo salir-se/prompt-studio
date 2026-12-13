@@ -305,8 +305,8 @@ export function FinalPromptPanel({
           <p>
             <strong className="text-foreground">Verification sidecar</strong>
             <br />
-            Input, Workflow, Output, schemas, examples, rules, and principles. Checked separately; not added to model
-            instructions automatically.
+            Input, Workflow, Output, schemas, examples, rules, principles and reasoning notes are checked separately.
+            They are not added to model instructions automatically.
           </p>
         </section>
       )}
