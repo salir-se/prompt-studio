@@ -1,3 +1,5 @@
+import { formatForSave } from './formatting/prompt';
+import { moveAnnotations } from './design/annotations';
 import type { PromptDesign } from '@prompt-studio/prompts';
 import type { CatalogRoot } from './catalog/root-catalog';
 import type { NewPromptInput } from './design/NewPromptDialog';
@@ -33,8 +35,11 @@ export function createVerificationActions({
   return {
     async saveText(text: string) {
       await recover();
-      await editor.commitUndoableEdit(text, 'repair prompt from verification');
+      const notes = moveAnnotations(editor.selectedRoot?.design?.annotations ?? [], editor.doc?.text ?? '', text);
+      const result = formatForSave(text, notes);
+      await editor.commitUndoableEdit(result.text, 'repair prompt from verification', result.notes);
       banners.setErrorMessage(null);
+      return result.text;
     },
     async saveDesign(design: PromptDesign) {
       await recover();

@@ -2,6 +2,7 @@
 import {
   createBlankPromptDesign,
   parsePromptDesign,
+  parsePromptTree,
   type PromptAnnotation,
   tokenizePromptText,
 } from '@prompt-studio/prompts';
@@ -9,7 +10,14 @@ import { expect, it } from 'vitest';
 import { highlightTokens } from '../composing/highlights';
 import { runRootVerification } from '../panels/root-verification';
 import { readWorkspacePrompt, workspaceFileForDesign } from '../prompt-repo/workspace-document';
-import { moveAnnotations } from './annotations';
+import {
+  annotationPrinciples,
+  moveAnnotations,
+  openCommentsBySection,
+  sameAnnotations,
+  validNotes,
+  validReplies,
+} from './annotations';
 import { authoredPromptRootsFromHeads, promptDesignProviderKey, serializePromptDesign } from './prompt-design-project';
 
 const note: PromptAnnotation = {
@@ -34,11 +42,41 @@ it('round trips notes through the project sidecar without changing any Markdown 
   );
 });
 
+it('round trips open and resolved comments but derives review principles only from reasoning notes', () => {
+  const annotations: PromptAnnotation[] = [
+    note,
+    { ...note, id: 'question', review: 'open' },
+    { ...note, id: 'done', review: 'resolved' },
+  ];
+  const saved = workspaceFileForDesign({ ...design, annotations }, source, 'Example');
+  const loaded = readWorkspacePrompt(saved.text, saved.designText)!;
+  expect(loaded.design.annotations).toEqual(annotations);
+  expect(loaded.text).toBe(source);
+  expect(annotationPrinciples(loaded.design, source)).toEqual([
+    expect.objectContaining({ id: 'answer.annotation.source' }),
+  ]);
+});
+
+it('round trips a change report in the sidecar and detects thread-only changes in drafts', () => {
+  const reply = { before: note.quote, after: '', createdAt: '2026-01-15T00:00:00.000Z' };
+  const comment = { ...note, review: 'resolved' as const, replies: [reply] };
+  const saved = workspaceFileForDesign({ ...design, annotations: [comment] }, source, 'Example');
+  const loaded = readWorkspacePrompt(saved.text, saved.designText)!;
+  expect(loaded.design.annotations).toEqual([comment]);
+  expect(sameAnnotations(loaded.design.annotations!, [comment])).toBe(true);
+  expect(sameAnnotations([comment], [{ ...comment, replies: [{ ...reply, after: 'Use citations' }] }])).toBe(false);
+  expect(validNotes([comment])).toBe(true);
+  expect(validNotes([{ ...comment, replies: [{ ...reply, after: null }] }])).toBe(false);
+  expect(validReplies(undefined)).toBe(true);
+  expect(validReplies([{ ...reply, createdAt: 'invalid' }])).toBe(false);
+});
+
 it.each([
   [{ ...note, start: -1 }],
   [{ ...note, color: 'tan' }],
   [{ ...note, quote: '  ' }],
   [{ ...note, reasoning: '' }],
+  [{ ...note, review: 'pending' }],
   [note, note],
 ])('rejects invalid reasoning metadata %j', (...annotations) => {
   expect(() => parsePromptDesign(JSON.stringify({ ...design, annotations }))).toThrow();
@@ -86,4 +124,28 @@ it('includes only exact matches in whole-prompt review and flags obsolete notes 
   expect(whole.profile.principles.map((p) => p.statement).join(' ')).toContain(note.reasoning);
   expect(JSON.stringify(run.profiles)).not.toContain(stale.reasoning);
   expect(JSON.stringify(root.design?.verificationProfiles)).not.toContain(note.reasoning);
+});
+
+it('counts only attached open comments in the innermost matching section', () => {
+  const text = '# Parent\nCite sources\n## Child\nCite sources\n';
+  const tree = parsePromptTree({ key: 'example', text, toolNames: [] });
+  const parent = tree.children[0];
+  const child = parent.children[0];
+  const open = { ...note, start: text.lastIndexOf(note.quote), review: 'open' as const };
+  expect(
+    openCommentsBySection(tree, [
+      open,
+      { ...open, id: 'second' },
+      { ...open, id: 'parent', start: text.indexOf(note.quote) },
+      { ...open, id: 'closed', review: 'resolved' },
+      { ...open, id: 'missing', start: null },
+      { ...open, id: 'stale', start: 0 },
+      { ...note, start: open.start },
+    ]),
+  ).toEqual(
+    new Map([
+      [child.id, 2],
+      [parent.id, 1],
+    ]),
+  );
 });

@@ -4,13 +4,13 @@ import { ANNOTATION_COLORS } from '@prompt-studio/control-protocol';
 import {
   ANNOTATION_COLORS as projectColors,
   createBlankPromptDesign,
+  parsePromptTree,
   type PromptAnnotation,
 } from '@prompt-studio/prompts';
 import { describe, expect, it, vi } from 'vitest';
 import { buildAnnotationCommands } from './annotation-commands';
 
 const rootId = 'orders';
-const loadedDocument = { rootId, text: '📦 JSON or JSON' };
 const annotationId = 'note-1';
 const detached: PromptAnnotation = {
   id: annotationId,
@@ -20,7 +20,8 @@ const detached: PromptAnnotation = {
   color: 'mint',
 };
 
-function setup(annotations: PromptAnnotation[] = []) {
+function setup(annotations: PromptAnnotation[] = [], text = '📦 JSON or JSON') {
+  const loadedDocument = { rootId, text };
   const { design } = createBlankPromptDesign({ id: rootId, title: 'Orders' });
   const saveAnnotations = vi.fn(async () => {});
   const commands = buildAnnotationCommands({
@@ -28,7 +29,7 @@ function setup(annotations: PromptAnnotation[] = []) {
     design: {
       loadedDocument,
       design: { ...design, annotations },
-      tree: null,
+      tree: parsePromptTree({ key: rootId, text }),
       confirmDiscard: () => true,
       saveDesign: vi.fn(),
       showDesign: vi.fn(),
@@ -64,6 +65,7 @@ describe('annotation commands', () => {
     { start: 1.5 },
     { start: 4 },
     { color: 'red' },
+    { review: 'pending' },
     { reasoning: '  ' },
     { annotationId: 'custom-id' },
   ])('rejects invalid input %j without saving', async (changes) => {
@@ -72,6 +74,63 @@ describe('annotation commands', () => {
       commands.createAnnotation({ rootId, quote: 'JSON or', reasoning: 'First choice.', ...changes }),
     ).rejects.toMatchObject({ code: 'invalid_input' });
     expect(saveAnnotations).not.toHaveBeenCalled();
+  });
+
+  it('creates a review comment and reports the deepest containing section on read and list', async () => {
+    const text = '# Orders\n## Output\nReply with JSON';
+    const { commands } = setup([], text);
+    const fields = { review: 'open', quote: 'JSON', reasoning: 'Show an example.' };
+    const expected = { ...fields, attached: true, sectionId: 'orders/output', sectionTitle: 'Output' };
+    await expect(commands.createAnnotation({ rootId, ...fields })).resolves.toMatchObject({ annotation: expected });
+    const note = { ...detached, reasoning: fields.reasoning, review: 'open' as const, start: text.indexOf('JSON') };
+    const saved = setup([note, { ...detached, id: 'old' }], text).commands;
+    await expect(saved.readAnnotation({ rootId, annotationId })).resolves.toMatchObject({ annotation: expected });
+    await expect(saved.listAnnotations({ rootId })).resolves.toEqual({
+      rootId,
+      version: 1,
+      annotations: [
+        { ...note, ...expected },
+        { ...detached, id: 'old', attached: false },
+      ],
+    });
+  });
+
+  it('saves status-only changes, preserves status on edits and skips identical updates', async () => {
+    const open = { ...detached, review: 'open' as const };
+    const resolved = { ...open, review: 'resolved' as const };
+    const { commands, saveAnnotations } = setup([open]);
+    await expect(commands.updateAnnotation({ rootId, annotationId, review: 'open' })).resolves.toMatchObject({
+      version: 1,
+    });
+    expect(saveAnnotations).not.toHaveBeenCalled();
+    await expect(commands.updateAnnotation({ rootId, annotationId, review: 'resolved' })).resolves.toMatchObject({
+      version: 2,
+      annotation: { ...resolved, attached: false },
+    });
+    expect(saveAnnotations).toHaveBeenCalledWith([resolved]);
+    const saved = setup([resolved]).commands;
+    await expect(saved.updateAnnotation({ rootId, annotationId, reasoning: 'Updated' })).resolves.toMatchObject({
+      annotation: { ...resolved, reasoning: 'Updated' },
+    });
+    await expect(saved.updateAnnotation({ rootId, annotationId, review: 'open' })).resolves.toMatchObject({
+      annotation: open,
+    });
+  });
+
+  it('reads change reports and preserves the thread on reopen and reattachment', async () => {
+    const replies = [
+      { before: 'XML', after: 'JSON', createdAt: '2026-07-14T14:15:16.000Z' },
+      { before: 'JSON', after: '', createdAt: '2026-07-14T14:16:16.000Z' },
+    ];
+    const note = { ...detached, review: 'resolved' as const, replies };
+    const { commands, saveAnnotations } = setup([note]);
+    await expect(commands.listAnnotations({ rootId })).resolves.toMatchObject({ annotations: [note] });
+    await expect(commands.readAnnotation({ rootId, annotationId })).resolves.toMatchObject({ annotation: note });
+    const reopened = { ...note, review: 'open', start: 3 };
+    await expect(commands.updateAnnotation({ rootId, annotationId, review: 'open', start: 3 })).resolves.toMatchObject({
+      annotation: reopened,
+    });
+    expect(saveAnnotations).toHaveBeenCalledWith([reopened]);
   });
 
   it('preserves a detached anchor when editing reasoning and reattaches only on request', async () => {

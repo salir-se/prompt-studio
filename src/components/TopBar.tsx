@@ -12,6 +12,7 @@ import {
   FolderOpen,
   GitCompareArrows,
   History,
+  Link2,
   PanelLeft,
   Play,
   Share2,
@@ -21,6 +22,7 @@ import {
   Workflow,
   Wrench,
 } from '@prompt-studio/ui/icons';
+import { copyStudioLink } from '../hooks/studio-links';
 import { ThemeToggle } from '../ThemeToggle';
 import type { CatalogRoot } from '../catalog/root-catalog';
 import { ShortcutHelpMenu } from '../shortcuts/ShortcutEducation';
@@ -141,6 +143,7 @@ export function TopBar(props: TopBarProps): React.JSX.Element {
               label="File"
               commands={[
                 { label: 'Your prompts', run: props.onOpenPrompts },
+                { label: 'Copy link', run: copyStudioLink },
                 ...(props.onAddExisting
                   ? [{ label: 'Add existing', run: props.onAddExisting, shortcut: 'addExisting' as const }]
                   : []),
@@ -170,6 +173,13 @@ export function TopBar(props: TopBarProps): React.JSX.Element {
               onClick={props.onImport}
               label="Import"
               icon={<Upload className="size-4" />}
+            />
+            <ToolbarButton
+              type="button"
+              variant="ghost"
+              onClick={copyStudioLink}
+              label="Copy link"
+              icon={<Link2 className="size-4" />}
             />
             <ShortcutHelpMenu onAssistant={props.onOpenHelp} />
           </fieldset>

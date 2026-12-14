@@ -39,6 +39,8 @@ claude mcp add prompt-studio -- bunx --package @salir/prompt-studio prompt-studi
 ```
 
 For Codex and other MCP clients, see [docs/mcp.md](docs/mcp.md#set-up).
+Clients that support [Skills over MCP](docs/mcp.md#prompt-studio-skill) can load the server's editing and evaluation guidance on demand.
+To [edit the MCP skill in Studio](examples/prompt-studio/README.md), choose **Import → Preview example → Import as new project**.
 
 **3. Ask your agent for a prompt**, for example:
 

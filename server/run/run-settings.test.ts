@@ -10,6 +10,45 @@ const folders: string[] = [];
 afterEach(async () => {
   await Promise.all(folders.splice(0).map((folder) => fs.rm(folder, { recursive: true, force: true })));
 });
+
+it('keeps masked previews stable across ordinary saves, rotates their identity on replacement and never persists them', async () => {
+  const directory = await fs.mkdtemp(path.join(tmpdir(), 'studio-previews-'));
+  folders.push(directory);
+  const files = new LocalRunStore(directory);
+  const settings = new RunSettingsStore(files);
+  const first = await settings.update({ provider: 'zai', apiKey: 'abcd-private-middle-wxyz' });
+  const preview = first.keyPreviews?.zai;
+  expect(preview).toMatchObject({ masked: expect.stringMatching(/^abcd•+wxyz$/), baseUrl: '', id: expect.any(String) });
+  expect(JSON.stringify(first)).not.toContain('private-middle');
+  const saved = await settings.update({ model: 'new-model', apiKey: '   ' });
+  expect(saved.keyPreviews?.zai).toEqual(preview);
+  const replacement = await settings.update({ apiKey: 'abcd-other-middle-wxyz' });
+  expect(replacement.keyPreviews?.zai?.id).not.toEqual(preview?.id);
+  expect(replacement.keyPreviews?.zai?.masked).toEqual(preview?.masked);
+  expect(await fs.readFile(path.join(directory, 'settings.json'), 'utf8')).not.toMatch(/abcd|wxyz|keyPreviews/);
+  expect((await new RunSettingsStore(files).describe()).keyPreviews?.zai).toBeUndefined();
+  const changed = await settings.update({ baseUrl: 'https://other.example.test/v1' });
+  expect(changed.keyPreviews?.zai).toBeUndefined();
+  expect(changed.connected).toBe(false);
+});
+
+it('fully masks short keys and keeps each preview bound to its own provider and endpoint', async () => {
+  const directory = await fs.mkdtemp(path.join(tmpdir(), 'studio-short-keys-'));
+  folders.push(directory);
+  const settings = new RunSettingsStore(new LocalRunStore(directory), { apiKey: 'short' });
+  const view = await settings.update({
+    provider: 'openai-compat',
+    baseUrl: 'http://localhost:9000/v1',
+    apiKey: 'AB1234YZ',
+  });
+  expect(view.keyPreviews?.zai?.masked).toMatch(/^•+$/);
+  expect(view.keyPreviews?.['openai-compat']).toMatchObject({
+    baseUrl: 'http://localhost:9000/v1',
+    masked: expect.stringMatching(/^AB•+YZ$/),
+  });
+  expect(JSON.stringify(view)).not.toMatch(/short|AB1234YZ/);
+});
+
 it('keeps settings repairable after the skills folder disappears', async () => {
   const directory = await fs.mkdtemp(path.join(tmpdir(), 'studio-settings-'));
   folders.push(directory);

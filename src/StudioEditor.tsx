@@ -1,5 +1,6 @@
+import { ControlCommandError } from '@prompt-studio/control-protocol';
 import { promptSectionId } from '@prompt-studio/prompts';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DeveloperProjectPicker } from './DeveloperProjectPicker';
 import { StudioOverlays } from './StudioOverlays';
 import { usePromptAdoption } from './adoption/use-prompt-adoption';
@@ -16,6 +17,12 @@ import { TopBar } from './components/TopBar';
 import type { PromptComposerHandle } from './composing/PromptComposer';
 import { useAppControlChannel } from './control/use-app-control-channel';
 import type { EditorEvent } from './control/editor-resource';
+import { agentAnnotations } from './design/agent-reviews';
+import { openCommentsBySection } from './design/annotations';
+import type { FormatRange } from './formatting/prompt';
+import { linkedSession, useEditorLink } from './hooks/editor-links';
+import { useLinkReady, useLinkGuard, useLinkParam, useLinkPending } from './hooks/studio-links';
+import { useInitialSession, useRememberSession, type WorkspaceSession } from './hooks/workspace-session';
 import { useBanners } from './hooks/use-banners';
 import { useCommitSignal } from './hooks/use-commit-signal';
 import { useDocumentEditor } from './hooks/use-document-editor';
@@ -48,23 +55,45 @@ export interface AppProps {
   snapshotStore?: SnapshotStore;
 }
 
-export function StudioEditor({
+type StudioProps = AppProps & { workspace: WorkspaceProjectController; entry?: URLSearchParams };
+
+export function StudioEditor(props: StudioProps) {
+  const { key, session, loading } = useInitialSession(props.workspace.project);
+  if (loading) return <p role="status">Restoring your workspace…</p>;
+  return (
+    <Editor {...props} sessionKey={key} initial={linkedSession(props.entry, session, !!props.workspace.project)} />
+  );
+}
+
+function Editor({
   historyProviderKind = 'auto',
   snapshotStore,
   workspace,
-}: AppProps & { workspace: WorkspaceProjectController }): React.JSX.Element {
+  sessionKey,
+  initial,
+  entry,
+}: StudioProps & { sessionKey?: string; initial?: WorkspaceSession }): React.JSX.Element {
   const { project } = workspace;
   const [initialWorkspace] = useState(project ?? undefined);
   const banners = useBanners();
   const { setErrorMessage } = banners;
-  const [view, setView] = useState<'write' | 'graph'>(project ? 'write' : 'graph');
+  const [restoring, setRestoring] = useState<'document' | 'draft' | null>(initial ? 'document' : null);
+  const [view, setView] = useState<'write' | 'graph'>(initial?.view ?? (project ? 'write' : 'graph'));
   const explorer = useExplorerState();
   const writer = useRef<PromptComposerHandle>(null);
   const [newPromptOpen, setNewPromptOpen] = useState(false);
-  const [designSectionId, setDesignSectionId] = useState<string>();
-  const [projectSection, setProjectSection] = useState<'project' | 'versions' | 'share'>('project');
+  const [designSectionId, setDesignSectionId] = useState(initial?.designSection);
+  const [projectSection, setProjectSection] = useState<'project' | 'versions' | 'share'>(
+    initial?.projectSection ?? 'project',
+  );
 
-  const boot = useHistoryBoot({ historyProviderKind, snapshotStore, setErrorMessage, workspace: initialWorkspace });
+  const boot = useHistoryBoot({
+    historyProviderKind,
+    snapshotStore,
+    setErrorMessage,
+    workspace: initialWorkspace,
+    configuration: !project ? entry?.get('configuration') || undefined : undefined,
+  });
   const { manifest, allRoots, history } = boot;
   const signal = useCommitSignal();
   const editor = useDocumentEditor({
@@ -80,7 +109,15 @@ export function StudioEditor({
       : undefined,
   });
   const { doc, selectedRoot, tree, model } = editor;
-  const [editorEvents, setEditorEvents] = useState<readonly EditorEvent[]>([]);
+  const commentCounts = useMemo(
+    () => openCommentsBySection(tree, selectedRoot?.design?.annotations),
+    [tree, selectedRoot?.design?.annotations],
+  );
+  const documentSessionKey =
+    sessionKey && doc
+      ? JSON.stringify(doc.variantSymbol ? [sessionKey, doc.rootId, doc.variantSymbol] : [sessionKey, doc.rootId])
+      : undefined;
+  const [editorEvents, setEditorEvents] = useState<readonly EditorEvent[]>(initial?.events ?? []);
   function recordEditorEvent(action: EditorEvent['action'], rootId = doc?.rootId ?? null) {
     const next = { action, rootId, at: new Date().toISOString() };
     setEditorEvents((current) => {
@@ -91,20 +128,29 @@ export function StudioEditor({
     });
   }
   const writing = usePromptDraft({
+    sessionKey,
     document: doc,
     annotations: selectedRoot?.design?.annotations,
     onApply(text, message, notes) {
-      editor.commitUndoableEdit(text, message, notes);
+      const saved = editor.commitUndoableEdit(text, message, notes, 'document');
       recordEditorEvent('document.applied');
+      return saved;
     },
     onError: setErrorMessage,
   });
-  const selection = useNodeSelection({ editor, banners });
+  const selection = useNodeSelection({ editor, banners, sessionKey, initialEdit: initial?.graphEdit });
   const referenceEditor = useProjectFileEditor(workspace, boot, editor, () => selection.selectNode(undefined));
   const panels = usePanelState(writing, referenceEditor);
   const { activePanel, openPanel, closePanel } = panels;
 
-  const structure = useStructureEdits({ editor });
+  function commitAgentEdit(text: string, message: string, format?: FormatRange | 'document') {
+    requireIdleEditor();
+    if (!doc || savingAnnotations.current || workspace.error)
+      throw new ControlCommandError('command_failed', 'Finish saving the project before editing.');
+    const notes = agentAnnotations(selectedRoot?.design?.annotations ?? [], doc.text, text);
+    return editor.commitUndoableEdit(text, message, notes, format);
+  }
+  const structure = useStructureEdits({ editor, commitAgentEdit });
   const registry = useVariablesRegistry({ boot, editor, projectDefinitions: project?.definitions });
   const skills = useSkillsSelection({ boot, editor });
 
@@ -113,12 +159,73 @@ export function StudioEditor({
   const transfer = useExportImport({ boot, editor, registry, projects, panels, banners });
 
   const verificationWorkspace = useVerificationWorkspace({
+    initial,
     editor,
     workspace,
     panels,
     result: registry.displayedVerificationResult,
   });
   const attributedVerification = verificationWorkspace.attributed;
+
+  // Wait for the server-backed roots before restoring navigation. Never replay a
+  // cached copy of the agent's text or a model response over the current project.
+  useLayoutEffect(() => {
+    if (!initial || !restoring || !history) return;
+    if (restoring === 'draft') {
+      if (!writing.restoring) setRestoring(null);
+      return;
+    }
+    const root = allRoots.find((candidate) => candidate.id === initial.documentId);
+    const variant = root?.variants?.find((item) => item.symbol === entry?.get('variant'));
+    if (root && (root.loadability === 'constant' || variant)) {
+      registry.rebuildForRoot(root.id, history.activeProjectId);
+      if (!variant && (initial.checked || initial.panel === 'verify')) editor.openVerifiedDocument(root);
+      else editor.loadDocument(root, variant);
+      selection.selectNode(initial.node);
+      if (
+        initial.panel &&
+        (initial.panel !== 'design' || root.design) &&
+        ((initial.panel !== 'run' && initial.panel !== 'evaluate') || project)
+      )
+        openPanel(initial.panel);
+    } else if (initial.documentId) {
+      setErrorMessage('The linked document or variant is unavailable in this project.');
+    } else if (initial.panel && ['tools', 'variables', 'help', 'prompts'].includes(initial.panel)) {
+      openPanel(initial.panel);
+    }
+    if (!explorer.drawer && !initial.explorer) explorer.close();
+    if (explorer.drawer && entry?.get('explorer') === 'open' && !explorer.open) explorer.toggle();
+    setRestoring('draft');
+  }, [
+    initial,
+    restoring,
+    writing.restoring,
+    history,
+    allRoots,
+    registry,
+    editor,
+    selection,
+    openPanel,
+    explorer,
+    entry,
+    project,
+    setErrorMessage,
+  ]);
+
+  useRememberSession(history && !restoring ? sessionKey : undefined, {
+    documentId: doc?.rootId,
+    view,
+    node: selection.selectedGraphNode?.id,
+    // Returning from the project picker should reveal the document we left.
+    panel: activePanel === 'prompts' && projectSection === 'project' ? null : activePanel,
+    explorer: explorer.drawer || explorer.open,
+    designSection: designSectionId,
+    projectSection,
+    verification: verificationWorkspace.target,
+    checked: !!editor.verificationResult,
+    proposals: verificationWorkspace.proposals.proposals,
+    events: editorEvents,
+  });
 
   function resetWorkingState(): void {
     selection.resetSelection();
@@ -157,7 +264,7 @@ export function StudioEditor({
   function handleRemoveSection(nodeId: string): boolean {
     const removed = structure.removeSection(nodeId);
     if (removed) selection.handleNodeRemoved(nodeId);
-    return removed;
+    return removed !== null;
   }
 
   function handleCreatePrompt(): void {
@@ -188,24 +295,37 @@ export function StudioEditor({
 
   const canAnnotate = boot.authoredRoots.some((root) => root.id === doc?.rootId);
   const savingAnnotations = useRef(false);
+  // Remote actions must never offer to discard a person's unfinished work. Design
+  // validation can await a workflow check, so consult the latest state at commit time.
+  const pendingEdit = useRef(false);
+  pendingEdit.current = Boolean(
+    writing.restoring || panels.hasUnsavedChanges || selection.editingRoot || selection.editingSection,
+  );
+  function hasPendingEdit() {
+    return pendingEdit.current || writer.current?.restoringAnnotation?.() || writer.current?.editingAnnotation();
+  }
+  function requireIdleEditor() {
+    if (hasPendingEdit()) {
+      throw new ControlCommandError(
+        'command_failed',
+        'Finish the open edit and apply the draft in Studio before retrying. No changes were made.',
+      );
+    }
+    return true;
+  }
   useAppControlChannel({
     roots: allRoots,
     loadedDocument: doc,
-    projects: history?.projects ?? null,
+    projects: restoring ? null : (history?.projects ?? null),
     activeProjectId: history?.activeProjectId ?? null,
     provider: history?.provider ?? null,
     activeView: view,
     editorDraft: writing,
+    restoringDraft: () => writing.restoring || !!writer.current?.restoringAnnotation?.(),
     saveAnnotations:
       canAnnotate && doc
         ? async (notes) => {
-            if (
-              panels.hasUnsavedChanges ||
-              writer.current?.editingAnnotation() ||
-              selection.editingRoot ||
-              selection.editingSection
-            )
-              throw new Error('Finish the open edit before changing annotations.');
+            requireIdleEditor();
             if (savingAnnotations.current || workspace.busy || workspace.error)
               throw new Error('Finish saving the project before changing annotations.');
             savingAnnotations.current = true;
@@ -220,30 +340,30 @@ export function StudioEditor({
         : undefined,
     editorEvents,
     selectRoot: (rootId) => {
+      requireIdleEditor();
       const root = allRoots.find((candidate) => candidate.id === rootId);
       return root !== undefined && handleSelectRoot(root);
     },
     selectVariant: (rootId, variantSymbol) => {
+      requireIdleEditor();
       const root = allRoots.find((candidate) => candidate.id === rootId);
       const variant = root?.variants?.find((candidate) => candidate.symbol === variantSymbol);
       return root !== undefined && variant !== undefined && handleSelectVariant(root, variant);
     },
-    replaceLoadedText: (text, message) => {
-      if (doc === null || !panels.confirmDiscard()) return false;
-      editor.replaceDocumentText(text, message);
-      return true;
-    },
+    replaceLoadedText: (text, message) => commitAgentEdit(text, message, 'document'),
     resetLoadedToShipped: () => {
-      if (!panels.confirmDiscard()) return false;
+      requireIdleEditor();
       editor.resetToShipped();
       return true;
     },
     createProject: (name, baselineId) => {
+      requireIdleEditor();
       if (!closePanel()) return false;
       projects.createProject(name, baselineId);
       return true;
     },
     switchProject: (projectId) => {
+      requireIdleEditor();
       if (!closePanel()) return false;
       projects.switchProject(projectId);
       return true;
@@ -251,14 +371,21 @@ export function StudioEditor({
     sections: {
       loadedDocument: doc,
       tree,
-      confirmDiscard: panels.confirmDiscard,
-      structure: { ...structure, removeSection: handleRemoveSection },
+      confirmDiscard: requireIdleEditor,
+      structure: {
+        ...structure,
+        removeSection(nodeId) {
+          const saved = structure.removeSection(nodeId, commitAgentEdit);
+          if (saved) selection.handleNodeRemoved(nodeId);
+          return saved;
+        },
+      },
     },
     design: {
       loadedDocument: doc,
       tree,
       design: selectedRoot?.design,
-      confirmDiscard: panels.confirmDiscard,
+      confirmDiscard: requireIdleEditor,
       saveDesign: authoring.saveDesign,
       showDesign: (designSection) => {
         setDesignSectionId(designSection);
@@ -271,13 +398,16 @@ export function StudioEditor({
       root: selectedRoot,
       latest: verificationWorkspace.latest,
       runChecks: () => {
-        const run = verificationWorkspace.open(WHOLE_PROMPT, 'findings');
+        const run = hasPendingEdit() ? editor.runVerification() : verificationWorkspace.open(WHOLE_PROMPT, 'findings');
         return run && filterDeclaredKnownPlaceholderFindings(run, registry.registry);
       },
       semantic: verificationWorkspace.semantic,
       proposals: verificationWorkspace.proposals.proposals,
       addProposal: verificationWorkspace.proposals.add,
-      showChecks: (scope) => verificationWorkspace.open(scope, 'checks') !== null,
+      showChecks: (scope) => {
+        requireIdleEditor();
+        return verificationWorkspace.open(scope, 'checks') !== null;
+      },
     },
     evaluation:
       verificationWorkspace.project && doc
@@ -307,6 +437,66 @@ export function StudioEditor({
       );
     },
   });
+  // Dialog callbacks need the loaded document and its current tree. Never pass a
+  // link to an action dispatcher or invoke an export, save, model run or tool.
+  const linkApplied = useRef(false);
+  useLayoutEffect(() => {
+    if (linkApplied.current || !entry || !history || restoring || writing.restoring) return;
+    linkApplied.current = true;
+    if (initial?.graphEdit || writing.dirty || (initial?.documentId && !doc)) return;
+    const dialog = entry.get('dialog');
+    const edit = entry.get('edit');
+    const file = entry.get('file');
+    if (dialog === 'new') setNewPromptOpen(true);
+    else if (dialog === 'adopt' || (dialog === 'adapt' && doc)) adoption.open(dialog === 'adapt');
+    else if (dialog === 'export' && doc && !project) transfer.openExport();
+    else if (edit && doc) selection.beginEditNode(edit);
+    else if (file && doc && project?.files?.includes(file)) void referenceEditor.open(file);
+    if (doc?.variantSymbol && activePanel === 'verify') editor.runVerification();
+  }, [
+    entry,
+    history,
+    restoring,
+    writing.restoring,
+    initial,
+    writing.dirty,
+    doc,
+    adoption,
+    project,
+    transfer,
+    selection,
+    referenceEditor,
+    activePanel,
+    editor,
+  ]);
+  useLinkParam('configuration', project ? undefined : history?.activeProjectId);
+  useLinkPending(referenceEditor.loading);
+  useLinkReady((!!history || (!!project && !initial)) && !restoring);
+  useLinkGuard(panels.hasUnsavedChanges || selection.saving || referenceEditor.saving || selection.editDirty);
+  useEditorLink({
+    documentId: doc?.rootId,
+    variant: doc?.variantSymbol,
+    view,
+    node: selection.selectedGraphNode?.id,
+    panel: activePanel,
+    projectSection,
+    designSection: designSectionId,
+    verification: verificationWorkspace.target,
+    edit: selection.editingNodeId,
+    file: referenceEditor.file?.path,
+    explorer: explorer.drawer ? (explorer.open ? 'open' : undefined) : explorer.open ? undefined : 'closed',
+    dialog: newPromptOpen
+      ? 'new'
+      : adoption.initial !== undefined
+        ? adoption.initial
+          ? 'adapt'
+          : 'adopt'
+        : transfer.exportGate
+          ? 'export'
+          : selection.editingNodeId
+            ? 'edit'
+            : undefined,
+  });
   usePromptSaveShortcut(
     view === 'write' &&
       !activePanel &&
@@ -328,6 +518,8 @@ export function StudioEditor({
     changeView,
     verify: verificationWorkspace.open,
   });
+
+  if (restoring && !banners.errorMessage) return <p role="status">Restoring your workspace…</p>;
 
   const isDirty = doc !== null && doc.text !== doc.originalText;
 
@@ -494,8 +686,10 @@ export function StudioEditor({
               <PromptWriter
                 ref={writer}
                 key={writing.key}
+                sessionKey={documentSessionKey}
                 text={writing.text}
                 dirty={writing.dirty}
+                notesChanged={writing.notesChanged}
                 stale={writing.stale}
                 variables={registry.knownVariables}
                 tools={selectedRoot?.toolNames ?? []}
@@ -513,6 +707,7 @@ export function StudioEditor({
             <div className={doc && view === 'graph' ? 'min-h-0 flex-1 overflow-hidden' : 'hidden'}>
               <ProjectGraphWorkspace
                 key={view}
+                graphSessionKey={view === 'graph' ? documentSessionKey : undefined}
                 inspectorHidden={activePanel !== null}
                 onCloseInspector={() => selection.selectNode(undefined)}
                 selectedNode={!activePanel ? selection.selectedGraphNode : undefined}
@@ -522,8 +717,21 @@ export function StudioEditor({
                 project={project}
                 model={model}
                 selectedNodeId={selection.selectedNodeId}
-                onSelectNode={selection.selectNode}
+                onSelectNode={(id) => {
+                  if (
+                    (activePanel || referenceEditor.active) &&
+                    model.nodes.some((node) => node.id === id && node.kind === 'tool')
+                  )
+                    return;
+                  selection.selectNode(id);
+                }}
+                onInspectTool={(id) => {
+                  if (referenceEditor.saving) return;
+                  if ((activePanel || referenceEditor.active) && !panels.closePanelKeepingWriting()) return;
+                  selection.selectNode(id);
+                }}
                 onEditNode={selection.beginEditNode}
+                openCommentsBySection={commentCounts}
                 verificationByNodeId={attributedVerification?.verificationByNodeId}
                 coverageByNodeId={verificationWorkspace.coverage?.byNodeId}
                 onOpenVerification={verificationWorkspace.open}

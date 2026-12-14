@@ -1,3 +1,4 @@
+import { useInitialLink, useLinkParam } from '../hooks/studio-links';
 import { PROMPT_VARIABLE_DOCS, type PromptKeyVariableDocs } from '@prompt-studio/prompts';
 import { TimelineScrollRegion } from '@prompt-studio/ui/timeline-scroll-region';
 import { useState } from 'react';
@@ -113,7 +114,8 @@ export function VariablesPanel({
   const sessionEntries = registry?.entries.filter((entry) => entry.source === 'session') ?? [];
 
   const [query, setQuery] = useState('');
-  const [usedOnly, setUsedOnly] = useState(false);
+  const [usedOnly, setUsedOnly] = useState(useInitialLink('filter') === 'used');
+  useLinkParam('filter', usedOnly ? 'used' : undefined);
   const search = query.trim().toLowerCase();
   const visibleVariables = variables.filter(
     (variable) =>

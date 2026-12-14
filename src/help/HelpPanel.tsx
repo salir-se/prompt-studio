@@ -1,5 +1,6 @@
 import { TimelineScrollRegion } from '@prompt-studio/ui/timeline-scroll-region';
 import { useEffect, useRef, useState } from 'react';
+import { useInitialLink, useLinkParam, useLinkGuard } from '../hooks/studio-links';
 import { CloseButton } from '../components/CloseButton';
 import { PROVIDER_LABELS } from '../run/RunFields';
 import type { RunProvider } from '../run/contracts';
@@ -58,6 +59,12 @@ export function HelpPanel({
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const linkedGuide = useInitialLink('helpGuide');
+  const [guide, setGuide] = useState<boolean | undefined>(
+    linkedGuide === 'open' ? true : linkedGuide === 'closed' ? false : undefined,
+  );
+  useLinkParam('helpGuide', guide === undefined ? undefined : guide ? 'open' : 'closed');
+  useLinkGuard(!!draft || !!keyDraft || busy || model.dirty || model.saving);
   const listRef = useRef<HTMLDivElement | null>(null);
 
   // Keep the newest exchange in view as the conversation grows. `messages`/`busy` are pure
@@ -69,6 +76,8 @@ export function HelpPanel({
   const loggedIn = model.workspace
     ? model.connected && !model.dirty && !model.loading && !model.saving
     : apiKey.length > 0;
+
+  const showGuide = guide ?? (model.workspace ? !model.connected && !model.draft && !model.loading : !loggedIn);
 
   async function handleSend(): Promise<void> {
     const question = draft.trim();
@@ -124,7 +133,10 @@ export function HelpPanel({
 
       <details
         className="shrink-0 border-b border-border bg-muted/20 px-4 py-3"
-        open={model.workspace ? !model.connected && !model.draft && !model.loading : !loggedIn}
+        open={showGuide}
+        onToggle={(event) => {
+          if (event.currentTarget.open !== showGuide) setGuide(event.currentTarget.open);
+        }}
       >
         <summary className="cursor-pointer text-xs font-medium">Quick guide · no connection needed</summary>
         <ol className="mt-3 list-decimal space-y-2 pl-4 text-xs leading-5 text-muted-foreground">

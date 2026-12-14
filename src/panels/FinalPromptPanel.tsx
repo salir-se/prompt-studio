@@ -1,3 +1,4 @@
+import { useInitialLink, useLinkParam } from '../hooks/studio-links';
 import { HighlightedTokenSpans, MarkdownWithMermaid } from '@prompt-studio/prompt-graph-ui';
 import { PROMPT_PLACEHOLDER_RE, PROMPT_VARIABLE_DOCS, tokenizePromptText } from '@prompt-studio/prompts';
 import { TimelineScrollRegion } from '@prompt-studio/ui/timeline-scroll-region';
@@ -126,7 +127,8 @@ export function FinalPromptPanel({
   onToggleSkill,
   onClose,
 }: FinalPromptPanelProps): React.JSX.Element {
-  const [showSource, setShowSource] = useState(false);
+  const [showSource, setShowSource] = useState(useInitialLink('final') === 'source');
+  useLinkParam('final', showSource ? 'source' : undefined);
   const [skillBodies, setSkillBodies] = useState<Record<string, string>>({});
   const [compact, setCompact] = useState<CompactState>(IDLE_COMPACT_STATE);
   const [copied, setCopied] = useState(false);

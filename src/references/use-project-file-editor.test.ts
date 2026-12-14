@@ -114,3 +114,14 @@ it.each(['saved', 'failed'])('does not reopen an abandoned file after an in-flig
     expect(result.current.dirty).toBe(false);
   }
 });
+
+it('saves and displays the same formatted Markdown in referenced files', async () => {
+  const { result, draft } = setup();
+  await act(() => result.current.open(file.path));
+  act(() => result.current.change('##    Example\n{"name":"test"}'));
+  await act(() => result.current.save());
+  const text = '## Example\n{\n  "name": "test"\n}';
+  expect(draft).toHaveBeenCalledWith({ files: [{ path: file.path, text, expectedHash: file.hash }] });
+  expect(result.current.draft).toBe(text);
+  expect(result.current.dirty).toBe(false);
+});

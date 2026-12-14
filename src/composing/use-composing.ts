@@ -1,4 +1,5 @@
 import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useInitialLink, useLinkParam } from '../hooks/studio-links';
 import { matchesShortcut } from '../shortcuts/shortcuts';
 import {
   type Completion,
@@ -19,23 +20,41 @@ export function useComposing(
   variables: readonly string[],
   workflow: string | undefined,
   onChange: (text: string) => void,
+  scope: 'document' | 'section',
+  initialDialog?: string,
 ) {
   const container = useRef<HTMLFieldSetElement>(null);
-  const selection = useRef({ start: 0, end: 0 });
   const composing = useRef(false);
   const tabLeavesEditor = useRef(false);
   const [caret, setCaret] = useState<number | null>(null);
   const [dismissed, setDismissed] = useState(false);
   const [index, setIndex] = useState(0);
-  const [insertOpen, setInsertOpen] = useState(false);
-  const [stepsOpen, setStepsOpen] = useState(false);
-  const [jumpOpen, setJumpOpen] = useState(false);
+  const [insertOpen, setInsertOpen] = useState(initialDialog === 'insert');
+  const [stepsOpen, setStepsOpen] = useState(initialDialog === 'workflow');
+  const [jumpOpen, setJumpOpen] = useState(initialDialog === 'jump');
   const [query, setQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
   const listId = useId();
   const sections = useMemo(() => draftSections(text), [text]);
+  const anchor = useInitialLink('anchor');
+  const [target] = useState(() => {
+    const section = scope === 'document' && sections.find((item) => item.id === anchor);
+    if (!section) return;
+    const start = sectionSelection(text, section).selectionStart;
+    return { id: section.id, start: text.slice(0, start).replaceAll('\r\n', '\n').length };
+  });
+  const [jumped, setJumped] = useState(target?.id);
+  const selection = useRef({ start: target?.start ?? 0, end: target?.start ?? 0 });
+  useEffect(() => {
+    const field = container.current?.querySelector('textarea');
+    if (!target || !field || initialDialog) return;
+    field.setSelectionRange(target.start, target.start);
+    field.focus({ preventScroll: true });
+  }, [target, initialDialog]);
   const guide = useMemo(() => patternSteps(workflow), [workflow]);
   const active = sectionAt(sections, caret ?? selection.current.start);
+  const linkedSection = sections.find((item) => item.id === jumped);
+  useLinkParam('anchor', insertOpen ? active?.id : linkedSection?.id);
   const suggestions = useMemo(
     () =>
       caret === null || dismissed
@@ -98,6 +117,7 @@ export function useComposing(
   }
   function jump(section: (typeof sections)[number]) {
     setJumpOpen(false);
+    setJumped(section.id);
     const edit = sectionSelection(text, section);
     apply({ ...edit, selectionEnd: edit.selectionStart });
   }
@@ -107,12 +127,12 @@ export function useComposing(
   }
   function keyDown(event: KeyboardEvent<HTMLFieldSetElement>) {
     if (event.nativeEvent.isComposing || composing.current || event.defaultPrevented) return;
-    if (matchesShortcut(event, 'jump')) {
+    if (scope === 'document' && matchesShortcut(event, 'jump')) {
       event.preventDefault();
       openJump();
       return;
     }
-    if (matchesShortcut(event, 'addSection') || matchesShortcut(event, 'workflow')) {
+    if (scope === 'document' && (matchesShortcut(event, 'addSection') || matchesShortcut(event, 'workflow'))) {
       event.preventDefault();
       if (matchesShortcut(event, 'addSection')) setInsertOpen(true);
       else setStepsOpen(true);
@@ -136,6 +156,7 @@ export function useComposing(
       return;
     }
     if (
+      scope === 'document' &&
       event.altKey &&
       !event.ctrlKey &&
       !event.metaKey &&

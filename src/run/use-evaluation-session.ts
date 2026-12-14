@@ -1,3 +1,4 @@
+import { useInitialLink } from '../hooks/studio-links';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { studioJson } from '../prompt-repo/prompt-repo-client';
 import type { EvalCase, EvalSuite, Evaluation, PromptCandidate, RunSetup } from './contracts';
@@ -13,7 +14,8 @@ export function useEvaluationSession(scope: RunScope) {
   const [savedSuite, setSavedSuite] = useState<EvalSuite | null>(null);
   const [versions, setVersions] = useState<PromptCandidate[]>([]);
   const [evaluations, setEvaluations] = useState<Evaluation[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const linkedSuite = useInitialLink('suiteId');
+  const [selectedId, setSelectedId] = useState<string | null>(useInitialLink('evaluationId') ?? null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -37,7 +39,10 @@ export function useEvaluationSession(scope: RunScope) {
       ]);
       if (request !== generation.current) return;
       const recentSuite =
-        tests.suites.find((suite) => suite.id === history.evaluations[0]?.suite.id) ?? tests.suites[0] ?? null;
+        tests.suites.find((suite) => suite.id === linkedSuite) ??
+        tests.suites.find((suite) => suite.id === history.evaluations[0]?.suite.id) ??
+        tests.suites[0] ??
+        null;
       setSuites(tests.suites);
       const current = suiteState.current;
       if (JSON.stringify(current.suite) === JSON.stringify(current.savedSuite)) {
@@ -60,7 +65,7 @@ export function useEvaluationSession(scope: RunScope) {
     } finally {
       if (request === generation.current) setLoading(false);
     }
-  }, [projectId, promptPath]);
+  }, [projectId, promptPath, linkedSuite]);
   useEffect(() => {
     void load();
     // The rule flags generation counters; they are not DOM nodes, so reading .current at cleanup is intended.

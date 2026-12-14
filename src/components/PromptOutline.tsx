@@ -1,3 +1,4 @@
+import { useLinkParam, useInitialLink, useLinkGuard } from '../hooks/studio-links';
 import type { PromptTreeNode } from '@prompt-studio/prompts';
 import { Button } from '@prompt-studio/ui/button';
 import {
@@ -35,18 +36,26 @@ export interface PromptOutlineProps {
 
 /** A prompt outline changes Markdown through the same commands as the graph. */
 export function PromptOutline(props: PromptOutlineProps) {
-  const [adding, setAdding] = useState<{ parent: string; child: boolean; name: string } | null>(null);
   // The naming dialog opens only after the actions menu has released focus. Opening it from the menu item's
   // own `onSelect` mounts two focus traps at once; when the menu and dialog ship different Radix focus-scope
   // copies they trap focus against each other until the call stack overflows.
   const pendingAdd = useRef<{ parent: string; child: boolean } | null>(null);
   const { tree, items, selected, focusWithin } = usePromptOutline(props.sections, props.selectedNodeId, props.onSelect);
   const selectedGraphId = selected?.node ? `section:${selected.node.id}` : undefined;
+  const outline = useInitialLink('outline');
+  const [menu, setMenu] = useState(outline === 'actions' && !!selectedGraphId);
+  const [adding, setAdding] = useState<{ parent: string; child: boolean; name: string } | null>(() =>
+    selectedGraphId && (outline === 'add' || outline === 'child')
+      ? { parent: selectedGraphId, child: outline === 'child', name: '' }
+      : null,
+  );
+  useLinkParam('outline', adding ? (adding.child ? 'child' : 'add') : menu ? 'actions' : undefined);
+  useLinkGuard(!!adding?.name);
   return (
     <section aria-label="Prompt structure" className="mt-2 min-w-0 border-l border-border pl-2">
       <div className="flex items-center justify-between gap-2 px-1 py-2">
         <span className="text-[11px] font-medium text-muted-foreground">Structure</span>
-        <DropdownMenu>
+        <DropdownMenu open={menu} onOpenChange={setMenu}>
           <DropdownMenuTrigger asChild>
             <Button size="xs" variant="ghost" disabled={!selected?.node} aria-label="Section actions">
               Actions{' '}

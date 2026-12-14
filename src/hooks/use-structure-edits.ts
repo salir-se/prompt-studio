@@ -15,7 +15,8 @@ import {
   removeSectionText,
   uniqueSectionTagName,
 } from '@prompt-studio/prompts';
-import { insertSectionText, spliceSectionOwnBody } from './section-edit';
+import { formatForSave, type FormatRange } from '../formatting/prompt';
+import { insertSectionText, spliceSectionOwnBody, sectionOwnBody } from './section-edit';
 import type { DocumentEditor } from './use-document-editor';
 
 /** A section edit that landed: the new document text, and the section it created or changed. */
@@ -26,7 +27,13 @@ export interface AppliedStructureEdit {
 
 export const SECTION_TAG_PATTERN = /^[a-z][a-z0-9_]*$/i;
 
-export function useStructureEdits({ editor }: { editor: DocumentEditor }) {
+export function useStructureEdits({
+  editor,
+  commitAgentEdit,
+}: {
+  editor: DocumentEditor;
+  commitAgentEdit(text: string, message: string, range: FormatRange): Promise<void>;
+}) {
   /** The tree section behind a canvas graph node id, or null for non-section ids. */
   function sectionFromGraphNodeId(nodeId: string): PromptTreeNode | null {
     const node = editor.model.nodes.find((candidate) => candidate.id === nodeId);
@@ -50,7 +57,14 @@ export function useStructureEdits({ editor }: { editor: DocumentEditor }) {
     if (!editor.doc || !editor.tree || !section) return null;
     if (!SECTION_TAG_PATTERN.test(requestedName)) return null;
     const name = uniqueSectionTagName(editor.tree, requestedName);
-    const inserted = insertSectionText(editor.doc.text, editor.doc.rootId, section, position, name, body);
+    const inserted = insertSectionText(
+      editor.doc.text,
+      editor.doc.rootId,
+      section,
+      position,
+      name,
+      body && formatForSave(body).text,
+    );
     if (!inserted) return null;
     const { text } = inserted;
     applyStructureEdit(
@@ -69,15 +83,14 @@ export function useStructureEdits({ editor }: { editor: DocumentEditor }) {
     return addSection(nodeId, 'firstChild', requestedName);
   }
 
-  /**
-   * Removes the section. Returns whether a section was actually removed, so the caller can drop
-   * any selection/edit state that pointed at the now-gone node.
-   */
-  function removeSection(nodeId: string): boolean {
+  /** A missing section yields null. Agent callers wait for the text and review history to persist together. */
+  function removeSection(
+    nodeId: string,
+    commit: (text: string, message: string) => Promise<void> = editor.commitUndoableEdit,
+  ) {
     const section = sectionFromGraphNodeId(nodeId);
-    if (!editor.doc || !section) return false;
-    applyStructureEdit(removeSectionText(editor.doc.text, section), `remove ${section.title}`);
-    return true;
+    if (!editor.doc || !section) return null;
+    return commit(removeSectionText(editor.doc.text, section), `remove ${section.title}`);
   }
 
   /** Returns false when the section is already first/last among its siblings (a silent no-op in the UI). */
@@ -91,16 +104,28 @@ export function useStructureEdits({ editor }: { editor: DocumentEditor }) {
   }
 
   /** Replaces the section's own body; returns the new text, or null when the section cannot be located. */
-  function editSectionBody(nodeId: string, body: string, message?: string): string | null {
+  function editSectionBody(nodeId: string, body: string, message?: string): Promise<void> | null {
     const section = sectionFromGraphNodeId(nodeId);
     if (!editor.doc || !section) return null;
     const nextText = spliceSectionOwnBody(editor.doc.text, section, body);
-    if (nextText === null) return null;
-    if (nextText !== editor.doc.text) applyStructureEdit(nextText, message ?? `edit ${section.title}`);
-    return nextText;
+    const range = sectionOwnBody(editor.doc.text, section);
+    if (nextText === null || !range) return null;
+    return nextText === editor.doc.text
+      ? Promise.resolve()
+      : commitAgentEdit(nextText, message ?? `edit ${section.title}`, {
+          start: range.start,
+          end: range.end + nextText.length - editor.doc.text.length,
+        });
   }
 
-  return { addSection, addSiblingSection, addChildSection, removeSection, moveSection, editSectionBody };
+  return {
+    addSection,
+    addSiblingSection,
+    addChildSection,
+    removeSection,
+    moveSection,
+    editSectionBody,
+  };
 }
 
 export type StructureEdits = ReturnType<typeof useStructureEdits>;

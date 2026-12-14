@@ -1,3 +1,5 @@
+import { LinkedDetails } from '../panels/LinkedDetails';
+import { useLinkGuard } from '../hooks/studio-links';
 import { validateMermaidDiagram } from '@prompt-studio/prompt-graph-ui';
 import { PROMPT_WORKFLOW_TEMPLATE } from '@prompt-studio/prompts';
 import { Button } from '@prompt-studio/ui/button';
@@ -69,6 +71,7 @@ export function AdoptPromptDialog({
   const folder = source.path.slice(0, source.path.lastIndexOf('/'));
   const files = [...projectFiles, ...attachments.map((file) => `${folder}/${file.path}`)];
   const dirty = changed || attachments.length > 0;
+  useLinkGuard(dirty || busy);
   useEffect(() => {
     if (!dirty) return;
     function guard(event: BeforeUnloadEvent) {
@@ -335,7 +338,7 @@ export function AdoptPromptDialog({
                         )}
                       </fieldset>
                     )}
-                    <details className="rounded-xl border border-border p-4">
+                    <LinkedDetails param="workflowDesign" className="rounded-xl border border-border p-4">
                       <summary className="cursor-pointer text-sm font-semibold">Workflow design</summary>
                       <div className="mt-4 space-y-3">
                         <label htmlFor="adoption-workflow" className="grid gap-1 text-xs font-medium">
@@ -361,7 +364,7 @@ export function AdoptPromptDialog({
                           }}
                         />
                       </div>
-                    </details>
+                    </LinkedDetails>
                   </>
                 )}
               </section>

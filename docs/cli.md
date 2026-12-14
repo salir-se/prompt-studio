@@ -56,6 +56,23 @@ or specify the current `--start` of the original quote. Omitted fields keep thei
 The commands use applied notes. Finish local edits before writing. Changes go into project history,
 and the prompt Markdown stays unchanged. See [MCP reasoning notes](mcp.md#reasoning-notes) for the review behavior.
 
+## Review comments
+
+Run `bun run ps -- reviews` to see unresolved comments across the active project. After successful
+editor commands, the CLI prints a short reminder on stderr when a review is pending. This leaves
+stdout usable for piping and JSON parsing. The reminder is best effort and targets the same tab.
+Use `--target` when several tabs are open.
+
+```bash
+bun run ps -- reviews --json
+bun run ps -- open order-status
+bun run ps -- create-annotation order-status --review open --quote 'Reply with JSON.' --reasoning 'Show the required fields.'
+bun run ps -- update-annotation order-status NOTE_ID --review resolved
+```
+
+Replace `NOTE_ID` with the returned ID. Use `--review open` to reopen a comment. Omitting
+`--review` on creation records a reasoning note and generates no reminder.
+
 ## Several tabs
 
 With one tab open, commands go to it. With more than one, a command without `--target` fails (exit `4`) and

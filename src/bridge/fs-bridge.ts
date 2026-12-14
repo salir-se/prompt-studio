@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { HtmlTagDescriptor, Plugin } from 'vite';
 import { ControlHub } from '../../server/control-hub';
-import { type ControlRoutes, createControlRoutes } from '../../server/control-routes';
+import { createControlRoutes } from '../../server/control-routes';
 import { removeControlTokenFile, writeControlTokenFile } from '../../server/control-token-file';
 import { handleSessionRequest } from '../../server/session-route';
 import { allowedRootsFor, resolveActiveManifest, type ResolvedManifest } from '../manifest/resolve-manifest';
@@ -307,21 +307,9 @@ export interface CreateStudioFsBridgeOptions {
  * server-side only.
  */
 export function createStudioFsBridgePlugin(options: CreateStudioFsBridgeOptions): Plugin {
-  const { repoRoot, appRoot, manifestPath, allowedRoots, allowedOrigins = STUDIO_DEV_ORIGINS } = options;
+  const { repoRoot, appRoot, manifestPath, allowedRoots } = options;
   // Per-boot token: freshly generated each time the dev server starts, never persisted.
   const token = randomUUID();
-  // Control relay (ADR-236) — same per-boot token; the port-scoped token file is how local
-  // CLI/MCP clients authenticate. Disposed with the dev server below.
-  const controlHub = new ControlHub();
-  let controlRoutesPromise: Promise<ControlRoutes> | undefined;
-  const controlRoutes = (): Promise<ControlRoutes> => {
-    controlRoutesPromise ??= createControlRoutes(controlHub, token, writeControlTokenFile, removeControlTokenFile, {
-      tokenDir: tmpdir(),
-      port: 5273,
-      allowedOrigins: allowedOrigins as readonly string[],
-    });
-    return controlRoutesPromise;
-  };
   // Manifest resolution, started lazily on the first /__studio request and shared by every
   // request after — the dev server's equivalent of the standalone server's boot-time
   // resolution in server/main.ts. `null` when no appRoot was given (manifest-free tests).
@@ -351,19 +339,27 @@ export function createStudioFsBridgePlugin(options: CreateStudioFsBridgeOptions)
     },
 
     configureServer(server) {
-      // EAGER creation (not first-request lazy): the token file must exist as soon as the dev
-      // server boots, so a CLI run before any tab opens reports the real cause (no editor
-      // connected, a 503) instead of a missing-token "is the studio running?" red herring.
-      void controlRoutes().catch((error) => {
+      // Each dev server needs its own token file, including Playwright on an alternate port.
+      const port = server.config?.server?.port ?? 5273;
+      const allowedOrigins = options.allowedOrigins ?? [`http://127.0.0.1:${port}`, `http://localhost:${port}`];
+      const controlRoutesPromise = createControlRoutes(
+        new ControlHub(),
+        token,
+        writeControlTokenFile,
+        removeControlTokenFile,
+        {
+          tokenDir: tmpdir(),
+          port,
+          allowedOrigins,
+        },
+      );
+      void controlRoutesPromise.catch((error) => {
         console.error('[prompt-studio fs-bridge] control channel failed to start', error);
       });
       server.middlewares.use(async (req, res, next) => {
-        // Control channel (ADR-236): the CLI/MCP relay shares this middleware with the bridge —
-        // one host process, two gated surfaces. Created lazily (it writes the token file) and
-        // cached; a creation failure degrades to "not here" rather than killing the dev server.
         if (req.url?.startsWith('/__control/')) {
           try {
-            const control = await controlRoutes();
+            const control = await controlRoutesPromise;
             const handled = await control.handle(req as never, res as never);
             if (!handled) sendJson(res, 404, { ok: false, error: 'Not found.' });
           } catch (error) {
@@ -466,7 +462,7 @@ export function createStudioFsBridgePlugin(options: CreateStudioFsBridgeOptions)
       // other upgrade (Vite's HMR socket) is left to its own listener.
       server.httpServer?.on('upgrade', (req, socket, head) => {
         if (!req.url?.startsWith('/__control/ws')) return;
-        void controlRoutes()
+        void controlRoutesPromise
           .then((control) => {
             if (!control.handleUpgrade(req, socket, head)) socket.destroy();
           })
@@ -476,7 +472,7 @@ export function createStudioFsBridgePlugin(options: CreateStudioFsBridgeOptions)
       // Dev-server shutdown rejects pending control commands and removes the token file, so a
       // stale credential never outlives its boot.
       server.httpServer?.on('close', () => {
-        void controlRoutesPromise?.then((control) => control.dispose()).catch(() => {});
+        void controlRoutesPromise.then((control) => control.dispose()).catch(() => {});
       });
     },
   };

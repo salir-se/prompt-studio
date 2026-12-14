@@ -1,4 +1,5 @@
 // @module-tag dom
+import { createBlankPromptDesign, type PromptAnnotation } from '@prompt-studio/prompts';
 import { describe, expect, it, vi } from 'vitest';
 import type { CatalogRoot } from '../catalog/root-catalog';
 import type { HistoryProvider, ProjectRef } from '../vcs/history-provider';
@@ -47,7 +48,7 @@ function makeSurface(overrides: Partial<AppCommandSurface> = {}): AppCommandSurf
     } as unknown as HistoryProvider,
     selectRoot: vi.fn(() => true),
     selectVariant: vi.fn(() => true),
-    replaceLoadedText: vi.fn(() => true),
+    replaceLoadedText: vi.fn(async () => {}),
     resetLoadedToShipped: vi.fn(() => true),
     createProject: vi.fn(() => true),
     switchProject: vi.fn(() => true),
@@ -125,10 +126,10 @@ describe('editDocument / resetDocument', () => {
     expect(() => commands.resetDocument?.({ rootId: 'scout' })).toThrow('Open "scout" first');
   });
 
-  it('route an open document through the app write path with the given message', () => {
+  it('route an open document through the app write path with the given message', async () => {
     const surface = makeSurface({ loadedDocument: { rootId: 'scout', text: 'old' } });
     const commands = buildAppCommands(surface);
-    expect(commands.editDocument?.({ rootId: 'scout', text: 'new text', message: 'cli tweak' })).toEqual({
+    expect(await commands.editDocument?.({ rootId: 'scout', text: 'new text', message: 'cli tweak' })).toEqual({
       edited: 'scout',
       message: 'cli tweak',
       variantSymbol: undefined,
@@ -199,4 +200,44 @@ describe('browserStateOf', () => {
       view: null,
     });
   });
+});
+
+it('reports open comments from other prompts and detached quotes while ignoring resolved and reasoning notes', () => {
+  const text = '<format>\nUse JSON.\n</format>';
+  const open: PromptAnnotation = {
+    id: 'a',
+    start: text.indexOf('JSON'),
+    quote: 'JSON',
+    color: 'sky',
+    reasoning: 'Show fields.',
+    review: 'open',
+  };
+  const doc = (id: string, annotations: PromptAnnotation[]): CatalogRoot => ({
+    ...ROOTS[0],
+    id,
+    text,
+    design: { ...createBlankPromptDesign({ id, title: id }).design, annotations },
+  });
+  const surface = makeSurface({
+    roots: [
+      doc('first', [open, { ...open, id: 'b', review: 'resolved' }]),
+      doc('second', [{ ...open, start: null }]),
+      doc('third', [{ ...open, review: undefined }]),
+    ],
+    loadedDocument: { rootId: 'second', text: 'No JSON here.' },
+    editorDraft: { text: 'Private draft', dirty: true },
+  });
+  const commands = buildAppCommands(surface);
+  expect(browserStateOf(surface).unresolvedComments).toBe(2);
+  expect(commands.readEditorResource({ resource: 'reviews' })).toEqual({
+    comments: [
+      { ...open, rootId: 'first', attached: true, sectionId: 'format', sectionTitle: expect.any(String) },
+      { ...open, rootId: 'second', start: null, attached: false },
+    ],
+  });
+  expect(commands.listDocuments({})).toMatchObject([
+    { unresolvedComments: 1 },
+    { unresolvedComments: 1 },
+    { id: 'third' },
+  ]);
 });

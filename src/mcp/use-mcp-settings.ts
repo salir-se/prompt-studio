@@ -5,13 +5,20 @@ import { announceRunSettings } from '../run/run-settings-events';
 import type { StudioMcpServer } from './contracts';
 
 const empty = { id: '', name: '', url: '', apiKey: '' };
+function serverDraft({ id, name, url }: StudioMcpServer) {
+  return { id, name, url, apiKey: '' };
+}
+
 export function useMcpSettings({
+  initialServer,
   onDirtyChange,
   onBusyChange,
 }: {
+  initialServer?: string;
   onDirtyChange: (value: boolean) => void;
   onBusyChange: (value: boolean) => void;
 }) {
+  const linked = useRef(initialServer);
   const pending = useRef(false);
   const [servers, setServers] = useState<StudioMcpServer[]>([]);
   const [draft, setDraft] = useState(empty);
@@ -31,7 +38,11 @@ export function useMcpSettings({
     void studioJson<{ servers: StudioMcpServer[] }>('/__studio/run/mcp-servers')
       .then(
         (result) => {
-          if (current) setServers(result.servers);
+          if (!current) return;
+          setServers(result.servers);
+          const server = result.servers.find((item) => item.id === linked.current);
+          linked.current = undefined;
+          if (server) setDraft(serverDraft(server));
         },
         () => {
           if (current) setError('MCP server settings could not be loaded. Retry to keep editing.');
@@ -71,10 +82,11 @@ export function useMcpSettings({
     }
   }
   function edit(server: StudioMcpServer) {
-    if (dirty && !window.confirm('Discard unsaved MCP server changes?')) return;
-    setDraft({ id: server.id, name: server.name, url: server.url, apiKey: '' });
+    if (dirty && !window.confirm('Discard unsaved MCP server changes?')) return false;
+    setDraft(serverDraft(server));
     setError('');
     setNotice('');
+    return true;
   }
   function save() {
     const { apiKey, ...server } = draft;

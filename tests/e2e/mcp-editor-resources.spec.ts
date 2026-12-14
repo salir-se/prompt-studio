@@ -4,7 +4,14 @@ import { expect, test } from './helpers/mcp-studio-fixture';
 test('a subscribed MCP client sees browser edits in less than one second', async ({ page, agent }) => {
   await agent.call('open_document', { rootId: 'order-status' });
   const { resources } = await agent.client.listResources();
-  expect(resources.map(({ name }) => name)).toEqual(['document', 'sections', 'findings', 'events']);
+  expect(resources.map(({ name }) => name)).toEqual([
+    'prompt-studio',
+    'document',
+    'sections',
+    'findings',
+    'events',
+    'reviews',
+  ]);
   const document = resources.find(({ name }) => name === 'document')!.uri;
   const sections = resources.find(({ name }) => name === 'sections')!.uri;
   const findings = resources.find(({ name }) => name === 'findings')!.uri;

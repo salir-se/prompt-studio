@@ -1,7 +1,7 @@
 // @module-tag pure
 import { describe, expect, it, vi } from 'vitest';
 import { resolveContext } from './client';
-import { toolExecutor, TOOLS } from './tools';
+import { type CommandCaller, toolExecutor, TOOLS } from './tools';
 
 /**
  * The tool table's contract (task #20): every tool maps to exactly one control-API command with
@@ -114,7 +114,7 @@ describe('TOOLS table', () => {
 
   it('routes the section tools to the section commands with their inputs', async () => {
     // Given: a recording caller
-    const call = vi.fn(async () => ({ ok: true }));
+    const call = vi.fn<CommandCaller>(async () => ({ ok: true }));
     const tool = (name: string) => TOOLS.find((candidate) => candidate.name === name)!;
     // When: each section tool runs
     await toolExecutor(tool('list_sections'), call)({ rootId: 'order-status' });

@@ -1,3 +1,5 @@
+import { LinkedDetails } from '../panels/LinkedDetails';
+import { Recycle } from '@prompt-studio/ui/icons';
 import { TimelineScrollRegion } from '@prompt-studio/ui/timeline-scroll-region';
 import { useEffect, useRef } from 'react';
 import { CloseButton } from '../components/CloseButton';
@@ -8,7 +10,9 @@ import {
   BUTTON_SM_CLASSES,
   cn,
 } from '../components/ui-classes';
+import { McpDefinitionChoice, McpDefinitionSummary } from '../mcp/McpDefinitionChoice';
 import { McpToolImport } from '../mcp/McpToolImport';
+import { useMcpCatalog } from '../mcp/use-mcp-catalog';
 import type { DefinitionKind } from './definition-transfer';
 import type { ProjectDefinitions, ProjectVariable } from './project-definitions';
 import { type DefinitionEditor, useDefinitionsEditor } from './use-definitions-editor';
@@ -28,6 +32,7 @@ const secondary = cn(BUTTON_BASE_CLASSES, BUTTON_OUTLINE_CLASSES, BUTTON_SM_CLAS
 export function ProjectDefinitionsPanel(props: ProjectDefinitionsPanelProps) {
   const { definitions, kind, references = {}, onClose, onDirtyChange } = props;
   const state = useDefinitionsEditor(props);
+  const catalog = useMcpCatalog(kind === 'tools');
   useEffect(() => {
     onDirtyChange?.(state.dirty);
   }, [state.dirty, onDirtyChange]);
@@ -36,6 +41,12 @@ export function ProjectDefinitionsPanel(props: ProjectDefinitionsPanelProps) {
   const singular = kind === 'variables' ? 'variable' : 'tool';
   const title = kind === 'variables' ? 'Variables' : 'Tools';
   const { editor } = state;
+  const followDisabled = state.busy || !!editor || !!state.imported || !!state.pendingDelete;
+  const duplicateTool =
+    kind === 'tools' &&
+    editor &&
+    !editor.originalName &&
+    definitions.tools.some((tool) => tool.name === editor.name.trim());
   const editingReferences = editor?.originalName ? (references[editor.originalName] ?? []) : [];
   const change = (patch: Partial<DefinitionEditor>) =>
     state.setEditor((current) => current && { ...current, ...patch });
@@ -57,7 +68,7 @@ export function ProjectDefinitionsPanel(props: ProjectDefinitionsPanelProps) {
         <p className="text-sm text-muted-foreground">
           {kind === 'variables'
             ? 'Reusable values available to prompts in this project. Use examples, never passwords or access tokens.'
-            : 'Define tools here or import their schemas from MCP. Choose real calls or mock responses separately in Run and test setup.'}
+            : 'Define tools here, link to MCP or import a copy. Choose real calls or mock responses separately in Run and test setup.'}
         </p>
         {state.error && (
           <p role="alert" className="break-words text-sm text-destructive">
@@ -105,6 +116,9 @@ export function ProjectDefinitionsPanel(props: ProjectDefinitionsPanelProps) {
         </div>
         {kind === 'tools' && (
           <McpToolImport
+            catalog={catalog}
+            projectTools={definitions.tools}
+            batch={{ onFollow: state.linkTools, disabled: followDisabled, error: state.error }}
             onChoose={(tool) => {
               if (!state.createFromTool(tool)) return false;
               requestAnimationFrame(() => editorForm.current?.querySelector('input')?.focus());
@@ -174,9 +188,15 @@ export function ProjectDefinitionsPanel(props: ProjectDefinitionsPanelProps) {
                   className={fieldClass}
                   value={editor.name}
                   disabled={!!editor.originalName}
+                  aria-invalid={duplicateTool || undefined}
                   onChange={(event) => change({ name: event.target.value })}
                 />
               </label>
+              {duplicateTool && (
+                <p role="alert" className="text-sm text-destructive">
+                  A project tool already uses this name. Choose a different name.
+                </p>
+              )}
               {editingReferences.length > 0 && (
                 <p className="break-words text-xs text-muted-foreground">
                   Name is used by {editingReferences.join(', ')}. Create a new definition to use a different name.
@@ -210,7 +230,7 @@ export function ProjectDefinitionsPanel(props: ProjectDefinitionsPanelProps) {
                     />
                     Required
                   </label>
-                  <details className="rounded-lg border border-border p-3">
+                  <LinkedDetails param="variableOptions" className="rounded-lg border border-border p-3">
                     <summary className="cursor-pointer text-sm">Advanced settings</summary>
                     <div className="mt-3 space-y-3">
                       <p className="text-xs leading-relaxed text-muted-foreground">
@@ -257,7 +277,7 @@ export function ProjectDefinitionsPanel(props: ProjectDefinitionsPanelProps) {
                         </select>
                       </label>
                     </div>
-                  </details>
+                  </LinkedDetails>
                 </>
               ) : (
                 <label className="block space-y-1 text-sm">
@@ -288,27 +308,45 @@ export function ProjectDefinitionsPanel(props: ProjectDefinitionsPanelProps) {
               className="min-w-0 space-y-3 rounded-xl border border-border bg-background/50 p-4 text-sm"
             >
               <h3 className="break-words font-mono text-sm font-semibold">{entry.name}</h3>
-              <p className="break-words text-muted-foreground">
-                {'purpose' in entry ? entry.purpose : entry.description}
-              </p>
+              {'purpose' in entry ? (
+                <p className="break-words text-muted-foreground">{entry.purpose}</p>
+              ) : (
+                <McpDefinitionSummary entry={entry} catalog={catalog} />
+              )}
               {(references[entry.name]?.length ?? 0) > 0 && (
                 <p className="break-words border-l-2 border-border pl-3 text-xs text-muted-foreground">
                   Used by: {references[entry.name].join(', ')}
                 </p>
               )}
               <div className="flex flex-wrap gap-2">
+                {!('mcp' in entry) && (
+                  <button
+                    type="button"
+                    className={secondary}
+                    aria-label={`Edit ${entry.name}`}
+                    disabled={state.busy}
+                    onClick={() => state.edit(entry)}
+                  >
+                    Edit
+                  </button>
+                )}
+                {!('purpose' in entry) && (
+                  <McpDefinitionChoice
+                    key={'mcp' in entry ? JSON.stringify(entry.mcp) : 'local'}
+                    entry={entry}
+                    catalog={catalog}
+                    disabled={followDisabled}
+                    onLink={(link) => state.linkTools([link])}
+                  />
+                )}
                 <button
                   type="button"
-                  className={secondary}
-                  aria-label={`Edit ${entry.name}`}
-                  disabled={state.busy}
-                  onClick={() => state.edit(entry)}
-                >
-                  Edit
-                </button>
-                <button
-                  type="button"
-                  className={secondary}
+                  className={
+                    kind === 'tools'
+                      ? 'ml-auto inline-flex size-8 shrink-0 items-center justify-center rounded-md text-red-600 hover:bg-red-50 focus-visible:ring-2 focus-visible:ring-red-500 disabled:opacity-50 dark:text-red-400 dark:hover:bg-red-950'
+                      : secondary
+                  }
+                  title={`Delete ${entry.name}`}
                   aria-label={`Delete ${entry.name}`}
                   disabled={state.busy}
                   onClick={() => {
@@ -316,7 +354,7 @@ export function ProjectDefinitionsPanel(props: ProjectDefinitionsPanelProps) {
                     else void state.remove(entry.name);
                   }}
                 >
-                  Delete
+                  {kind === 'tools' ? <Recycle className="size-4" aria-hidden="true" /> : 'Delete'}
                 </button>
               </div>
               {state.pendingDelete === entry.name && (
@@ -357,7 +395,12 @@ export function ProjectDefinitionsPanel(props: ProjectDefinitionsPanelProps) {
           <button type="button" className={secondary} disabled={state.busy} onClick={() => state.setEditor(null)}>
             Cancel edit
           </button>
-          <button type="submit" form="project-definition-editor" className={primary} disabled={state.busy}>
+          <button
+            type="submit"
+            form="project-definition-editor"
+            className={primary}
+            disabled={state.busy || !!duplicateTool}
+          >
             Save {singular}
           </button>
         </footer>

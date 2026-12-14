@@ -76,6 +76,8 @@ it.each([false, true])('preserves supplied skill references on first publication
     { path: 'skills/summary/references/rules.md', text: 'Preserve evidence.\r\n' },
     { path: 'skills/summary/scripts/check.py', text: 'print("check")\n' },
   ];
+  await repository.patch([{ path: documents[0].path, text: 'Private draft' }]);
+  const privateCommit = await repository.checkpoint();
   await repository.patch(documents);
   const recovery = path.join(directory, 'recovery');
   await new RepositoryStore(recovery).adopt(repository);
@@ -132,6 +134,7 @@ it.each([false, true])('preserves supplied skill references on first publication
     );
   } else {
     expect(response.status, result).toBe(200);
+    expect(spawnSync('git', ['--git-dir', bare, 'cat-file', '-e', privateCommit]).status).not.toBe(0);
     const publishedFiles = command(['--git-dir', bare, 'ls-tree', '-r', '--name-only', 'studio-adopt'])
       .toString()
       .trim()
@@ -144,5 +147,6 @@ it.each([false, true])('preserves supplied skill references on first publication
   }
   const loaded = new RepositoryStore(recovery);
   await loaded.load();
+  expect((await loaded.active!.history(documents[0].path, true)).map((item) => item.commit)).toContain(privateCommit);
   expect(await loaded.active!.read(documents[1].path)).toBe(documents[1].text);
 });

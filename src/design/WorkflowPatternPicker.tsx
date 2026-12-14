@@ -1,3 +1,4 @@
+import { useInitialLink, useLinkParam } from '../hooks/studio-links';
 import { MermaidDiagram } from '@prompt-studio/prompt-graph-ui';
 import { Button } from '@prompt-studio/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@prompt-studio/ui/dialog';
@@ -13,8 +14,11 @@ export function WorkflowPatternPicker({
   onUse: (graph: string) => void;
   currentWorkflow?: string;
 }) {
-  const [open, setOpen] = useState(false);
-  const [id, setId] = useState<string>(WORKFLOW_PATTERNS[0].id);
+  const linked = useInitialLink('workflow');
+  const initial = WORKFLOW_PATTERNS.find((item) => item.id === linked);
+  const [open, setOpen] = useState(!!initial);
+  const [id, setId] = useState<string>(initial?.id ?? WORKFLOW_PATTERNS[0].id);
+  useLinkParam('workflow', open ? id : undefined);
   const pattern = WORKFLOW_PATTERNS.find((item) => item.id === id) ?? WORKFLOW_PATTERNS[0];
   function applyPattern() {
     onUse(pattern.graph);

@@ -1,3 +1,4 @@
+import type { WorkspaceSession } from './workspace-session';
 import { useRef, useState } from 'react';
 import type { VerificationRunResult } from '../panels/root-verification';
 import { useSemanticReview } from '../panels/verification/use-semantic-review';
@@ -14,11 +15,13 @@ export interface VerificationTarget {
   request: number;
 }
 export function useVerificationWorkspace({
+  initial,
   editor,
   workspace,
   panels,
   result,
 }: {
+  initial?: Pick<WorkspaceSession, 'verification' | 'proposals'>;
   editor: DocumentEditor;
   workspace: WorkspaceProjectController;
   panels: PanelState;
@@ -40,15 +43,18 @@ export function useVerificationWorkspace({
   const history = useRef<Record<string, VerificationRunResult>>({});
   const owner = `${workspace.project?.projectId ?? 'catalog'}:${root?.id ?? ''}`;
   if (result) history.current[owner] = result;
-  const [target, setTarget] = useState<VerificationTarget>({ scope: WHOLE_PROMPT, tab: 'findings', request: 0 });
+  const [target, setTarget] = useState<VerificationTarget>(
+    initial?.verification ?? { scope: WHOLE_PROMPT, tab: 'findings', request: 0 },
+  );
   const [runTab, setRunTab] = useState<'suites' | 'compare' | 'settings'>('suites');
-  const proposals = useCheckProposals();
+  const proposals = useCheckProposals(initial?.proposals);
   const coverage =
     root && tree
       ? verificationCoverage(root, tree, result ?? history.current[owner] ?? null, semantic.statusBySectionId)
       : undefined;
   return {
     target,
+    setTarget,
     semantic,
     project,
     coverage,

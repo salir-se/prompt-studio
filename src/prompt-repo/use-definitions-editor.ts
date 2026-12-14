@@ -1,3 +1,4 @@
+import { useInitialLink, useLinkParam } from '../hooks/studio-links';
 import { useState } from 'react';
 import {
   type DefinitionImport,
@@ -8,7 +9,8 @@ import {
 } from './definition-transfer';
 import {
   type ProjectDefinitions,
-  type ProjectTool,
+  type LocalProjectTool,
+  type LinkedProjectTool,
   type ProjectVariable,
   validateProjectDefinitions,
 } from './project-definitions';
@@ -35,6 +37,18 @@ const blank: DefinitionEditor = {
   schema: '{\n  "type": "object",\n  "properties": {},\n  "additionalProperties": false\n}',
 };
 
+function editorFor(entry: ProjectVariable | LocalProjectTool): DefinitionEditor {
+  return 'purpose' in entry
+    ? { ...blank, ...entry, description: entry.purpose, originalName: entry.name }
+    : {
+        ...blank,
+        name: entry.name,
+        description: entry.description,
+        schema: JSON.stringify(entry.inputSchema, null, 2),
+        originalName: entry.name,
+      };
+}
+
 export function useDefinitionsEditor({
   definitions,
   onSave,
@@ -44,8 +58,14 @@ export function useDefinitionsEditor({
   onSave: (next: ProjectDefinitions) => Promise<void>;
   kind: DefinitionKind;
 }) {
-  const [editor, setEditor] = useState<DefinitionEditor | null>(null);
-  const [initialEditor, setInitialEditor] = useState<DefinitionEditor | null>(null);
+  const definition = useInitialLink('definition');
+  const [editor, setEditor] = useState<DefinitionEditor | null>(() => {
+    if (definition === 'new') return { ...blank };
+    const entry = definitions[kind].find((item) => definition === `edit.${item.name}`);
+    return entry && !('mcp' in entry) ? editorFor(entry) : null;
+  });
+  const [initialEditor, setInitialEditor] = useState<DefinitionEditor | null>(editor);
+  useLinkParam('definition', editor ? (editor.originalName ? `edit.${editor.originalName}` : 'new') : undefined);
   const [imported, setImported] = useState<DefinitionImport | null>(null);
   const [conflictChoice, setConflictChoice] = useState<'keep' | 'replace' | ''>('');
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
@@ -70,28 +90,21 @@ export function useDefinitionsEditor({
       await onSave(validateProjectDefinitions(next()));
       done();
       setNotice('Saved to this project.');
+      return true;
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Could not save. Your changes are still here; try again.');
+      return false;
     } finally {
       setBusy(false);
     }
   }
-  function edit(entry: ProjectVariable | ProjectTool) {
+  function edit(entry: ProjectVariable | LocalProjectTool) {
     if (!confirmReplaceEditor()) return;
     setError(null);
     setNotice(null);
     setImported(null);
     setPendingDelete(null);
-    const next =
-      'purpose' in entry
-        ? { ...blank, ...entry, description: entry.purpose, originalName: entry.name }
-        : {
-            ...blank,
-            name: entry.name,
-            description: entry.description,
-            schema: JSON.stringify(entry.inputSchema, null, 2),
-            originalName: entry.name,
-          };
+    const next = editorFor(entry);
     setEditor(next);
     setInitialEditor(next);
   }
@@ -99,7 +112,7 @@ export function useDefinitionsEditor({
     if (!editor) return;
     return save(
       () => {
-        const entry: ProjectVariable | ProjectTool =
+        const entry: ProjectVariable | LocalProjectTool =
           kind === 'variables'
             ? {
                 name: editor.name.trim(),
@@ -159,7 +172,7 @@ export function useDefinitionsEditor({
       setError(failure instanceof Error ? failure.message : 'Could not export these definitions.');
     }
   }
-  function startNew(tool?: ProjectTool) {
+  function startNew(tool?: LocalProjectTool) {
     if (!confirmReplaceEditor()) return false;
     setEditor(
       tool
@@ -197,13 +210,20 @@ export function useDefinitionsEditor({
     upload,
     download,
     create: () => startNew(),
-    createFromTool: (tool: ProjectTool) => startNew(tool),
+    createFromTool: (tool: LocalProjectTool) => startNew(tool),
     applyImport: () =>
       imported &&
       save(
         () => mergeDefinitionImport(definitions, imported, kind, conflictChoice === 'replace'),
         () => setImported(null),
       ),
+    linkTools: (links: readonly LinkedProjectTool[]) => {
+      const byName = new Map(links.map((link) => [link.name, link]));
+      return save(
+        () => ({ ...definitions, tools: definitions.tools.map((tool) => byName.get(tool.name) ?? tool) }),
+        () => setPendingDelete(null),
+      );
+    },
     remove: (name: string) =>
       save(
         () => ({ ...definitions, [kind]: definitions[kind].filter((entry) => entry.name !== name) }),

@@ -289,6 +289,7 @@ appTests((harness) => {
     // Given: Support Triage's Mission body uses a placeholder no registry declares
     await renderBootedApp();
     editInUndeclaredPlaceholder();
+    await harness.flushUntil(() => queryByTestId('fragment-edit-dialog') === null);
     click(findButtonByAccessibleName(document.body, 'Verify'));
     expect(verificationMarkedCards()).toHaveLength(1);
     pressEscape();
@@ -298,6 +299,7 @@ appTests((harness) => {
     const textarea = document.querySelector('textarea[aria-label="Mission markdown"]') as HTMLTextAreaElement;
     setTextareaValue(textarea, `${textarea.value} ANOTHER-EDIT`);
     click(findButtonByAccessibleName(document.body, 'Apply'));
+    await harness.flushUntil(() => queryByTestId('fragment-edit-dialog') === null);
 
     expect(verificationMarkedCards()).toHaveLength(0);
     expect(queryByTestId('status-verification-count')).toBeNull();

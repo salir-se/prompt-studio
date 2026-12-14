@@ -37,6 +37,8 @@ export class RepositoryStore {
       const repo = MemoryRepository.fromSnapshot(item);
       await git.log({ fs: repo.fs, dir: DIR });
       await repo.describe();
+      // Older recovery files predate checkpoints. Preserve their current contents before the first edit.
+      if (!repo.hasCheckpoints) await repo.checkpoint();
       projects.set(repo.projectId, repo);
     }
     this.projects = projects;
@@ -44,6 +46,7 @@ export class RepositoryStore {
     this.observedHash = createHash('sha256').update(raw).digest('hex');
   }
   async adopt(repo: MemoryRepository) {
+    await repo.checkpoint();
     const projects = new Map(this.projects);
     projects.set(repo.projectId, repo);
     await files.mkdir(this.directory, { recursive: true });

@@ -6,6 +6,7 @@ import { toolBindingsSchema } from '../../src/mcp/binding-schema';
 import type { RunProvider, RunSetup } from '../../src/run/contracts';
 import { StudioMcpRegistry } from '../mcp/registry';
 import type { PromptRepoRuntime } from '../prompt-repo-routes';
+import { createConnectionTest } from './connection-test';
 import { createEvaluationService } from './evaluation-service';
 import { createHelpResponder } from './help-responder';
 import { fingerprint, LocalRunStore } from './local-store';
@@ -62,6 +63,7 @@ export function createRunHandler(options: {
   const files = new LocalRunStore(options.directory);
   const settings =
     options.settings ?? new RunSettingsStore(files, { apiKey: options.apiKey, baseUrl: options.baseUrl });
+  const testConnection = createConnectionTest(settings, options.createProvider);
   const help = createHelpResponder(settings, options.createProvider);
   const mcp = new StudioMcpRegistry(files);
   const engine = createRunEngine({ ...options, settings, mcp });
@@ -123,6 +125,10 @@ export function createRunHandler(options: {
                 : await mcp.remove(input.id ?? '');
           send(res, 200, { servers });
         }
+        return true;
+      }
+      if (operation === '/test-connection' && req.method === 'POST') {
+        send(res, 200, await testConnection(raw));
         return true;
       }
       if (operation === '/settings') {

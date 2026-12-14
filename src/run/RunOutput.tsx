@@ -1,3 +1,4 @@
+import { LinkedDetails } from '../panels/LinkedDetails';
 import { Button } from '@prompt-studio/ui/button';
 import { useState } from 'react';
 import { ToolCallHistory } from '../mcp/ToolCallHistory';
@@ -81,7 +82,7 @@ export function RunOutput({ run, busy, onCancel }: { run: RunRecord; busy: boole
           {run.stopReason ? ` · ${run.stopReason}` : ''}
         </p>
       )}
-      <details className="min-w-0 rounded-lg border p-3">
+      <LinkedDetails param="capturedSetup" className="min-w-0 rounded-lg border p-3">
         <summary className="cursor-pointer text-sm font-medium">Setup captured for this run</summary>
         <div className="mt-3 grid min-w-0 gap-3 text-xs">
           <p className="text-muted-foreground">
@@ -100,16 +101,16 @@ export function RunOutput({ run, busy, onCancel }: { run: RunRecord; busy: boole
           </section>
           {run.userMessage && <p className="whitespace-pre-wrap break-words">User message: {run.userMessage}</p>}
           {run.toolDefinitions?.length ? (
-            <details>
+            <LinkedDetails param="capturedTools">
               <summary className="cursor-pointer">Captured tool schemas and execution modes</summary>
               <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words">
                 {JSON.stringify(run.toolDefinitions, null, 2)}
               </pre>
-            </details>
+            </LinkedDetails>
           ) : null}
           <p>Skills: {run.skills.map((skill) => skill.name).join(', ') || 'None'}</p>
           <p className="break-all">Project references: {run.files.map((file) => file.path).join(', ') || 'None'}</p>
-          <details>
+          <LinkedDetails param="systemInstructions">
             <summary className="cursor-pointer">Resolved system instructions</summary>
             <section
               className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words"
@@ -118,9 +119,9 @@ export function RunOutput({ run, busy, onCancel }: { run: RunRecord; busy: boole
             >
               {run.systemPrompt}
             </section>
-          </details>
+          </LinkedDetails>
         </div>
-      </details>
+      </LinkedDetails>
     </article>
   );
 }

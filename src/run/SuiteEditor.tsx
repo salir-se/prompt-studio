@@ -1,3 +1,4 @@
+import { useInitialLink, useLinkParam } from '../hooks/studio-links';
 import { Button } from '@prompt-studio/ui/button';
 import { Input } from '@prompt-studio/ui/input';
 import { Label } from '@prompt-studio/ui/label';
@@ -174,18 +175,26 @@ function CaseEditor({
 }
 
 export function SuiteEditor({
+  active = true,
   session,
   source,
   servers,
   defaultTools,
 }: {
+  active?: boolean;
   session: EvaluationSession;
   source: string;
   servers?: StudioMcpServer[];
   defaultTools?: ToolBinding[];
 }) {
   const { suite } = session;
-  const [selectedCase, setSelectedCase] = useState<string | null | undefined>(undefined);
+  const initialCase = useInitialLink('testId');
+  const saved = session.suites.find((item) => item.id === suite?.id);
+  const matchingCase = active ? saved?.cases.find((test) => test.id === initialCase) : undefined;
+  const [selectedCase, setSelectedCase] = useState<string | null | undefined>(matchingCase?.id);
+  const [open, setOpen] = useState(!saved || !!matchingCase || (active && initialCase === 'open'));
+  const selected = selectedCase === undefined ? saved?.cases[0] : saved?.cases.find((test) => test.id === selectedCase);
+  useLinkParam('testId', active && open && saved ? (selected?.id ?? 'open') : undefined);
   return (
     <div className="grid min-w-0 content-start gap-4">
       <div className="flex flex-wrap items-end gap-2">
@@ -225,7 +234,8 @@ export function SuiteEditor({
       {suite ? (
         <details
           className="min-w-0 rounded-lg border p-3"
-          open={!session.suites.some((entry) => entry.id === suite.id)}
+          open={open}
+          onToggle={(event) => setOpen(event.currentTarget.open)}
         >
           <summary className="cursor-pointer text-sm font-medium">
             Edit suite · {suite.cases.length} test{suite.cases.length === 1 ? '' : 's'}

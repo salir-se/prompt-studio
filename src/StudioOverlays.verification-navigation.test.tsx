@@ -68,6 +68,7 @@ appTests((harness) => {
       click(byTestId('prompt-root-scope-test'));
       await settleHistoryWrites();
       click(findButtonByAccessibleName(document.body, 'Graph'));
+      await flushUntil(() => document.querySelector('article[aria-label="Mission"]') !== null);
       const mission = findArticleByLabel('Mission');
       const output = findArticleByLabel('Output');
       click(within(mission).getByRole('button', { name: /^Automatic checks for Mission:/ }));

@@ -18,15 +18,43 @@ const patchSchema = type({
 });
 type StoredSettings = Pick<RunSettings, 'skillsFolder' | 'provider' | 'model' | 'baseUrl' | 'helpModel'>;
 
+export function validateEndpoint(baseUrl: string) {
+  if (baseUrl) {
+    let url: URL;
+    try {
+      url = new URL(baseUrl);
+    } catch {
+      throw new Error('Enter a valid provider endpoint.');
+    }
+    if (
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash ||
+      !(
+        url.protocol === 'https:' ||
+        (url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))
+      )
+    )
+      throw new Error('Use HTTPS, or HTTP on localhost, without endpoint credentials or query parameters.');
+  }
+}
+
+function keyPreview(key: string) {
+  const size = key.length >= 12 ? 4 : key.length >= 8 ? 2 : 0;
+  return size ? key.slice(0, size) + '••••••••' + key.slice(-size) : '••••••••';
+}
+
 export class RunSettingsStore {
   private saved?: StoredSettings;
-  private credentials = new Map<RunProvider, { apiKey: string; baseUrl: string }>();
+  private credentials = new Map<RunProvider, { apiKey: string; baseUrl: string; id: string }>();
   private queue = Promise.resolve();
   constructor(
     private files: LocalRunStore,
     private initial?: { apiKey?: string; baseUrl?: string },
   ) {
-    if (initial?.apiKey) this.credentials.set('zai', { apiKey: initial.apiKey, baseUrl: initial.baseUrl ?? '' });
+    if (initial?.apiKey)
+      this.credentials.set('zai', { id: crypto.randomUUID(), apiKey: initial.apiKey, baseUrl: initial.baseUrl ?? '' });
   }
   async value(): Promise<StoredSettings> {
     this.saved ??= await this.files.read('settings.json', {
@@ -40,7 +68,7 @@ export class RunSettingsStore {
   credential(provider: RunProvider) {
     const credential = this.credentials.get(provider);
     if (this.saved?.provider === provider && credential?.baseUrl !== this.saved.baseUrl) return undefined;
-    return credential;
+    return credential && { apiKey: credential.apiKey, baseUrl: credential.baseUrl };
   }
   async describe(): Promise<RunSettings> {
     const settings = await this.value();
@@ -51,11 +79,18 @@ export class RunSettingsStore {
     } catch {
       skillsError = 'The skills folder is unavailable or exceeds library limits. Choose a readable folder in Settings.';
     }
+    const connectedProviders = [...this.credentials.keys()].filter((provider) => !!this.credential(provider));
     return {
       ...settings,
       skillsError,
       connected: !!this.credential(settings.provider),
-      connectedProviders: [...this.credentials.keys()].filter((provider) => !!this.credential(provider)),
+      keyPreviews: Object.fromEntries(
+        connectedProviders.map((provider) => {
+          const { id, apiKey, baseUrl } = this.credentials.get(provider)!;
+          return [provider, { id, masked: keyPreview(apiKey), baseUrl }];
+        }),
+      ),
+      connectedProviders,
       skills,
     };
   }
@@ -74,25 +109,7 @@ export class RunSettingsStore {
             : '';
       if (patch.skillsFolder !== undefined) await discoverSkills(skillsFolder);
       const baseUrl = patch.baseUrl?.trim() ?? (provider === previous.provider ? previous.baseUrl : '');
-      if (baseUrl) {
-        let url: URL;
-        try {
-          url = new URL(baseUrl);
-        } catch {
-          throw new Error('Enter a valid provider endpoint.');
-        }
-        if (
-          url.username ||
-          url.password ||
-          url.search ||
-          url.hash ||
-          !(
-            url.protocol === 'https:' ||
-            (url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))
-          )
-        )
-          throw new Error('Use HTTPS, or HTTP on localhost, without endpoint credentials or query parameters.');
-      }
+      validateEndpoint(baseUrl);
       const helpModel = patch.helpModel === undefined ? previous.helpModel : patch.helpModel;
       if (helpModel && !helpModel.model.trim()) throw new Error('Enter a Help model.');
       const next = {
@@ -107,7 +124,8 @@ export class RunSettingsStore {
       await this.files.write('settings.json', next);
       this.saved = next;
       const existing = this.credentials.get(provider);
-      if (patch.apiKey?.trim()) this.credentials.set(provider, { apiKey: patch.apiKey.trim(), baseUrl });
+      if (patch.apiKey?.trim())
+        this.credentials.set(provider, { id: crypto.randomUUID(), apiKey: patch.apiKey.trim(), baseUrl });
       else if (existing && baseUrl !== existing.baseUrl && patch.baseUrl !== undefined)
         this.credentials.delete(provider);
     });

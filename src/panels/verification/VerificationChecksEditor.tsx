@@ -1,3 +1,4 @@
+import { useInitialLink, useLinkParam } from '../../hooks/studio-links';
 import type {
   PromptDesign,
   PromptVerificationPrinciple,
@@ -27,6 +28,7 @@ export type ResolveProposal = (
   saved?: PromptVerificationRule | PromptVerificationPrinciple,
 ) => void;
 export function VerificationChecksEditor({
+  activeTab = true,
   profiles,
   design,
   scope,
@@ -37,6 +39,7 @@ export function VerificationChecksEditor({
   proposals = [],
   onResolveProposal,
 }: {
+  activeTab?: boolean;
   profiles: readonly PromptVerificationProfile[];
   design?: PromptDesign;
   scope: string;
@@ -50,7 +53,49 @@ export function VerificationChecksEditor({
 }) {
   const [draft, setDraft] = useState<PromptDesign | undefined>(design);
   const [baseline, setBaseline] = useState(JSON.stringify(design));
-  const [ruleEditor, setRuleEditor] = useState<RuleEditor | null>(null);
+  const linkedProfile = useInitialLink('profile');
+  const linkedRule = useInitialLink('rule');
+  const [ruleEditor, setRuleEditor] = useState<RuleEditor | null>(() => {
+    if (!activeTab || !onSave || !design || !linkedRule || !linkedProfile) return null;
+    const profile = profilesForScope(design.verificationProfiles, scope).find((item) => item.id === linkedProfile);
+    if (!profile || !profilesForScope(profiles, scope).some((item) => item.id === linkedProfile)) return null;
+    const profileId = profile.id;
+    if (linkedRule === 'new') return { profileId };
+    const kind = (Object.keys(RULE_NAMES) as PromptVerificationRule['kind'][]).find(
+      (name) => linkedRule === `new.${name}`,
+    );
+    if (kind) return { profileId, kind };
+    const index = profile.deterministicRules.findIndex((rule) => linkedRule === `edit.${rule.id}`);
+    if (index >= 0) return { profileId, index };
+    const proposal = proposals.find(
+      (item) =>
+        item.profileId === profileId &&
+        item.status === 'pending' &&
+        item.kind === 'rule' &&
+        linkedRule === `proposal.${item.id}`,
+    );
+    return proposal ? { profileId, proposal } : null;
+  });
+  const activeRule = activeTab ? ruleEditor : null;
+  const ruleId =
+    activeRule?.index === undefined
+      ? undefined
+      : draft?.verificationProfiles.find((item) => item.id === activeRule.profileId)?.deterministicRules[
+          activeRule.index
+        ]?.id;
+  useLinkParam('profile', activeRule?.profileId);
+  useLinkParam(
+    'rule',
+    !activeRule
+      ? undefined
+      : activeRule.proposal
+        ? `proposal.${activeRule.proposal.id}`
+        : ruleId
+          ? `edit.${ruleId}`
+          : activeRule.kind
+            ? `new.${activeRule.kind}`
+            : 'new',
+  );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -422,8 +467,10 @@ export function VerificationChecksEditor({
                   <details className="text-sm">
                     <summary className="cursor-pointer">
                       Criteria derived from Design contracts
-                      {design?.annotations?.length && canonical.scope === 'consolidated' ? ' and notes' : ''} ·{' '}
-                      {derived.length}
+                      {design?.annotations?.some((note) => !note.review) && canonical.scope === 'consolidated'
+                        ? ' and notes'
+                        : ''}{' '}
+                      · {derived.length}
                     </summary>
                     <ul className="mt-3 space-y-3">
                       {derived.map((criterion) => (
@@ -434,7 +481,7 @@ export function VerificationChecksEditor({
                     </ul>
                     <p className="mt-3 text-xs text-muted-foreground">
                       Edit input, workflow and output in Design to change these criteria.
-                      {!!design?.annotations?.length &&
+                      {!!design?.annotations?.some((note) => !note.review) &&
                         canonical.scope === 'consolidated' &&
                         ' Edit reasoning in Write → Notes.'}
                     </p>

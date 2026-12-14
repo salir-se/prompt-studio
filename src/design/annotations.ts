@@ -1,9 +1,68 @@
-import type { PromptAnnotation, PromptDesign, PromptVerificationPrinciple } from '@prompt-studio/prompts';
+import { AnnotationRepliesSchema, PromptAnnotationSchema } from '@prompt-studio/prompts';
+import type {
+  PromptAnnotation,
+  PromptDesign,
+  PromptTree,
+  PromptTreeNode,
+  PromptVerificationPrinciple,
+} from '@prompt-studio/prompts';
 
 export type AttachedAnnotation = PromptAnnotation & { start: number };
 
 export function attached(note: PromptAnnotation, text: string): note is AttachedAnnotation {
   return note.start !== null && text.startsWith(note.quote, note.start);
+}
+
+function containingSection(nodes: readonly PromptTreeNode[], start: number, end: number): PromptTreeNode | undefined {
+  const section = nodes.find(({ range }) => range.start <= start && end <= range.end);
+  return section && (containingSection(section.children, start, end) ?? section);
+}
+
+/** Section IDs are derived from the current source, never stored in the design. */
+export function describeAnnotation(note: PromptAnnotation, text: string, tree?: PromptTree | null) {
+  const anchored = attached(note, text);
+  const section =
+    anchored && tree?.text === text
+      ? containingSection(tree.children, note.start, note.start + note.quote.length)
+      : undefined;
+  return {
+    ...note,
+    attached: anchored,
+    ...(section && { sectionId: section.id, sectionTitle: section.title }),
+  };
+}
+
+/** Count each attached review once, in the deepest section containing its entire quote. */
+export function openCommentsBySection(tree: PromptTree | null, notes: readonly PromptAnnotation[] = []) {
+  const counts = new Map<string, number>();
+  if (!tree) return counts;
+  for (const note of notes) {
+    if (note.review !== 'open') continue;
+    const { sectionId } = describeAnnotation(note, tree.text, tree);
+    if (sectionId) counts.set(sectionId, (counts.get(sectionId) ?? 0) + 1);
+  }
+  return counts;
+}
+
+export function validReplies(value: unknown): boolean {
+  return value === undefined || AnnotationRepliesSchema.allows(value);
+}
+
+export function validNotes(value: unknown): value is readonly PromptAnnotation[] {
+  return Array.isArray(value) && value.every((note) => PromptAnnotationSchema.allows(note));
+}
+
+function sameReplies(a: PromptAnnotation['replies'], b: PromptAnnotation['replies']) {
+  return (
+    a === b ||
+    (!!a &&
+      !!b &&
+      a.length === b.length &&
+      a.every((reply, index) => {
+        const other = b[index];
+        return reply.before === other.before && reply.after === other.after && reply.createdAt === other.createdAt;
+      }))
+  );
 }
 
 export function sameAnnotations(left: readonly PromptAnnotation[], right: readonly PromptAnnotation[]) {
@@ -18,7 +77,9 @@ export function sameAnnotations(left: readonly PromptAnnotation[], right: readon
             note.start === other.start &&
             note.quote === other.quote &&
             note.color === other.color &&
-            note.reasoning === other.reasoning)
+            note.review === other.review &&
+            note.reasoning === other.reasoning &&
+            sameReplies(note.replies, other.replies))
         );
       }))
   );
@@ -56,7 +117,7 @@ export function moveAnnotations(
 /** Derived only for opt-in whole-prompt review. Never serialize into authored criteria or Markdown. */
 export function annotationPrinciples(design: PromptDesign, text: string): PromptVerificationPrinciple[] {
   return (design.annotations ?? []).flatMap((note): PromptVerificationPrinciple[] =>
-    attached(note, text)
+    !note.review && attached(note, text)
       ? [
           {
             id: `${design.id}.annotation.${note.id}`,

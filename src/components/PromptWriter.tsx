@@ -5,12 +5,15 @@ import { TimelineScrollRegion } from '@prompt-studio/ui/timeline-scroll-region';
 import { type Ref, useImperativeHandle, useRef, useState } from 'react';
 import { PromptComposer, type PromptComposerHandle } from '../composing/PromptComposer';
 import type { AnnotationProps } from '../composing/ReasoningNotes';
+import { useInitialLink, useLinkParam } from '../hooks/studio-links';
 import { ShortcutControl } from '../shortcuts/ShortcutControl';
 
 export interface PromptWriterProps extends AnnotationProps {
+  sessionKey?: string;
   ref?: Ref<PromptComposerHandle>;
   text: string;
   dirty: boolean;
+  notesChanged?: boolean;
   stale?: boolean;
   variables: readonly string[];
   tools: readonly string[];
@@ -21,8 +24,10 @@ export interface PromptWriterProps extends AnnotationProps {
 }
 
 export function PromptWriter({
+  sessionKey,
   text,
   dirty,
+  notesChanged,
   stale,
   variables,
   tools,
@@ -34,11 +39,16 @@ export function PromptWriter({
   onDiscard,
   ref,
 }: PromptWriterProps) {
-  const [preview, setPreview] = useState(false);
+  const [preview, setPreview] = useState(useInitialLink('preview') === '1');
+  useLinkParam('preview', preview ? '1' : undefined);
   const composer = useRef<PromptComposerHandle>(null);
   useImperativeHandle(ref, () => ({
+    restoringAnnotation: () => composer.current?.restoringAnnotation?.() ?? false,
     editingAnnotation: () => composer.current?.editingAnnotation() ?? false,
     revealSection(id, focus) {
+      // Defer only while switching tabs. A delayed focus change would interrupt
+      // keyboard navigation if the user has already moved to the next section.
+      if (!preview) return composer.current?.revealSection(id, focus);
       setPreview(false);
       requestAnimationFrame(() => composer.current?.revealSection(id, focus));
     },
@@ -100,6 +110,7 @@ export function PromptWriter({
         >
           <PromptComposer
             ref={composer}
+            sessionKey={sessionKey}
             text={text}
             onChange={onChange}
             variables={variables}
@@ -112,11 +123,25 @@ export function PromptWriter({
       </Tabs>
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-card px-4 py-3 sm:px-6">
         <p role="status" className="text-xs text-muted-foreground">
-          {dirty ? 'Draft changes · apply to save and review' : 'All writing changes applied'}
+          {notesChanged ? (
+            <strong>Notes and comments have unapplied changes. Choose Apply changes to share them.</strong>
+          ) : dirty ? (
+            'Draft changes · apply to save and review'
+          ) : (
+            'All writing changes applied'
+          )}
           <span className="ml-2 hidden sm:inline">Ctrl / ⌘ + S to apply</span>
         </p>
         <div className="flex gap-2">
-          <Button type="button" disabled={!dirty} onClick={onDiscard} variant="outline">
+          <Button
+            type="button"
+            disabled={!dirty}
+            onClick={() => {
+              if (!notesChanged || window.confirm('Discard this draft, including unapplied notes and comments?'))
+                onDiscard();
+            }}
+            variant="outline"
+          >
             Discard draft
           </Button>
           <ShortcutControl id="apply">

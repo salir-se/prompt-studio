@@ -6,13 +6,14 @@ export function createStudioModelProvider(
   id: RunProvider,
   credential: { apiKey: string; baseUrl?: string },
   factory?: (id: RunProvider, credential: { apiKey: string; baseUrl?: string }) => LlmProvider,
+  timeoutMs = 300_000,
 ): LlmProvider {
   return factory
     ? factory(id, credential)
     : createProvider(id, {
         ...credential,
         baseUrl: credential.baseUrl || undefined,
-        timeoutMs: 300_000,
+        timeoutMs,
         retry: { maxAttempts: 1 },
       });
 }

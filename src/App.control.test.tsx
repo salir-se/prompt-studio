@@ -14,7 +14,7 @@ vi.mock('./control/use-app-control-channel', () => ({
 
 appTests((harness) => {
   it.each(['editDocument', 'resetDocument', 'openDocument', 'createConfiguration', 'switchConfiguration'] as const)(
-    '%s reports cancellation and preserves unapplied writing when the user declines discard',
+    '%s preserves unapplied writing without offering to discard it',
     async (command) => {
       // Given: Support Triage open in the writer with unapplied writing
       await harness.renderBootedApp();
@@ -27,7 +27,7 @@ appTests((harness) => {
         'confirm',
         vi.fn(() => false),
       );
-      // When: a control command that would replace the writing runs and the user declines the discard
+      // When: a control command that would replace the writing runs
       const commands = buildAppCommands(channel.surface!);
       const args = {
         rootId: command === 'openDocument' ? RELEASE_NOTES_ID : SUPPORT_TRIAGE_ID,
@@ -37,11 +37,11 @@ appTests((harness) => {
       };
 
       act(() => {
-        expect(() => commands[command](args)).toThrow(/cancelled/i);
+        expect(() => commands[command](args)).toThrow(/apply the draft/i);
       });
 
       // Then: the command reports cancellation and the writing and loaded document are untouched
-      expect(window.confirm).toHaveBeenCalled();
+      expect(window.confirm).not.toHaveBeenCalled();
       expect(textarea.value).toBe(draft);
       expect(channel.surface?.loadedDocument?.rootId).toBe(SUPPORT_TRIAGE_ID);
       expect(channel.surface?.loadedDocument?.text).not.toBe('Replacement');

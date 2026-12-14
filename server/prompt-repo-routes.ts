@@ -167,7 +167,13 @@ export function createPromptRepoHandler(options: {
                 ? { ok: true, ...(await readProjectFile(requested, url.searchParams.get('path') ?? '')) }
                 : operation === '/export'
                   ? { ok: true, ...(await requested.archive()) }
-                  : { ok: true, versions: await requested.history(url.searchParams.get('path') ?? undefined) },
+                  : {
+                      ok: true,
+                      versions: await requested.history(
+                        url.searchParams.get('path') ?? undefined,
+                        url.searchParams.get('checkpoints') === '1',
+                      ),
+                    },
             );
             return;
           }
@@ -258,7 +264,12 @@ export function createPromptRepoHandler(options: {
           const body = restoreBody(raw);
           if (body instanceof type.errors) throw new Error('Choose a version to restore.');
           const repo = checkIdentity(body).copy();
-          const restored = await repo.restore(body.path, body.commit);
+          // Older clients can restore named Git versions without an identity. Local checkpoints require both fences.
+          const restored = await repo.restore(
+            body.path,
+            body.commit,
+            body.projectId !== undefined && body.revision !== undefined,
+          );
           await store.adopt(repo);
           sendJson(res, 200, { ...(await describe()), ...restored });
           return;

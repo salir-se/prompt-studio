@@ -45,6 +45,7 @@ export function ProjectGraphWorkspace({
     <GraphWorkspace
       {...props}
       model={model}
+      projectTools={project?.definitions.tools}
       fileEditor={fileEditor.active ? <ReferencedFileEditor editor={fileEditor} /> : undefined}
       fileDetails={selected ? <FileReferenceDetails resolution={selected} onOpen={openFile} /> : undefined}
       onEditNode={(id) => {

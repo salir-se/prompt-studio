@@ -67,6 +67,7 @@ export async function publishGithubProject(options: {
       if (file.path !== '.prompt-studio/project.json') patch.push({ path: file.path, text });
     }
     await base.patch(patch, await repository.definitions());
+    base.inheritCheckpoints(repository);
     base.projectId = repository.projectId;
     base.revision = repository.revision;
     repository = base;

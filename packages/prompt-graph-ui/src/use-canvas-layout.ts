@@ -3,19 +3,22 @@ import { useMemo, useState } from 'react';
 import type { LayoutPosition } from './layout';
 
 /** View state only: arranging nodes never changes the prompt model or source. */
-// shortcut: positions last for this mounted canvas; add project view-state storage when layout persistence is requested.
-export function useCanvasLayout(model: PromptGraphModel, defaults: ReadonlyMap<string, LayoutPosition>) {
+export function useCanvasLayout(
+  model: PromptGraphModel,
+  defaults: ReadonlyMap<string, LayoutPosition>,
+  initialPositions?: ReadonlyMap<string, LayoutPosition>,
+) {
   const graph = model.nodes
     .filter((node) => node.kind === 'root')
     .map((node) => node.id)
     .join('\0');
   const ids = model.nodes.map((node) => node.id).join('\0');
-  const [view, setView] = useState({
+  const [view, setView] = useState(() => ({
     graph,
     ids,
-    positions: new Map<string, LayoutPosition>(),
+    positions: new Map(initialPositions),
     selected: new Set<string>(),
-  });
+  }));
   if (view.graph !== graph || view.ids !== ids) {
     const alive = new Set(model.nodes.map((node) => node.id));
     setView({
@@ -28,6 +31,7 @@ export function useCanvasLayout(model: PromptGraphModel, defaults: ReadonlyMap<s
   const positions = useMemo(() => new Map([...defaults, ...view.positions]), [defaults, view.positions]);
   return {
     positions,
+    manualPositions: view.positions,
     selected: view.selected,
     moved: view.positions.size > 0,
     move(id: string, position: LayoutPosition) {

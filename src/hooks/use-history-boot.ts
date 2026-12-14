@@ -62,6 +62,7 @@ function collectShippedTexts(roots: readonly CatalogRoot[]): Map<string, string>
 
 export interface HistoryBootDeps {
   workspace?: WorkspaceProject;
+  configuration?: string;
   /** Test-only overrides from `AppProps` (see their docs there) — never change after mount. */
   historyProviderKind: HistoryProviderKind;
   snapshotStore?: SnapshotStore;
@@ -69,7 +70,13 @@ export interface HistoryBootDeps {
   setErrorMessage: (message: string | null) => void;
 }
 
-export function useHistoryBoot({ historyProviderKind, snapshotStore, setErrorMessage, workspace }: HistoryBootDeps) {
+export function useHistoryBoot({
+  historyProviderKind,
+  snapshotStore,
+  setErrorMessage,
+  workspace,
+  configuration,
+}: HistoryBootDeps) {
   /**
    * The ACTIVE manifest (ADR-235): `DEFAULT_MANIFEST` until the boot's `fetchActiveManifest()`
    * replaces it with the server-resolved one (env override > baked copy > app tree — a
@@ -196,7 +203,9 @@ export function useHistoryBoot({ historyProviderKind, snapshotStore, setErrorMes
         await provider.createProject(DEFAULT_PROJECT_NAME);
         projects = await provider.listProjects();
       }
-      const activeProjectId = projects[0].id;
+      const activeProjectId = projects.find((project) => project.id === configuration)?.id ?? projects[0].id;
+      if (configuration && configuration !== activeProjectId)
+        setErrorMessage('The linked configuration is unavailable.');
       const authored = authoredPromptRootsFromHeads(await provider.heads(activeProjectId));
       await provider.persist();
       // Default active project: the first existing one (creation order — `listProjects`' contract).
@@ -223,7 +232,7 @@ export function useHistoryBoot({ historyProviderKind, snapshotStore, setErrorMes
     // baseline from the roots it loaded itself — re-running on a `shippedTexts` identity change is
     // exactly the second-boot bug the comment above describes. `setErrorMessage` is the stable
     // `useState` setter behind `useBanners`, so listing it never re-runs the boot.
-  }, [historyProviderKind, snapshotStore, setErrorMessage, workspace]);
+  }, [historyProviderKind, snapshotStore, setErrorMessage, workspace, configuration]);
 
   return {
     manifest,

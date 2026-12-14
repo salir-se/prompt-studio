@@ -8,7 +8,7 @@
  * Real entrypoint: the studio HTTP server (`createHttpServer`) and git on a local
  * checkout. The file URL stands in for GitHub. Nothing here asserts a skip or a no-op.
  */
-import { createWorkspacePrompt } from '../src/prompt-repo/workspace-document';
+import { createWorkspacePrompt, workspaceFileForDesign } from '../src/prompt-repo/workspace-document';
 import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import type { Server } from 'node:http';
@@ -75,6 +75,68 @@ afterEach(async () => {
 });
 
 describe('prompt repository outcome', () => {
+  it('recovers local checkpoints after restart and restores only the chosen prompt at the current revision', async () => {
+    const post = (operation: string, body: unknown) =>
+      studio(`/__studio/prompt-repo/${operation}`, { method: 'POST', body: JSON.stringify(body) });
+    const { document, design } = createWorkspacePrompt({
+      id: 'summary',
+      title: 'Summary',
+      configuration: 'Team',
+      tool: '',
+      variable: '',
+    });
+    const { projectId, revision } = await (await post('new', { name: 'Local history' })).json();
+    const history = async (revision: number, checkpoints = true) => {
+      const query = new URLSearchParams({
+        projectId,
+        revision: String(revision),
+        path: document.path,
+        checkpoints: checkpoints ? '1' : '0',
+      });
+      const response = await studio(`/__studio/prompt-repo/history?${query}`);
+      expect(response.status).toBe(200);
+      return (await response.json()).versions as { commit: string; message: string }[];
+    };
+    const first = await (await post('draft', { projectId, revision, documents: [document] })).json();
+    const [checkpoint] = await history(first.revision);
+    expect(await history(first.revision, false)).toEqual([]);
+    const second = await (
+      await post('draft', {
+        projectId,
+        revision: first.revision,
+        documents: [workspaceFileForDesign(design, document.text, 'Team B')],
+      })
+    ).json();
+    const saved = await (await post('save', { projectId, revision: second.revision, message: 'Reviewed' })).json();
+    const sibling = { path: 'prompts/other.md', text: 'Keep this change' };
+    const latest = await (
+      await post('draft', {
+        projectId,
+        revision: saved.revision,
+        documents: [sibling, { path: document.path, text: 'Latest draft' }],
+      })
+    ).json();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await startServer();
+    const versions = await history(latest.revision);
+    expect(versions).toHaveLength(3);
+    expect(versions[2]).toEqual(checkpoint);
+    const restore = { path: document.path, commit: checkpoint.commit };
+    expect((await post('restore', restore)).status).toBe(400);
+    expect((await post('restore', { ...restore, projectId, revision: saved.revision })).status).toBe(409);
+    const response = await post('restore', { ...restore, projectId, revision: latest.revision });
+    expect(response.status).toBe(200);
+    const restored = await response.json();
+    expect(restored.documents).toEqual(
+      expect.arrayContaining([expect.objectContaining(document), expect.objectContaining(sibling)]),
+    );
+    expect(await history(restored.revision)).toEqual([
+      expect.objectContaining({ commit: restored.commit }),
+      ...versions,
+    ]);
+    expect(await history(restored.revision, false)).toEqual([{ commit: saved.commit, message: 'Reviewed' }]);
+  });
+
   it('opens, edits and recovers a graph-referenced project asset through authenticated HTTP', async () => {
     const imported = await studio('/__studio/prompt-repo/import', {
       method: 'POST',

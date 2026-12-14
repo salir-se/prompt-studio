@@ -1,5 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { StudioLinks } from './hooks/studio-links';
 import { App } from './App';
 import { primeBaselineContentSource } from './catalog/baseline-content-source';
 import { primeCanonicalPromptSource } from './catalog/canonical-prompt-source';
@@ -39,7 +40,9 @@ async function bootstrap(): Promise<void> {
   }
   root.render(
     <StrictMode>
-      <App />
+      <StudioLinks>
+        <App />
+      </StudioLinks>
     </StrictMode>,
   );
 }

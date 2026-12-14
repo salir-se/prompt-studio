@@ -14,6 +14,8 @@
 
 import { Popover } from '@prompt-studio/ui/popover';
 import { useEffect, useState } from 'react';
+import { useInitialLink, useLinkParam, useLinkGuard } from './hooks/studio-links';
+import { useInitialOverlay } from './shortcuts/use-initial-overlay';
 import type { ProjectRef } from './vcs/history-provider';
 
 /** Same minimal `clsx` stand-in App.tsx uses — see its doc for why `@prompt-studio/ui`'s `cn` is out of reach. */
@@ -73,9 +75,26 @@ export function ProjectPicker({
   onDelete,
   onReset,
 }: ProjectPickerProps): React.JSX.Element {
-  const [open, setOpen] = useState(false);
-  const [pending, setPending] = useState<PendingAction | null>(null);
-  const [nameValue, setNameValue] = useState('');
+  const overlay = useInitialOverlay();
+  const configId = useInitialLink('configId');
+  const [open, setOpen] = useState(overlay?.kind === 'config');
+  const [pending, setPending] = useState<PendingAction | null>(() => {
+    if (overlay?.kind !== 'config') return null;
+    if (overlay.action === 'create') return { kind: 'create' };
+    if (
+      (overlay.action === 'rename' || overlay.action === 'duplicate') &&
+      configId &&
+      projects.some((p) => p.id === configId)
+    )
+      return { kind: overlay.action, id: configId };
+    return null;
+  });
+  const selected = pending && 'id' in pending ? projects.find((p) => p.id === pending.id) : undefined;
+  const suggested = selected ? selected.name + (pending?.kind === 'duplicate' ? ' copy' : '') : '';
+  const [nameValue, setNameValue] = useState(suggested);
+  useLinkParam('config', open ? (pending?.kind ?? 'list') : undefined);
+  useLinkParam('configId', open ? selected?.id : undefined);
+  useLinkGuard(open && !!pending && nameValue !== suggested);
   /** The New form's selected starting configuration; defaults to the first (shipped) baseline. */
   const [baselineId, setBaselineId] = useState(baselines[0]?.id ?? 'default');
   /** Project id whose Delete button is one click away from actually deleting — the two-click guard. */

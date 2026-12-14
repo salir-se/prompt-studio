@@ -1,4 +1,4 @@
-import { FragmentEditDialog } from '@prompt-studio/prompt-graph-ui';
+import { LinkedEditDialog, SectionEditDialog } from './composing/SectionEditDialog';
 import type { PromptDesign } from '@prompt-studio/prompts';
 import { AdoptPromptDialog } from './adoption/AdoptPromptDialog';
 import type { PromptAdoption } from './adoption/use-prompt-adoption';
@@ -196,6 +196,7 @@ export function StudioOverlays({
           key={`${selectedRoot.id}:${verificationWorkspace.target.request}`}
           root={selectedRoot}
           target={verificationWorkspace.target}
+          onTargetChange={verificationWorkspace.setTarget}
           semanticSession={verificationWorkspace.semantic}
           coverage={verificationWorkspace.coverage}
           executionPending={verificationWorkspace.pending}
@@ -285,11 +286,21 @@ export function StudioOverlays({
         />
       )}
 
-      {selection.editingSection && (
-        <FragmentEditDialog
+      {selection.editingSection && doc && (
+        <SectionEditDialog
+          key={selection.editingNodeId}
+          annotations={
+            boot.authoredRoots.some((root) => root.id === doc?.rootId) ? selection.editingSectionNotes : undefined
+          }
           open={selection.editingNodeId !== undefined}
           title={selection.editingSection.title}
           initialText={selection.editingSectionText}
+          annotationSessionKey={selection.annotationSessionKey}
+          onStage={selection.stageEdit}
+          restoredText={selection.restoredText}
+          restoredNotes={selection.restoredNotes}
+          saving={selection.saving}
+          stale={selection.stale}
           error={selection.editingError}
           knownVariables={registry.knownVariables}
           toolNames={selectedRoot?.toolNames ?? []}
@@ -302,10 +313,15 @@ export function StudioOverlays({
           tags, and variables re-derive from the parse on Apply (ADR-202 §3). Same dialog component
           as a section edit, so Raw keeps the token highlighting and Rendered stays available. */}
       {selection.editingRoot && doc && (
-        <FragmentEditDialog
+        <LinkedEditDialog
           open
           title={`${selectedRoot?.title ?? doc.rootId} — full prompt markdown`}
-          initialText={doc.text}
+          initialText={selection.editingRootText}
+          onDraftChange={selection.stageEdit}
+          restoredText={selection.restoredText}
+          saving={selection.saving}
+          stale={selection.stale}
+          error={selection.editingError}
           knownVariables={registry.knownVariables}
           toolNames={selectedRoot?.toolNames ?? []}
           onApply={selection.applyRootEdit}

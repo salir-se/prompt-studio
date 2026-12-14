@@ -377,12 +377,14 @@ export class ControlGateway {
         return;
       }
       const ok = message.ok === true;
+      const unresolvedComments = this.browsers.get(browserId)?.state.unresolvedComments;
       this.settle(
         command,
         ok
           ? {
               commandId,
               state: 'completed',
+              ...(unresolvedComments && { unresolvedComments }),
               completionLevel: 'applied',
               target: { browserId },
               data: message.data ?? null,

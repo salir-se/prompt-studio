@@ -1,5 +1,6 @@
 // @module-tag dom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { StudioLinks, useLinkReady } from '../hooks/studio-links';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ProjectDefinitionsPanel } from './ProjectDefinitionsPanel';
@@ -41,6 +42,7 @@ function Harness({
   kind?: 'variables' | 'tools';
   save?: (value: ProjectDefinitions) => Promise<void>;
 }) {
+  useLinkReady(true);
   const [definitions, setDefinitions] = useState(initial);
   return (
     <ProjectDefinitionsPanel
@@ -56,6 +58,27 @@ function Harness({
 }
 
 describe('ProjectDefinitionsPanel', () => {
+  it('links to an existing variable without saving or exposing edited fields', async () => {
+    const original = location.href;
+    const save = vi.fn();
+    try {
+      history.replaceState(null, '', '#studio?definition=edit.company&variableOptions=open');
+      render(
+        <StudioLinks>
+          <Harness save={save} />
+        </StudioLinks>,
+      );
+      expect(screen.getByLabelText('Name')).toHaveValue('company');
+      expect(screen.getByText('Advanced settings').closest('details')).toHaveAttribute('open');
+      fireEvent.change(screen.getByLabelText('Example value'), { target: { value: 'private' } });
+      await waitFor(() => expect(location.hash).toBe('#/?definition=edit.company&variableOptions=open'));
+      expect(save).not.toHaveBeenCalled();
+    } finally {
+      cleanup();
+      history.replaceState(null, '', original);
+    }
+  });
+
   it('imports after preview and explicit conflict choice, saves, and exports an equivalent collection', async () => {
     const saved = vi.fn(async (_value: ProjectDefinitions) => {});
     const source = {
@@ -142,6 +165,10 @@ describe('ProjectDefinitionsPanel', () => {
   });
 
   it('imports and edits tools with their input schemas', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ servers: [] })),
+    );
     const saved = vi.fn(async (_value: ProjectDefinitions) => {});
     const tool = {
       name: 'lookup',

@@ -56,6 +56,27 @@ it('versions clean Markdown and JSON together, including metadata-only history a
   expect((await repo.history(first.path)).map((item) => item.commit)).toContain(thirdVersion);
 });
 
+it('checkpoints design-only edits and removals without changing the named version or staging the draft', async () => {
+  const repo = new MemoryRepository('Local drafts');
+  await repo.initialize();
+  const { document } = prompt();
+  const { path, text } = document;
+  await repo.patch([{ path, text }]);
+  const named = await repo.commit('Plain prompt');
+  const plain = await repo.checkpoint();
+  await repo.patch([document]);
+  const projectGit = { fs: repo.fs, dir: '/repo' };
+  const dirty = await git.statusMatrix(projectGit);
+  const added = await repo.checkpoint();
+  expect(await repo.checkpoint()).toBe(added);
+  expect(await git.statusMatrix(projectGit)).toEqual(dirty);
+  const { commit: removed } = await repo.restore(path, plain);
+  expect((await repo.describe()).documents[0].designText).toBeUndefined();
+  expect((await repo.history(path, true)).map((item) => item.commit)).toEqual([removed, added, plain]);
+  expect((await repo.history(path)).map((item) => item.commit)).toEqual([named]);
+  expect((await repo.archive()).files.map((file) => file.path)).toEqual(['.prompt-studio/project.json', path]);
+});
+
 it('migrates legacy archives without losing designs, configuration, Unicode or prompt bytes', async () => {
   const created = prompt();
   const text = '<mission>\r\nRésumé 🚀\r\n</mission>\r\n';

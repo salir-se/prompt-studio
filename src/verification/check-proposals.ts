@@ -2,7 +2,7 @@
  * Check proposals (roadmap #8): an agent may PROPOSE an automatic check or an AI review criterion; only the person
  * can save it. A proposal lives in the editor tab (not in the design) until the person accepts it in
  * Verify → Checks & criteria — as proposed, or after editing it — or rejects it. Proposals are kept for the tab's
- * lifetime; a reload drops pending ones.
+ * session and can be restored after a reload.
  */
 
 import type { PromptVerificationPrinciple, PromptVerificationRule } from '@prompt-studio/prompts';
@@ -50,8 +50,8 @@ export function resolveProposal(
   );
 }
 
-export function useCheckProposals() {
-  const [proposals, setProposals] = useState<readonly CheckProposal[]>([]);
+export function useCheckProposals(initial: readonly CheckProposal[] = []) {
+  const [proposals, setProposals] = useState<readonly CheckProposal[]>(initial);
   const add = useCallback((proposal: CheckProposal) => setProposals((current) => [...current, proposal]), []);
   const resolve = useCallback(
     (

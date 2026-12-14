@@ -24,6 +24,7 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { ensureSectionedTree } from '../catalog/prose-tree';
 import type { CatalogRoot, CatalogVariant } from '../catalog/root-catalog';
+import { formatForSave, type FormatRange } from '../formatting/prompt';
 import { moveAnnotations, sameAnnotations } from '../design/annotations';
 import { promptDesignProviderKey, serializePromptDesign, withPromptStructure } from '../design/prompt-design-project';
 import { runRootVerification, type VerificationRunResult } from '../panels/VerificationPanel';
@@ -211,7 +212,10 @@ export function useDocumentEditor({ boot, signal, setErrorMessage, saveDocument 
         nextText,
       );
     // Keep subsequent edits and Verify on the applied notes even while the project write is pending.
-    if (changed && updatedRoot) boot.updateAuthoredRoot(updatedRoot);
+    if (updatedRoot && (changed || annotations.some((note) => note.review === 'open'))) {
+      // The review queue needs the applied source even after the reviewer opens another prompt.
+      boot.updateAuthoredRoot({ ...updatedRoot, text: nextText });
+    }
     const durableSave = updatedRoot && saveDocument ? saveDocument(updatedRoot, nextText) : Promise.resolve();
     void durableSave.catch((error) => setErrorMessage(`Save failed: ${String(error)}`));
     return (
@@ -248,9 +252,21 @@ export function useDocumentEditor({ boot, signal, setErrorMessage, saveDocument 
     nextText: string,
     commitMessage: string,
     notes?: readonly PromptAnnotation[],
+    format?: FormatRange | 'document',
   ): Promise<void> {
     if (!doc) return Promise.resolve();
     const previousEdit = { text: doc.text, notes: selectedRoot?.design?.annotations ?? [] };
+    // Apply formatting inside the same undo point. Restores, moves, imports
+    // and note-only commits must preserve their exact source bytes.
+    if (format && nextText !== doc.text) {
+      const prepared = formatForSave(
+        nextText,
+        notes ?? moveAnnotations(previousEdit.notes, doc.text, nextText),
+        format === 'document' ? undefined : format,
+      );
+      nextText = prepared.text;
+      notes = prepared.notes;
+    }
     setUndoStack((prev) => [...prev, previousEdit].slice(-MAX_UNDO_ENTRIES));
     return replaceDocumentText(nextText, commitMessage, notes);
   }

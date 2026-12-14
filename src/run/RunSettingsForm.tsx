@@ -1,17 +1,20 @@
 import { Button } from '@prompt-studio/ui/button';
 import { Input } from '@prompt-studio/ui/input';
 import { Label } from '@prompt-studio/ui/label';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { ModelFields } from './RunFields';
-import type { RunSettings } from './contracts';
+import type { RunProvider, RunSettings } from './contracts';
+import { runPost } from './run-client';
 
 export function RunSettingsForm({
   settings,
+  savedKey,
   busy,
   onSave,
   onDirtyChange,
 }: {
   settings: RunSettings;
+  savedKey?: (provider: RunProvider, id: string) => string | undefined;
   busy: boolean;
   onSave: (value: Omit<RunSettings, 'skills' | 'connected'> & { apiKey?: string }) => Promise<boolean>;
   onDirtyChange: (dirty: boolean) => void;
@@ -23,6 +26,14 @@ export function RunSettingsForm({
     baseUrl: settings.baseUrl,
   }));
   const [apiKey, setApiKey] = useState('');
+  const keyId = useId();
+  const [visible, setVisible] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [test, setTest] = useState<{ ok: boolean; message: string }>();
+  const preview = settings.keyPreviews?.[value.provider];
+  const current = preview?.baseUrl === value.baseUrl.trim() ? preview : undefined;
+  const revealable = current && savedKey?.(value.provider, current.id);
+  const showingSaved = visible && !apiKey && !!revealable;
   const [advancedOpen, setAdvancedOpen] = useState(Boolean(settings.baseUrl));
   const [message, setMessage] = useState('');
   const saved = {
@@ -35,10 +46,47 @@ export function RunSettingsForm({
   useEffect(() => {
     onDirtyChange(dirty);
   }, [dirty, onDirtyChange]);
+  async function testConnection() {
+    setTesting(true);
+    setVisible(false);
+    setMessage('');
+    setTest(undefined);
+    try {
+      const result = await runPost<
+        { ok: true; latencyMs: number; modelMismatch: boolean } | { ok: false; message: string }
+      >('/test-connection', {
+        provider: value.provider,
+        model: value.model.trim(),
+        baseUrl: value.baseUrl.trim(),
+        ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}),
+      });
+      setTest(
+        result.ok
+          ? {
+              ok: true,
+              message: `Connected in ${result.latencyMs} ms.${result.modelMismatch ? ' The provider returned a different model.' : ''}`,
+            }
+          : result,
+      );
+    } catch (error) {
+      setTest({ ok: false, message: error instanceof Error ? error.message : 'Unable to test the connection.' });
+    } finally {
+      setTesting(false);
+    }
+  }
   async function save() {
+    if (busy || testing) return;
+    setVisible(false);
+    setTest(undefined);
     setMessage('');
     if (await onSave({ ...value, ...(apiKey ? { apiKey } : {}) })) {
       setApiKey('');
+      setValue({
+        ...value,
+        model: value.model.trim(),
+        baseUrl: value.baseUrl.trim(),
+        skillsFolder: value.skillsFolder.trim(),
+      });
       setMessage('Settings saved. Skills were scanned from this folder.');
     }
   }
@@ -52,7 +100,11 @@ export function RunSettingsForm({
       </span>
       <Input
         value={value.baseUrl}
-        onChange={(event) => setValue({ ...value, baseUrl: event.target.value })}
+        onChange={(event) => {
+          setVisible(false);
+          setTest(undefined);
+          setValue({ ...value, baseUrl: event.target.value });
+        }}
         placeholder="https://…"
       />
     </Label>
@@ -60,6 +112,8 @@ export function RunSettingsForm({
   return (
     <form
       className="mx-auto grid w-full max-w-2xl gap-6 p-4 sm:p-6"
+      autoComplete="off"
+      onChange={() => setMessage('')}
       onSubmit={(event) => {
         event.preventDefault();
         void save();
@@ -72,7 +126,7 @@ export function RunSettingsForm({
           after saving.
         </p>
       </div>
-      <fieldset disabled={busy} className="grid min-w-0 gap-4 rounded-lg border p-4">
+      <fieldset disabled={busy || testing} className="grid min-w-0 gap-4 rounded-lg border p-4">
         <legend className="px-1 font-medium">Model connection</legend>
         <p className="text-xs text-muted-foreground">
           Shared provider and model for prompt runs, test suites and version comparisons.
@@ -80,29 +134,55 @@ export function RunSettingsForm({
         <ModelFields
           value={value}
           onChange={(model) => {
-            if (model.provider !== value.provider && value.baseUrl) setAdvancedOpen(true);
+            setTest(undefined);
+            if (model.provider !== value.provider) {
+              setVisible(false);
+              setApiKey('');
+              if (value.baseUrl) setAdvancedOpen(true);
+            }
             setValue({ ...value, ...model });
           }}
         />
         {value.provider === 'openai-compat' && endpoint}
-        <Label className="grid gap-1.5 text-sm">
-          API key <span className="text-xs text-muted-foreground">Leave blank to keep the current connection.</span>
-          <Input
-            type="password"
-            autoComplete="off"
-            value={apiKey}
-            onChange={(event) => setApiKey(event.target.value)}
-          />
-        </Label>
-        <p className="text-xs text-muted-foreground">
-          Keys stay in the local Studio server’s memory. They are excluded from prompt files and project exports.
-          Reconnect after restarting Studio.
-        </p>
-        <p className="text-sm">
-          {settings.connected
-            ? 'A credential is available. The next run will verify access.'
-            : 'No credential is available for the configured provider.'}
-        </p>
+        <div className="grid gap-1.5">
+          <Label htmlFor={keyId}>API key</Label>
+          <div className="flex items-center gap-2">
+            <Input
+              id={keyId}
+              type={visible ? 'text' : 'password'}
+              autoComplete="new-password"
+              spellCheck={false}
+              autoCapitalize="none"
+              className="min-w-0 flex-1 font-mono placeholder:text-foreground"
+              placeholder={current?.masked ?? 'Enter API key'}
+              value={showingSaved ? revealable : apiKey}
+              readOnly={showingSaved}
+              onChange={(event) => {
+                if (!event.target.value) setVisible(false);
+                setApiKey(event.target.value);
+                setTest(undefined);
+              }}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!apiKey && !revealable}
+              aria-pressed={visible}
+              onClick={() => setVisible(!visible)}
+            >
+              {visible ? 'Hide key' : 'Show key'}
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {showingSaved
+              ? 'Hide the saved key to replace it.'
+              : current && !apiKey
+                ? revealable
+                  ? 'Key saved. Enter a new key to replace it.'
+                  : 'Key saved. Only keys entered on this page can be revealed.'
+                : 'Keys stay in memory and are excluded from project exports. Reconnect after restarting Studio.'}
+          </p>
+        </div>
         {value.provider !== 'openai-compat' && (
           <details
             open={advancedOpen}
@@ -115,6 +195,31 @@ export function RunSettingsForm({
             </summary>
             <div className="mt-3">{endpoint}</div>
           </details>
+        )}
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={
+              !value.model.trim() ||
+              (!apiKey.trim() && !current) ||
+              (value.provider === 'openai-compat' && !value.baseUrl.trim())
+            }
+            onClick={() => void testConnection()}
+          >
+            {testing ? 'Testing…' : 'Test connection'}
+          </Button>
+          <p className="min-w-44 flex-1 text-xs text-muted-foreground">
+            Sends a short model request without saving changes. Provider charges may apply.
+          </p>
+        </div>
+        {test && (
+          <p
+            role={test.ok ? 'status' : 'alert'}
+            className={test.ok ? 'text-sm text-emerald-700 dark:text-emerald-400' : 'text-sm text-destructive'}
+          >
+            {test.message}
+          </p>
         )}
       </fieldset>
       <fieldset disabled={busy} className="grid min-w-0 gap-3 rounded-lg border p-4">
@@ -138,7 +243,7 @@ export function RunSettingsForm({
         <p className="text-sm">{settings.skills.length} skills discovered</p>
       </fieldset>
       <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-3 border-t bg-background px-4 py-3 sm:-mx-6 sm:px-6">
-        <Button type="submit" disabled={busy}>
+        <Button type="submit" disabled={busy || testing}>
           {busy ? 'Saving…' : 'Save settings & scan skills'}
         </Button>
         {message && (

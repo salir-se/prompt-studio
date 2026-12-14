@@ -43,6 +43,11 @@ async function setup(
   await repository.patch([{ path: 'prompts/test.md', text: 'Summarize {{topic}}. Read @docs/input.md.' }]);
   await repository.fs.promises.mkdir('/repo/docs', { recursive: true });
   await repository.fs.promises.writeFile('/repo/docs/input.md', 'Project evidence');
+  const testConnection = vi.fn<LlmProvider['testConnection']>().mockResolvedValue({
+    ok: true,
+    latencyMs: 42,
+    message: 'Connected',
+  });
   const options = {
     runtime: {
       repository,
@@ -54,7 +59,7 @@ async function setup(
     directory: path.join(directory, 'runtime'),
     studioToken: 'token',
     allowedOrigins: ['http://localhost:5273'],
-    createProvider: () => ({ id: 'zai', name: 'Fixture', chat }) as unknown as LlmProvider,
+    createProvider: vi.fn((id: string) => ({ id, name: 'Fixture', chat, testConnection }) as unknown as LlmProvider),
   };
   const handler = createRunHandler(options);
   server = createServer((req, res) => {
@@ -95,8 +100,68 @@ async function setup(
     provider: 'zai',
     model: 'requested-model',
   };
-  return { send, input, chat, options, skillsFolder };
+  return { send, input, chat, options, skillsFolder, testConnection };
 }
+
+it('tests draft and saved connections independently without changing settings or running a prompt', async () => {
+  const { send, options, testConnection, chat } = await setup();
+  const before = await send('/settings');
+  const draft = {
+    provider: 'openai-compat',
+    baseUrl: 'http://localhost:9000/v1',
+    model: 'draft-model',
+    apiKey: 'draft-secret',
+  };
+  testConnection.mockResolvedValueOnce({ ok: true, message: 'draft-secret', modelMismatch: true, latencyMs: 7 });
+  const tested = await send('/test-connection', draft);
+  expect(tested).toEqual({ status: 200, body: { ok: true, modelMismatch: true, latencyMs: 7 } });
+  expect(options.createProvider).toHaveBeenCalledWith(draft.provider, { baseUrl: draft.baseUrl, apiKey: draft.apiKey });
+  expect(testConnection).toHaveBeenCalledWith(draft.model);
+
+  const saved = await send('/test-connection', { provider: 'zai', baseUrl: '', model: 'requested-model' });
+  expect(saved).toMatchObject({ status: 200, body: { ok: true, latencyMs: 42 } });
+  expect(options.createProvider).toHaveBeenLastCalledWith('zai', { baseUrl: '', apiKey: 'private-key' });
+  expect(testConnection).toHaveBeenLastCalledWith('requested-model');
+  expect(await send('/settings')).toEqual(before);
+  expect(await readFile(path.join(options.directory, 'settings.json'), 'utf8')).not.toContain(draft.apiKey);
+  expect(chat).not.toHaveBeenCalled();
+});
+
+it('never sends a saved key to a different provider or endpoint and rejects invalid probes before dispatch', async () => {
+  const { send, options } = await setup();
+  const request = { provider: 'zai', model: 'requested-model', baseUrl: '' };
+  expect((await send('/test-connection', request, { 'x-studio-token': 'wrong' })).status).toBe(401);
+  for (const change of [
+    { baseUrl: 'https://other.example.test/v1' },
+    { provider: 'openai' },
+    { model: ' ' },
+    { provider: 'openai-compat', apiKey: 'draft-secret' },
+    { baseUrl: 'http://other.example.test/v1', apiKey: 'draft-secret' },
+    { baseUrl: 'https://other.example.test/v1?token=draft-secret', apiKey: 'draft-secret' },
+  ]) {
+    const result = await send('/test-connection', { ...request, ...change });
+    expect(result.status).toBe(400);
+    expect(JSON.stringify(result.body)).not.toMatch(/private-key|draft-secret/);
+  }
+  expect(options.createProvider).not.toHaveBeenCalled();
+});
+
+it('returns actionable connection failures without forwarding upstream response bodies or thrown errors', async () => {
+  const { send, testConnection } = await setup();
+  const request = { provider: 'zai', model: 'requested-model', baseUrl: '' };
+  testConnection.mockResolvedValueOnce({
+    ok: false,
+    message: 'Invalid API key (401 Unauthorized): private-key',
+    latencyMs: 2,
+  });
+  testConnection.mockRejectedValueOnce(new Error('Request headers included private-key'));
+  const rejected = await send('/test-connection', request);
+  expect(rejected.body).toMatchObject({ ok: false, message: expect.stringMatching(/key/i) });
+  const failed = await send('/test-connection', request);
+  expect(failed.body).toMatchObject({ ok: false, message: expect.any(String) });
+  expect(JSON.stringify([rejected, failed])).not.toMatch(/private-key|Request headers|401 Unauthorized/);
+  expect((await send('/test-connection', request)).body.ok).toBe(true);
+});
 
 it('runs the actual prompt with folder skills and project references, then reopens the captured result', async () => {
   const { send, input, chat, options } = await setup();

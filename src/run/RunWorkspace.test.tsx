@@ -1,6 +1,7 @@
 // @module-tag dom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { StudioLinks, useLinkReady } from '../hooks/studio-links';
 import { studioJson } from '../prompt-repo/prompt-repo-client';
 import { RunWorkspace } from './RunWorkspace';
 import {
@@ -62,6 +63,48 @@ async function openTab(name: string) {
 }
 
 describe('RunWorkspace', () => {
+  it('restores a saved test after loading suites without pushing intermediate history or starting a run', async () => {
+    mockApi();
+    const previousUrl = location.href;
+    const length = history.length;
+    const params = new URLSearchParams({
+      runTab: 'suites',
+      suiteId: TEST_SUITE.id,
+      testId: TEST_SUITE.cases[0].id,
+      attachments: 'open',
+    });
+    history.replaceState(null, '', '#studio?' + params);
+    function LinkedRun() {
+      useLinkReady(true);
+      return (
+        <RunWorkspace
+          project={{ projectId: 'project-example', revision: 3 }}
+          promptPath={CAPTURED_RUN.promptPath}
+          source={RUN_SOURCE}
+          draft={false}
+          onClose={vi.fn()}
+        />
+      );
+    }
+    try {
+      render(
+        <StudioLinks>
+          <LinkedRun />
+        </StudioLinks>,
+      );
+      const tests = within(await screen.findByRole('tabpanel', { name: 'Test suites' }));
+      expect(await tests.findByLabelText(/Must include/)).toBeVisible();
+      expect(tests.getByRole('button', { name: 'Edit skill attachments' })).toHaveAttribute('aria-expanded', 'true');
+      expect(request.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
+      params.sort();
+      expect(location.hash).toBe('#/?' + params);
+      expect(history.length).toBe(length);
+    } finally {
+      cleanup();
+      history.replaceState(null, '', previousUrl);
+    }
+  });
+
   it('runs the writing snapshot with selected skills and retains the captured source beside its output', async () => {
     await start(true);
     fireEvent.click(screen.getByRole('button', { name: /^Run draft/ }));

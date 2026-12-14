@@ -1,3 +1,4 @@
+import { useInitialLink } from '../hooks/studio-links';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { studioJson } from '../prompt-repo/prompt-repo-client';
 import type { RunRecord, RunSettings, RunSetup } from './contracts';
@@ -18,7 +19,7 @@ export function useRunSession(scope: RunScope) {
   const [setup, setSetup] = useState<RunSetup>(EMPTY_SETUP);
   const [savedSetup, setSavedSetup] = useState<RunSetup>(EMPTY_SETUP);
   const [runs, setRuns] = useState<RunRecord[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(useInitialLink('runId') ?? null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,7 +48,7 @@ export function useRunSession(scope: RunScope) {
       setSetup(next);
       setSavedSetup(next);
       setRuns(history.runs);
-      setSelectedId(history.runs[0]?.runId ?? null);
+      setSelectedId((id) => history.runs.find((run) => run.runId === id)?.runId ?? history.runs[0]?.runId ?? null);
     } catch (cause) {
       if (request === generation.current) setError(runError(cause));
     } finally {

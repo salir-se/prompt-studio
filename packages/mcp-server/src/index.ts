@@ -1,8 +1,11 @@
 import { timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage } from 'node:http';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { toNodeHandler } from '@modelcontextprotocol/node';
+import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
+import { memorySkillFiles, SkillsExtension } from '@modelcontextprotocol/server/ext/skills';
+import { serveStdio } from '@modelcontextprotocol/server/stdio';
+import { version } from '../../../package.json';
+import skill from '../../../examples/prompt-studio/skills/prompt-studio/SKILL.md' with { type: 'text' };
 import { type CallContext, resolveContext, type StudioCaller, StudioConnection } from './client';
 import { registerEditorResources } from './editor-resources';
 import { LIST_TARGETS_COMMAND, toolExecutor, TOOLS } from './tools';
@@ -75,16 +78,22 @@ function registerTools(server: McpServer, context: McpContext): void {
   }
 }
 
-function buildServer(context: McpContext, subscribe = false): McpServer {
+// Embed the same bytes in source, npm and Docker builds. Share the immutable catalog across HTTP requests.
+const skills = await SkillsExtension.load(memorySkillFiles({ 'prompt-studio/SKILL.md': skill }), { strict: true });
+
+function buildServer(context: McpContext, subscriptions?: 'legacy' | 'modern'): McpServer {
   const server = new McpServer(
-    { name: 'prompt-studio', version: '1.1.0' },
+    { name: 'prompt-studio', version },
     {
+      instructions:
+        'When reviewing a prompt, check list_targets and list_documents for unresolvedComments. Read studio://editor/{browserId}/reviews and subscribe when available. Keep edits within the scope authorized by the user. Check the current quote before proposing an edit. Editing a highlighted passage resolves its open comment and appends a changes report. Check replies with read_annotation and reopen with update_annotation if more work is needed.',
       maxToolInputElements: 10_000,
-      ...(subscribe ? { capabilities: { resources: { subscribe: true } } } : {}),
+      ...(subscriptions ? { capabilities: { resources: { subscribe: true } } } : {}),
     },
   );
+  skills.attach(server);
   registerTools(server, context);
-  registerEditorResources(server, () => studioFor(context), subscribe);
+  registerEditorResources(server, () => studioFor(context), subscriptions);
   return server;
 }
 
@@ -99,6 +108,12 @@ function bearerOk(req: IncomingMessage, expected: string): boolean {
 async function serveHttp(context: McpContext): Promise<void> {
   const host = process.env.PROMPT_STUDIO_MCP_HOST ?? '127.0.0.1';
   const port = Number(process.env.PROMPT_STUDIO_MCP_PORT ?? 5274);
+  const handle = toNodeHandler(
+    createMcpHandler(() => buildServer(context), {
+      // Match Studio's 2 MiB encoded control-command budget, with MCP envelope headroom.
+      maxRequestBodySize: 2 * 1024 * 1024 + 4096,
+    }),
+  );
   const server = createServer((req, res) => {
     void (async () => {
       const url = new URL(req.url ?? '/', 'http://localhost');
@@ -111,18 +126,7 @@ async function serveHttp(context: McpContext): Promise<void> {
         return;
       }
       try {
-        // Stateless per official SDK pattern: fresh server+transport per request; the Studio connection is
-        // the one shared, reconnecting WebSocket of this context.
-        const mcp = buildServer(context);
-        const transport = new StreamableHTTPServerTransport({
-          sessionIdGenerator: undefined,
-          enableJsonResponse: true,
-          // Match Studio's 2 MiB encoded control-command budget, with MCP envelope headroom.
-          maxRequestBodySize: 2 * 1024 * 1024 + 4096,
-        });
-        res.on('close', () => void transport.close());
-        await mcp.connect(transport);
-        await transport.handleRequest(req, res);
+        await handle(req, res);
       } catch (error) {
         console.error('[prompt-studio-mcp]', error instanceof Error ? error.message : error);
         if (!res.headersSent) res.writeHead(500).end();
@@ -134,10 +138,6 @@ async function serveHttp(context: McpContext): Promise<void> {
   });
 }
 
-async function serveStdio(context: McpContext): Promise<void> {
-  await buildServer(context, true).connect(new StdioServerTransport());
-}
-
 /** Starts the MCP server: stdio with `--stdio` or MCP_TRANSPORT=stdio, otherwise Streamable HTTP. */
 export async function runMcpServer(): Promise<void> {
   const args = process.argv.slice(2);
@@ -147,7 +147,7 @@ export async function runMcpServer(): Promise<void> {
   }
   const context = await resolveContext();
   if (args.includes('--stdio') || process.env.MCP_TRANSPORT === 'stdio') {
-    await serveStdio(context);
+    serveStdio(({ era }) => buildServer(context, era), { maxSubscriptions: 128 });
   } else {
     await serveHttp(context);
   }

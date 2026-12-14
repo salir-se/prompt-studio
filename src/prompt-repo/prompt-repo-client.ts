@@ -107,6 +107,7 @@ export async function savePromptVersion(
 export async function listPromptVersions(
   project: Pick<WorkspaceProject, 'projectId' | 'revision'>,
   relativePath: string,
+  checkpoints = false,
 ): Promise<{
   readonly ok: boolean;
   readonly versions: readonly { readonly commit: string; readonly message: string }[];
@@ -116,6 +117,7 @@ export async function listPromptVersions(
     revision: String(project.revision),
     path: relativePath,
   });
+  if (checkpoints) query.set('checkpoints', '1');
   return studioJson(`/__studio/prompt-repo/history?${query}`);
 }
 

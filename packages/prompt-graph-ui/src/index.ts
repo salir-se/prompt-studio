@@ -44,3 +44,4 @@ export {
   VerificationCoverage,
 } from './VerificationCoverage';
 export { VerificationNode, type VerificationNodeProps } from './VerificationNode';
+export { readSession, writeSession } from './session-store';

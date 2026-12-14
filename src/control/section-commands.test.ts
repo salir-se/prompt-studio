@@ -24,8 +24,8 @@ function surface(overrides: Partial<SectionCommandSurface> = {}): SectionCommand
     structure: {
       addSection: vi.fn(() => ({ text: 'next', sectionId: 'examples' })),
       moveSection: vi.fn(() => true),
-      removeSection: vi.fn(() => true),
-      editSectionBody: vi.fn(() => 'next'),
+      removeSection: vi.fn(async () => {}),
+      editSectionBody: vi.fn(async () => {}),
     },
     ...overrides,
   };
@@ -92,15 +92,17 @@ describe('listSections / readSection', () => {
 });
 
 describe('section edits', () => {
-  it('routes every edit to the structure operations by graph node id', () => {
+  it('routes every edit to the structure operations by graph node id', async () => {
     // Given: a tab with the order-status prompt
     const tab = surface();
     const commands = buildSectionCommands(tab);
     // When: the agent edits, inserts, moves and removes sections
-    expect(commands.editSection({ rootId: 'order-status', sectionId: 'tools', body: 'B', message: 'm' })).toEqual({
-      rootId: 'order-status',
-      edited: 'tools',
-    });
+    expect(await commands.editSection({ rootId: 'order-status', sectionId: 'tools', body: 'B', message: 'm' })).toEqual(
+      {
+        rootId: 'order-status',
+        edited: 'tools',
+      },
+    );
     expect(
       commands.insertSection({ rootId: 'order-status', sectionId: 'role', tag: 'examples', body: 'E' }),
     ).toMatchObject({ inserted: 'examples', position: 'after' });

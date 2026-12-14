@@ -50,3 +50,19 @@ it('reactivates node details with Enter after the host dismisses the inspector',
   fireEvent.keyDown(node, { key: 'Enter' });
   expect(onSelectNode).toHaveBeenCalledWith('variable:source');
 });
+
+it('inspects an already selected tool once per activation by click or Enter', () => {
+  const onInspectTool = vi.fn();
+  const model: PromptGraphModel = {
+    nodes: [
+      { id: 'tool:list_targets', kind: 'tool', label: 'list_targets', data: { kind: 'tool', name: 'list_targets' } },
+    ],
+    edges: [],
+  };
+  render(<PromptGraphCanvas model={model} selectedNodeId="tool:list_targets" onInspectTool={onInspectTool} />);
+  const node = screen.getByRole('group', { name: 'tool: list_targets' });
+  fireEvent.click(node);
+  expect(onInspectTool).toHaveBeenCalledExactlyOnceWith('tool:list_targets');
+  fireEvent.keyDown(node, { key: 'Enter' });
+  expect(onInspectTool).toHaveBeenCalledTimes(2);
+});

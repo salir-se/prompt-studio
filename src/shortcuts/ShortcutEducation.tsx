@@ -5,6 +5,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@prompt-studio/ui/tabs
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { toast, Toaster } from 'sonner';
 import { StudioCommandMenu } from '../components/StudioCommandMenu';
+import { useLinkGuard, useLinkParam } from '../hooks/studio-links';
+import { useInitialOverlay } from './use-initial-overlay';
 import { McpSettings } from '../mcp/McpSettings';
 import { RuntimeSettings } from './RuntimeSettings';
 import { ShortcutGuide } from './ShortcutGuide';
@@ -44,12 +46,18 @@ function Education({ children }: { children: ReactNode }) {
   const [runtimeBusy, setRuntimeBusy] = useState(false);
   const [mcpDirty, setMcpDirty] = useState(false);
   const [mcpBusy, setMcpBusy] = useState(false);
-  const [mcpVisited, setMcpVisited] = useState(false);
+  const overlay = useInitialOverlay();
+  const [mcpVisited, setMcpVisited] = useState(overlay?.kind === 'settings' && overlay.tab === 'mcp');
   const anyDirty = runtimeDirty || mcpDirty;
   const anyBusy = runtimeBusy || mcpBusy;
   const [storageError, setStorageError] = useState(false);
-  const [settingsTab, setSettingsTab] = useState('appearance');
-  const [view, setView] = useState<'guide' | 'settings' | null>(null);
+  const [settingsTab, setSettingsTab] = useState<string>(overlay?.kind === 'settings' ? overlay.tab : 'appearance');
+  const [view, setView] = useState<'guide' | 'settings' | null>(
+    overlay?.kind === 'settings' || overlay?.kind === 'guide' ? overlay.kind : null,
+  );
+  useLinkParam('settings', view === 'settings' ? settingsTab : undefined);
+  useLinkParam('shortcuts', view === 'guide' ? 'guide' : undefined);
+  useLinkGuard(anyDirty || anyBusy);
   const active = useRef<string | number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const seen = useRef(new Set<ShortcutId>());
@@ -229,7 +237,13 @@ function Education({ children }: { children: ReactNode }) {
                       <RuntimeSettings onDirtyChange={setRuntimeDirty} onBusyChange={setRuntimeBusy} />
                     </TabsContent>
                     <TabsContent value="mcp" forceMount className="mt-0 data-[state=inactive]:hidden">
-                      {mcpVisited && <McpSettings onDirtyChange={setMcpDirty} onBusyChange={setMcpBusy} />}
+                      {mcpVisited && (
+                        <McpSettings
+                          active={settingsTab === 'mcp'}
+                          onDirtyChange={setMcpDirty}
+                          onBusyChange={setMcpBusy}
+                        />
+                      )}
                     </TabsContent>
                   </>
                 )}

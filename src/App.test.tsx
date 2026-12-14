@@ -81,6 +81,7 @@ appTests((harness) => {
     setTextareaValue(textarea, `${textarea.value} PROMPT-STUDIO-EDIT-MARKER`);
 
     click(findButtonByAccessibleName(document.body, 'Apply'));
+    await harness.flushUntil(() => queryByTestId('fragment-edit-dialog') === null);
 
     // Dialog closed, edit applied, dirty chip visible, the new body shows up on the re-parsed canvas.
     expect(queryByTestId('fragment-edit-dialog')).toBeNull();
@@ -185,6 +186,7 @@ appTests((harness) => {
       `${textarea.value}\n\n<root_added_section>\nAdded from the root editor.\n</root_added_section>`,
     );
     click(findButtonByAccessibleName(document.body, 'Apply'));
+    await harness.flushUntil(() => queryByTestId('fragment-edit-dialog') === null);
 
     // The document re-parsed: the section typed into the root markdown is now a canvas card.
     expect(queryByTestId('fragment-edit-dialog')).toBeNull();
@@ -210,6 +212,7 @@ appTests((harness) => {
     const textarea = document.querySelector('[data-testid="fragment-edit-dialog"] textarea') as HTMLTextAreaElement;
     setTextareaValue(textarea, `${textarea.value}\nPROSE-EDIT-MARKER`);
     click(findButtonByAccessibleName(document.body, 'Apply'));
+    await harness.flushUntil(() => queryByTestId('fragment-edit-dialog') === null);
 
     expect(queryByTestId('fragment-edit-dialog')).toBeNull();
     expect(queryByTestId('dirty-chip')).toBeTruthy();
@@ -279,6 +282,7 @@ appTests((harness) => {
     const textarea = document.querySelector('textarea[aria-label="Mission markdown"]') as HTMLTextAreaElement;
     setTextareaValue(textarea, `${textarea.value} {{not_declared_anywhere}}`);
     click(findButtonByAccessibleName(document.body, 'Apply'));
+    await harness.flushUntil(() => queryByTestId('fragment-edit-dialog') === null);
 
     // Then: the status bar counts exactly one more undeclared placeholder
     expect(byTestId('status-undeclared-count').textContent).toContain('3 undeclared');

@@ -41,3 +41,17 @@ describe('project definitions', () => {
     expect(project.variables[0].sample).toBe('Acme');
   });
 });
+
+it('accepts a reference without a schema and rejects mixed definitions or embedded credentials', () => {
+  const name = 'lookup_company';
+  const mcp = { serverId: 'research', toolName: 'lookup.company' };
+  const linked = { name, mcp };
+  const local = { name, description: 'Local', inputSchema: {} };
+  const validate = (...tools: unknown[]) =>
+    validateProjectDefinitions({ ...emptyProjectDefinitions('Research'), tools });
+  expect(validate(linked).tools).toEqual([linked]);
+  expect(() => validate(linked, local)).toThrow(/duplicate/i);
+  expect(() => validate({ ...local, mcp })).toThrow();
+  expect(() => validate({ name, mcp: { ...mcp, apiKey: 'example' } })).toThrow();
+  expect(() => validate({ name, mcp: { ...mcp, toolName: ' ' } })).toThrow();
+});

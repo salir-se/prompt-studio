@@ -1,3 +1,4 @@
+import { useInitialLink, useLinkParam } from '../hooks/studio-links';
 import { Badge } from '@prompt-studio/ui/badge';
 import { Button } from '@prompt-studio/ui/button';
 import { useState } from 'react';
@@ -6,15 +7,20 @@ import type { Evaluation } from './contracts';
 import { downloadRun } from './run-client';
 
 export function EvaluationResults({
+  active = true,
   evaluation,
   busy,
   onCancel,
 }: {
+  active?: boolean;
   evaluation: Evaluation;
   busy: boolean;
   onCancel: () => void;
 }) {
-  const [filter, setFilter] = useState<'all' | 'attention'>('all');
+  const [filter, setFilter] = useState<'all' | 'attention'>(
+    useInitialLink('results') === 'attention' ? 'attention' : 'all',
+  );
+  useLinkParam('results', active && filter === 'attention' ? 'attention' : undefined);
   const completed = evaluation.results.length;
   const total = evaluation.suite.cases.length * evaluation.candidates.length;
   const counts = { passed: 0, failed: 0, error: 0, unscored: 0 };

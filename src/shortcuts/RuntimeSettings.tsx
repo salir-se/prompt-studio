@@ -2,8 +2,11 @@ import { Button } from '@prompt-studio/ui/button';
 import { useEffect, useState } from 'react';
 import { studioJson } from '../prompt-repo/prompt-repo-client';
 import { RunSettingsForm } from '../run/RunSettingsForm';
-import type { RunSettings } from '../run/contracts';
+import type { RunProvider, RunSettings } from '../run/contracts';
 import { announceRunSettings } from '../run/run-settings-events';
+
+// Only keys entered in this page can be revealed. A new credential ID invalidates a stale copy.
+const pageKeys = new Map<RunProvider, { id: string; key: string }>();
 
 /** Uses the same server settings as Run; credentials never enter device preferences. */
 export function RuntimeSettings({
@@ -42,6 +45,9 @@ export function RuntimeSettings({
         method: 'POST',
         body: JSON.stringify(value),
       });
+      const preview = result.keyPreviews?.[value.provider];
+      if (preview && value.apiKey?.trim()) pageKeys.set(value.provider, { id: preview.id, key: value.apiKey.trim() });
+      else if (!preview) pageKeys.delete(value.provider);
       setSettings(result);
       announceRunSettings(result);
       return true;
@@ -68,7 +74,16 @@ export function RuntimeSettings({
         </div>
       )}
       {settings ? (
-        <RunSettingsForm settings={settings} busy={busy} onSave={save} onDirtyChange={onDirtyChange} />
+        <RunSettingsForm
+          savedKey={(provider, id) => {
+            const saved = pageKeys.get(provider);
+            return saved?.id === id ? saved.key : undefined;
+          }}
+          settings={settings}
+          busy={busy}
+          onSave={save}
+          onDirtyChange={onDirtyChange}
+        />
       ) : (
         !error && (
           <p role="status" className="p-4 text-sm text-muted-foreground">

@@ -29,6 +29,10 @@ import {
   workspaceFiles,
 } from './workspace-document';
 
+// Share the worktree, never the project index, HEAD or Git object database.
+// Volume snapshots include this directory. The archive and publication paths are rooted at DIR.
+const CHECKPOINTS = '/checkpoints';
+
 export class MemoryRepository {
   vol = new Volume();
   fs = createFsFromVolume(this.vol);
@@ -190,27 +194,64 @@ export class MemoryRepository {
     }
     return git.commit({ fs: this.fs, dir: DIR, author: AUTHOR, message: message.trim() || 'Save prompts' });
   }
-  async history(file?: string) {
+  private get localGit() {
+    return { fs: this.fs, dir: DIR, gitdir: CHECKPOINTS };
+  }
+  get hasCheckpoints() {
+    return this.vol.existsSync(`${CHECKPOINTS}/HEAD`);
+  }
+  /** First publication can replace the project with a clean clone of the remote base. */
+  inheritCheckpoints(from: MemoryRepository) {
+    if (from.hasCheckpoints) this.vol.fromJSON(from.vol.toJSON(CHECKPOINTS, undefined, false, true));
+  }
+  async checkpoint() {
+    const gitRepo = this.localGit;
+    const initial = !this.hasCheckpoints;
+    if (initial) await git.init({ ...gitRepo, defaultBranch: 'local' });
+    const files = new Set((await this.allFiles()).filter(writableProjectPath));
+    for (const filepath of await git.listFiles(gitRepo)) {
+      if (!files.has(filepath)) await git.remove({ ...gitRepo, filepath });
+    }
+    if (files.size) await git.add({ ...gitRepo, filepath: [...files], force: true });
+    try {
+      return await git.commit({
+        ...gitRepo,
+        author: AUTHOR,
+        message: `Local checkpoint · revision ${this.revision}`,
+        disallowEmpty: !initial,
+      });
+    } catch (error) {
+      if (!(error instanceof git.Errors.EmptyCommitError)) throw error;
+      return git.resolveRef({ ...gitRepo, ref: 'HEAD' });
+    }
+  }
+  async history(file?: string, checkpoints = false) {
     if (file && !writableProjectPath(file)) throw new Error('That file is outside the project.');
-    let entries = await git.log({ fs: this.fs, dir: DIR, ...(file ? { filepath: file } : {}) });
+    if (checkpoints && !this.hasCheckpoints) return [];
+    const gitRepo = checkpoints ? this.localGit : { fs: this.fs, dir: DIR };
+    let entries = await git.log({ ...gitRepo, ...(file ? { filepath: file, force: true } : {}) });
     if (file?.endsWith('.md')) {
-      const metadata = await git.log({ fs: this.fs, dir: DIR, filepath: promptDesignPath(file), force: true });
+      const metadata = await git.log({ ...gitRepo, filepath: promptDesignPath(file), force: true });
       const ids = new Set([...entries, ...metadata].map((entry) => entry.oid));
-      entries = (await git.log({ fs: this.fs, dir: DIR })).filter((entry) => ids.has(entry.oid));
+      entries = (await git.log(gitRepo)).filter((entry) => ids.has(entry.oid));
     }
     return entries.map(({ oid, commit }) => ({ commit: oid, message: commit.message.trim() }));
   }
-  async restore(file: string, oid: string) {
+  async restore(file: string, oid: string, allowCheckpoint = true) {
     if (!writableProjectPath(file) || !/^[a-f0-9]{40}$/.test(oid)) throw new Error('Choose a valid project version.');
-    if (!(await git.log({ fs: this.fs, dir: DIR })).some((entry) => entry.oid === oid))
+    const projectGit = { fs: this.fs, dir: DIR };
+    const local =
+      allowCheckpoint && this.hasCheckpoints && (await git.log(this.localGit)).some((entry) => entry.oid === oid);
+    if (!local && !(await git.log(projectGit)).some((entry) => entry.oid === oid))
       throw new Error('That version is not part of this project.');
-    const { blob } = await git.readBlob({ fs: this.fs, dir: DIR, oid, filepath: file });
+    const gitRepo = local ? this.localGit : projectGit;
+    const { blob } = await git.readBlob({ ...gitRepo, oid, filepath: file });
     const text = new TextDecoder().decode(blob);
     if (file === METADATA_PATH) await this.patch([], JSON.parse(text));
     else if (file.endsWith('.md')) {
       let designText: string | undefined;
       try {
-        const metadata = await git.readBlob({ fs: this.fs, dir: DIR, oid, filepath: promptDesignPath(file) });
+        const metadata = await git.readBlob({ ...gitRepo, oid, filepath: promptDesignPath(file) });
         designText = new TextDecoder().decode(metadata.blob);
         readWorkspacePrompt(text, designText);
       } catch (error) {
@@ -229,7 +270,10 @@ export class MemoryRepository {
       }
       await this.patch([restored]);
     } else await this.patch([{ path: file, text }]);
-    return { text: await this.read(file), commit: await this.commit(`Restore ${file}`) };
+    return {
+      text: await this.read(file),
+      commit: local ? await this.checkpoint() : await this.commit(`Restore ${file}`),
+    };
   }
   static async local(location: string, requestedBranch?: string) {
     const absolute = await files.realpath(path.resolve(location));
