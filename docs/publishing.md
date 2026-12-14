@@ -6,6 +6,25 @@ Stable releases publish `@salir/prompt-studio` to npm, binaries to GitHub Releas
 `ghcr.io/salir-se/prompt-studio` and `docker.io/salirse/prompt-studio`. Bun builds, tests and runs the
 application. The npm CLI publishes the tested tarball using GitHub Actions OpenID Connect (OIDC).
 
+## Pull request previews
+
+Install the [pkg.pr.new GitHub App](https://github.com/apps/pkg-pr-new/installations/new) for
+`salir-se/prompt-studio` once. The [CI workflow](../.github/workflows/ci.yml) needs only read access
+to repository contents. The app posts and updates the PR comment.
+
+After the `check` job passes, `preview` builds the PR head as `@salir/prompt-studio` version
+`0.0.0-preview.<head-sha>`. It smoke-tests the tarball under Bun and uploads it unchanged to
+pkg.pr.new. The editor, CLI and MCP server ship together. Previews are public and leave npm's
+`latest` tag untouched.
+
+To try a trusted change, copy the commit-specific URL from the PR comment and run the following
+in an empty directory with Bun installed. This keeps preview dependencies out of your project.
+
+```bash
+bun add '<URL from the PR comment>'
+bun run prompt-studio --repo /path/to/your/prompt-project
+```
+
 ## Configure npm once
 
 A package maintainer must open the [npm package settings](https://www.npmjs.com/package/@salir/prompt-studio/access)

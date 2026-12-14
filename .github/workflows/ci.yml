@@ -85,3 +85,28 @@ jobs:
           curl -fsS http://127.0.0.1:5273/health
           curl -fsS http://127.0.0.1:5273/ | grep -q 'studio-token'
           docker logs studio
+
+  preview:
+    if: github.event_name == 'pull_request'
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      VERSION: 0.0.0-preview.${{ github.event.pull_request.head.sha }}
+    steps:
+      # pkg.pr.new links to the PR head, while check tests the merge commit.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - run: bun run check:public-content
+      - run: bun run build:npm-package -- --version "$VERSION"
+      - name: Smoke-test and publish the same tarball to pkg.pr.new
+        run: |
+          tarball="./.output/prompt-studio-npm/package/salir-prompt-studio-$VERSION.tgz"
+          bun run smoke:npm-package -- "$tarball"
+          bun run pkg-pr-new publish --no-compact --no-template --packageManager=bun --commentWithSha "$tarball"
