@@ -5,17 +5,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-14
+
 ### Added
 
 - Format applied Markdown and expand compact JSON, YAML, JavaScript and TypeScript examples in the editor and agent workflows.
-
 - Copy links to documents, sections, notes, panels and dialogs. Type shortcuts such as `#/mcp` and `#/checks` or navigate with Back and Forward.
-
 - Request changes on highlighted passages in Write or Graph. Agents see open comments through the CLI and MCP. Review before-and-after replies and close finished threads.
 - Right-click in either editor to use clipboard actions, annotate text or add a review comment.
 - Recover drafts after refresh and restore applied prompts, designs and comments from local Git checkpoints.
 - Follow MCP definitions individually or in batches and group tool nodes when collapsing the graph.
-
 - Refresh a project tab to resume monitoring agent edits, including the selected document, graph layout, writing draft and pending check proposals.
 - Open the five most recent projects with one click. Older projects remain under Other saved projects.
 - The Tools panel flags name conflicts with discovered MCP tools and suggests an unused name for imports. Select a graph tool to compare definitions and input schemas in the right panel.
