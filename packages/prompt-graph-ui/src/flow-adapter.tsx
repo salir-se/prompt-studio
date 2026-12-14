@@ -21,6 +21,7 @@ interface SectionNodeData extends Record<string, unknown> {
   text: string;
   variables: string[];
   toolMentions: string[];
+  openCommentCount?: number;
   promptAnchor: FragmentNodeProps['promptAnchor'];
   selected: boolean;
   /**
@@ -128,6 +129,7 @@ function SectionFlowNodeComponent({ data, selected }: NodeProps<SectionFlowNode>
         collapsed={data.collapsed}
         onToggleCollapse={data.onToggleCollapse}
         onEditRequest={data.onEditRequest}
+        openCommentCount={data.openCommentCount}
         verification={data.verification}
         coverage={data.coverage}
         onOpenVerification={data.onOpenVerification}
@@ -165,6 +167,7 @@ export function toFlowNode(
   sectionActionsFor: (nodeId: string) => FragmentNodeProps['sectionActions'],
   coverageByNodeId?: Readonly<Record<string, SectionVerificationCoverage>>,
   onOpenVerification?: OpenSectionVerification,
+  openCommentsBySection?: ReadonlyMap<string, number>,
 ): PromptFlowNode {
   const selected = node.id === selectedNodeId;
   // Excludes the selected node itself — see `SectionNodeData.onPath`'s doc: the selection keeps its
@@ -187,6 +190,7 @@ export function toFlowNode(
       collapsed,
       onToggleCollapse: () => onToggleCollapse(node.id),
       onEditRequest: onEditNode ? () => onEditNode(node.id) : undefined,
+      openCommentCount: openCommentsBySection?.get(section.id),
       verification: verificationByNodeId?.[node.id],
       coverage: coverageByNodeId?.[node.id],
       onOpenVerification,

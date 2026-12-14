@@ -30,8 +30,8 @@ export interface SectionCommandSurface {
       message?: string,
     ): AppliedStructureEdit | null;
     moveSection(nodeId: string, direction: 'up' | 'down'): boolean;
-    removeSection(nodeId: string): boolean;
-    editSectionBody(nodeId: string, body: string, message?: string): string | null;
+    removeSection(nodeId: string): Promise<void> | null;
+    editSectionBody(nodeId: string, body: string, message?: string): Promise<void> | null;
   };
 }
 
@@ -160,10 +160,11 @@ export function buildSectionCommands(surface: SectionCommandSurface): Record<str
       const body = text(args, 'body');
       if (body === undefined) throw new ControlCommandError('invalid_input', 'body is required.');
       confirm();
-      if (surface.structure.editSectionBody(`section:${node.id}`, body, text(args, 'message')) === null) {
+      const saved = surface.structure.editSectionBody(`section:${node.id}`, body, text(args, 'message'));
+      if (!saved) {
         throw new ControlCommandError('command_failed', `Could not locate "${node.title}" in the text. Read it again.`);
       }
-      return { rootId, edited: node.id };
+      return saved.then(() => ({ rootId, edited: node.id }));
     },
 
     insertSection: (raw) => {
@@ -218,10 +219,11 @@ export function buildSectionCommands(surface: SectionCommandSurface): Record<str
       const { rootId, tree } = openTree(args);
       const node = section(tree, requiredText(args, 'sectionId'));
       confirm();
-      if (!surface.structure.removeSection(`section:${node.id}`)) {
+      const saved = surface.structure.removeSection(`section:${node.id}`);
+      if (!saved) {
         throw new ControlCommandError('command_failed', `Could not remove "${node.title}".`);
       }
-      return { rootId, removed: node.id };
+      return saved.then(() => ({ rootId, removed: node.id }));
     },
   };
 }

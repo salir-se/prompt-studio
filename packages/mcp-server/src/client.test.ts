@@ -32,7 +32,7 @@ afterEach(async () => {
   await studio.close();
 });
 
-async function tab(handler?: Parameters<typeof FakeBrowser.connect>[1]['handler']): Promise<FakeBrowser> {
+async function tab(handler?: NonNullable<Parameters<typeof FakeBrowser.connect>[1]>['handler']): Promise<FakeBrowser> {
   const browser = await FakeBrowser.connect(studio.url, handler === undefined ? {} : { handler });
   tabs.push(browser);
   return browser;

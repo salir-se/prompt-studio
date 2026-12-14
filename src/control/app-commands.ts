@@ -32,12 +32,13 @@ export interface AppCommandSurface {
   readonly provider: HistoryProvider | null;
   /** The active editor view (`write`, `graph`), reported to remote-control clients as tab state. */
   readonly activeView?: string;
+  readonly restoringDraft?: () => boolean;
   readonly editorDraft?: { readonly text: string; readonly dirty: boolean };
   readonly editorEvents?: readonly EditorEvent[];
   selectRoot(rootId: string): boolean;
   selectVariant(rootId: string, variantSymbol: string): boolean;
   /** Replaces the loaded document's text through the app's transactional write path. */
-  replaceLoadedText(text: string, message: string): boolean;
+  replaceLoadedText(text: string, message: string): Promise<void>;
   resetLoadedToShipped(): boolean;
   createProject(name: string, baselineId: string): boolean;
   switchProject(projectId: string): boolean;
@@ -76,13 +77,19 @@ function readDocumentArgs(args: unknown): { rootId: string; variantSymbol?: stri
  */
 export function browserStateOf(surface: AppCommandSurface): BrowserState {
   const project = surface.projects?.find((candidate) => candidate.id === surface.activeProjectId);
+  const unresolvedComments = surface.roots.reduce((sum, root) => sum + reviewCount(root.design?.annotations), 0);
   return {
+    ...(unresolvedComments && { unresolvedComments }),
     ready: surface.projects !== null && surface.provider !== null,
     projectId: surface.activeProjectId,
     projectName: project?.name ?? null,
     documentId: surface.loadedDocument?.rootId ?? null,
     view: surface.loadedDocument === null ? null : (surface.activeView ?? null),
   };
+}
+
+function reviewCount(notes?: readonly PromptAnnotation[]) {
+  return notes?.reduce((count, note) => count + Number(note.review === 'open'), 0) ?? 0;
 }
 
 /** Builds the command map the control channel resolves against. */
@@ -96,12 +103,10 @@ export function buildAppCommands(surface: AppCommandSurface): Record<string, Con
     ...buildEvaluationCommands(surface.evaluation),
     readEditorResource: (raw) => readEditorResource(surface, raw, verification?.getFindings),
     listDocuments: () =>
-      surface.roots.map(({ id, title, loadability, toolNames }) => ({
-        id,
-        title,
-        loadability,
-        toolNames,
-      })),
+      surface.roots.map(({ id, title, loadability, toolNames, design }) => {
+        const unresolvedComments = reviewCount(design?.annotations);
+        return { id, title, loadability, toolNames, ...(unresolvedComments > 0 && { unresolvedComments }) };
+      }),
 
     openDocument: (args) => {
       const { rootId, variantSymbol } = readDocumentArgs(args);
@@ -162,8 +167,7 @@ export function buildAppCommands(surface: AppCommandSurface): Record<string, Con
       if (loaded === null || loaded.rootId !== rootId || loaded.variantSymbol !== variantSymbol) {
         throw new Error(`Open "${rootId}" first (openDocument) — edits apply to the loaded document.`);
       }
-      if (!surface.replaceLoadedText(text, message)) throw new Error('Editing the document was cancelled.');
-      return { edited: rootId, variantSymbol, message };
+      return surface.replaceLoadedText(text, message).then(() => ({ edited: rootId, variantSymbol, message }));
     },
 
     listConfigurations: () => {

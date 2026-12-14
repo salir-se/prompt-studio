@@ -2,7 +2,12 @@ import { PROMPT_PLACEHOLDER_RE, type PromptDesign } from '@prompt-studio/prompts
 import { type } from 'arktype';
 
 export type ProjectVariable = PromptDesign['variables'][number];
-export interface ProjectTool {
+export type ProjectTool = LocalProjectTool | LinkedProjectTool;
+export interface LinkedProjectTool {
+  readonly name: string;
+  readonly mcp: { readonly serverId: string; readonly toolName: string };
+}
+export interface LocalProjectTool {
   readonly name: string;
   readonly description: string;
   readonly inputSchema: Record<string, unknown>;
@@ -29,11 +34,16 @@ const tool = type({
   inputSchema: { '[string]': 'unknown' },
   '+': 'reject',
 });
+const linkedTool = type({
+  name: 'string > 0',
+  mcp: { serverId: 'string > 0', toolName: 'string > 0', '+': 'reject' },
+  '+': 'reject',
+});
 const project = type({
   format: "'prompt-studio-project@1'",
   name: 'string > 0',
   variables: variable.array(),
-  tools: tool.array(),
+  tools: tool.or(linkedTool).array(),
   '+': 'reject',
 });
 
@@ -61,6 +71,10 @@ export function validateProjectDefinitions(input: unknown): ProjectDefinitions {
     }
   }
   for (const entry of parsed.tools) {
+    if ('mcp' in entry) {
+      if (!entry.mcp.serverId.trim() || !entry.mcp.toolName.trim()) throw new Error('Choose an MCP server and tool.');
+      continue;
+    }
     if (Array.isArray(entry.inputSchema) || entry.inputSchema === null)
       throw new Error(`Tool ${entry.name} input schema must be a JSON object.`);
   }

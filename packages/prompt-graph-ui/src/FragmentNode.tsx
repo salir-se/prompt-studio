@@ -18,6 +18,7 @@
 import { type PromptVerificationState, type SectionDelimiterKind, tokenizePromptText } from '@prompt-studio/prompts';
 import { Badge } from '@prompt-studio/ui/badge';
 import { Button } from '@prompt-studio/ui/button';
+import { MessageSquareText } from '@prompt-studio/ui/icons';
 import { cn } from '@prompt-studio/ui/utils';
 import { useMemo } from 'react';
 import { FragmentNodeBody } from './FragmentNodeBody';
@@ -35,6 +36,7 @@ import {
 } from './VerificationCoverage';
 
 export interface FragmentNodeProps {
+  openCommentCount?: number;
   /** Section heading/label text, delimiter syntax already stripped. */
   title: string;
   /** Which delimiter dialect produced this section — see `SectionDelimiterKind`. */
@@ -252,11 +254,13 @@ export function FragmentNode({
   onBodyModeChange,
   fillContainer = false,
   verification,
+  openCommentCount = 0,
   coverage,
   onOpenVerification,
   sectionActions,
 }: FragmentNodeProps): React.JSX.Element {
   const HeadingTag = `h${headingLevel}` as `h${2 | 3 | 4 | 5 | 6}`;
+  const commentLabel = `${openCommentCount} open ${openCommentCount === 1 ? 'comment' : 'comments'}`;
   const findingNoun = verification?.findingCount === 1 ? 'finding' : 'findings';
 
   // Raw-body token highlighting — the same variable/tool/tag tinting the app's
@@ -333,6 +337,18 @@ export function FragmentNode({
           )}
         </div>
         <div className="nodrag nopan nokey flex shrink-0 cursor-default items-center gap-1">
+          {openCommentCount > 0 && (
+            <span
+              data-testid="fragment-node-comment-count"
+              title={commentLabel}
+              role="img"
+              aria-label={commentLabel}
+              className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-xs font-semibold tabular-nums text-amber-900 dark:bg-amber-900/60 dark:text-amber-100"
+            >
+              <MessageSquareText aria-hidden="true" className="size-3.5" />
+              {openCommentCount}
+            </span>
+          )}
           {collapsed && coverage && (
             <VerificationCoverage title={title} coverage={coverage} onOpen={onOpenVerification} compact />
           )}

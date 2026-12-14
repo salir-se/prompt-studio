@@ -93,3 +93,33 @@ for (const failure of ['changed source', 'invalid range'] as const) {
     if (failure === 'changed source') expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 }
+
+it('retains the private graph draft if the durable project write fails', async () => {
+  const editor = editorFor('<parent>\nOriginal text.\n</parent>');
+  const banners = { setErrorMessage: vi.fn() } as unknown as Banners;
+  vi.mocked(editor.commitUndoableEdit).mockRejectedValueOnce(new Error('Revision conflict'));
+  const { result } = renderHook(() => useNodeSelection({ editor, banners }));
+  act(() => result.current.beginEditNode('section:parent'));
+  await act(async () => result.current.applySectionEdit('Unsaved text.'));
+  expect(result.current.saving).toBe(false);
+  expect(result.current.editingNodeId).toBe('section:parent');
+  expect(result.current.editingError).toContain('Your draft is still here');
+});
+
+it('refuses to apply a recovered whole-prompt edit over a newer document', () => {
+  const old = editorFor('<parent>\nOriginal text.\n</parent>');
+  const editor = editorFor('<parent>\nChanged elsewhere.\n</parent>');
+  const banners = { setErrorMessage: vi.fn() } as unknown as Banners;
+  const { result } = renderHook(() =>
+    useNodeSelection({
+      editor,
+      banners,
+      initialEdit: { kind: 'root', nodeId: 'root:fixture', source: old.doc!, notes: [], draftText: 'My draft.' },
+    }),
+  );
+  expect(result.current.stale).toBe(true);
+  expect(result.current.restoredText).toBe('My draft.');
+  act(() => result.current.applyRootEdit('My draft.'));
+  expect(editor.commitUndoableEdit).not.toHaveBeenCalled();
+  expect(result.current.editingRoot).toBe(true);
+});

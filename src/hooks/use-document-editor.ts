@@ -211,7 +211,10 @@ export function useDocumentEditor({ boot, signal, setErrorMessage, saveDocument 
         nextText,
       );
     // Keep subsequent edits and Verify on the applied notes even while the project write is pending.
-    if (changed && updatedRoot) boot.updateAuthoredRoot(updatedRoot);
+    if (updatedRoot && (changed || annotations.some((note) => note.review === 'open'))) {
+      // The review queue needs the applied source even after the reviewer opens another prompt.
+      boot.updateAuthoredRoot({ ...updatedRoot, text: nextText });
+    }
     const durableSave = updatedRoot && saveDocument ? saveDocument(updatedRoot, nextText) : Promise.resolve();
     void durableSave.catch((error) => setErrorMessage(`Save failed: ${String(error)}`));
     return (

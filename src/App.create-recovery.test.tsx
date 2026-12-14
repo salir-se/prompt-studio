@@ -63,11 +63,15 @@ appTests((h) => {
       await h.flushUntil(() => h.queryByTestId('prompt-root-existing') !== null);
       h.click(h.byTestId('prompt-root-existing'));
       h.click(h.findButtonByAccessibleName(document.body, 'Graph'));
+      await h.flushUntil(() => document.querySelector('article[aria-label="Mission"]') !== null);
       const mission = h.findArticleByLabel('Mission');
       h.click(h.findButtonByAccessibleName(mission, 'Edit section'));
       h.setTextareaValue(document.querySelector('textarea')!, 'Keep this previous edit.');
       h.click(h.findButtonByAccessibleName(document.body, 'Apply'));
       await h.flushUntil(() => document.body.textContent?.includes('Network unavailable') ?? false);
+      await h.flushUntil(() => document.body.textContent?.includes('Your draft is still here') ?? false);
+      expect(document.querySelector('textarea')?.value).toContain('Keep this previous edit.');
+      h.click(h.findButtonByAccessibleName(document.body, 'Cancel'));
       h.click(h.findButtonByAccessibleName(document.body, 'New prompt'));
       h.setInputValue(h.findInputByAccessibleName(document.body, 'Prompt ID'), 'find-correct-email');
       h.setInputValue(h.findInputByAccessibleName(document.body, 'Prompt title'), 'Find correct email');

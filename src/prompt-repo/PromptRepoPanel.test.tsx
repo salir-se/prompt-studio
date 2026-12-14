@@ -275,3 +275,54 @@ it('ignores a late history response after selecting a different prompt', async (
   expect(screen.queryByText(/Wrong scout version/)).not.toBeInTheDocument();
   expect(screen.getByText(/Before changes/)).toBeInTheDocument();
 });
+
+it.each(['welcome', 'drawer'] as const)(
+  'opens a recent project in one click from %s while keeping older projects accessible',
+  async (presentation) => {
+    const projects = ['one', 'two', 'three', 'four', 'five', 'six', 'seven'].map((name) => ({
+      projectId: 'id-' + name,
+      name,
+    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ ok: true, projects })),
+    );
+    const state = workspace();
+    const user = userEvent.setup();
+    render(
+      <PromptRepoPanel
+        workspace={{ ...state, project: presentation === 'welcome' ? null : state.project }}
+        presentation={presentation}
+        onClose={() => undefined}
+      />,
+    );
+    const recents = within(await screen.findByRole('region', { name: 'Recent projects' }));
+    expect(recents.getAllByRole('button')).toHaveLength(5);
+    expect(recents.queryByText('one')).toBeNull();
+    await user.click(recents.getByText('six'));
+    expect(state.switchProject).toHaveBeenCalledExactlyOnceWith('resume', { projectId: 'id-six' });
+    await user.click(screen.getByText('Other saved projects (2)'));
+    await user.click(screen.getByText('one'));
+    expect(state.switchProject).toHaveBeenLastCalledWith('resume', { projectId: 'id-one' });
+  },
+);
+
+it('keeps automatic checkpoints separate and confirms before restoring the selected prompt', async () => {
+  mockRead();
+  const state = workspace();
+  const user = userEvent.setup();
+  const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
+  vi.stubGlobal('confirm', confirm);
+  render(<PromptRepoPanel workspace={state} onClose={() => undefined} />);
+  await user.click(screen.getByRole('tab', { name: 'Versions' }));
+  await user.click(screen.getByText('Saved versions'));
+  await user.click(screen.getByRole('radio', { name: 'Automatic checkpoints' }));
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Prompt' }), 'prompts/scout.md');
+  const restore = await screen.findByRole('button', { name: 'Restore checkpoint' });
+  const request = vi.mocked(fetch).mock.calls.find(([url]) => String(url).includes('/history'))!;
+  expect(new URL(String(request[0]), 'http://localhost').searchParams.get('checkpoints')).toBe('1');
+  await user.click(restore);
+  expect(state.restore).not.toHaveBeenCalled();
+  await user.click(restore);
+  expect(state.restore).toHaveBeenCalledExactlyOnceWith('prompts/scout.md', 'abcdef12345');
+});

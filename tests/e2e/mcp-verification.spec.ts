@@ -43,6 +43,13 @@ test('an agent proposes checks; the person accepts, edits or rejects them in Che
   });
   expect(before.scopes[0]?.proposed).toHaveLength(1);
 
+  // Reload preserves the same pending proposal and its review scope without accepting it.
+  await page.reload();
+  await expect(proposed.getByText('Mentions lookup_order.', { exact: true })).toBeVisible();
+  await expect
+    .poll(async () => (await agent.json<Proposal>('get_proposal_status', { proposalId: rule.proposalId })).status)
+    .toBe('pending');
+
   // When: the person accepts it
   await proposed.getByRole('button', { name: 'Accept proposal', exact: true }).click();
 

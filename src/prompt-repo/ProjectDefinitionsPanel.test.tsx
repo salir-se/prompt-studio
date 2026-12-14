@@ -142,6 +142,10 @@ describe('ProjectDefinitionsPanel', () => {
   });
 
   it('imports and edits tools with their input schemas', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ servers: [] })),
+    );
     const saved = vi.fn(async (_value: ProjectDefinitions) => {});
     const tool = {
       name: 'lookup',

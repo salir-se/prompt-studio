@@ -1,3 +1,4 @@
+import { SectionEditDialog } from './composing/SectionEditDialog';
 import { FragmentEditDialog } from '@prompt-studio/prompt-graph-ui';
 import type { PromptDesign } from '@prompt-studio/prompts';
 import { AdoptPromptDialog } from './adoption/AdoptPromptDialog';
@@ -196,6 +197,7 @@ export function StudioOverlays({
           key={`${selectedRoot.id}:${verificationWorkspace.target.request}`}
           root={selectedRoot}
           target={verificationWorkspace.target}
+          onTargetChange={verificationWorkspace.setTarget}
           semanticSession={verificationWorkspace.semantic}
           coverage={verificationWorkspace.coverage}
           executionPending={verificationWorkspace.pending}
@@ -285,11 +287,21 @@ export function StudioOverlays({
         />
       )}
 
-      {selection.editingSection && (
-        <FragmentEditDialog
+      {selection.editingSection && doc && (
+        <SectionEditDialog
+          key={selection.editingNodeId}
+          annotations={
+            boot.authoredRoots.some((root) => root.id === doc?.rootId) ? selection.editingSectionNotes : undefined
+          }
           open={selection.editingNodeId !== undefined}
           title={selection.editingSection.title}
           initialText={selection.editingSectionText}
+          annotationSessionKey={selection.annotationSessionKey}
+          onStage={selection.stageEdit}
+          restoredText={selection.restoredText}
+          restoredNotes={selection.restoredNotes}
+          saving={selection.saving}
+          stale={selection.stale}
           error={selection.editingError}
           knownVariables={registry.knownVariables}
           toolNames={selectedRoot?.toolNames ?? []}
@@ -305,7 +317,12 @@ export function StudioOverlays({
         <FragmentEditDialog
           open
           title={`${selectedRoot?.title ?? doc.rootId} — full prompt markdown`}
-          initialText={doc.text}
+          initialText={selection.editingRootText}
+          onDraftChange={selection.stageEdit}
+          restoredText={selection.restoredText}
+          saving={selection.saving}
+          stale={selection.stale}
+          error={selection.editingError}
           knownVariables={registry.knownVariables}
           toolNames={selectedRoot?.toolNames ?? []}
           onApply={selection.applyRootEdit}

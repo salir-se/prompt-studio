@@ -1,0 +1,994 @@
+{
+  "format": "prompt-studio-project@1",
+  "name": "Prompt Studio skill",
+  "variables": [],
+  "tools": [
+    {
+      "name": "list_documents",
+      "description": "Every editable document in the studio catalog (agent prompts, fragments, skills) with its loadability.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "open_document",
+      "description": "Open a document in the editor tab. Edits and resets apply to the OPEN document, so open before editing. Variant-resolved documents need variantSymbol.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "rootId": {
+            "type": "string",
+            "description": "Document id — discover with list_documents"
+          },
+          "variantSymbol": {
+            "description": "Variant symbol for variant-resolved documents (the error names the options)",
+            "type": "string"
+          }
+        },
+        "required": ["rootId"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "read_document",
+      "description": "A document's text — the working copy when it is open in the editor, otherwise the shipped text.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "rootId": {
+            "type": "string",
+            "description": "Document id — discover with list_documents"
+          },
+          "variantSymbol": {
+            "description": "Variant symbol for variant-resolved documents (the error names the options)",
+            "type": "string"
+          }
+        },
+        "required": ["rootId"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "edit_document",
+      "description": "Replace the OPEN document's whole text (open_document first). Lands through the editor's transactional write path as an auto-commit with the given message.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "rootId": {
+            "type": "string",
+            "description": "Document id — discover with list_documents"
+          },
+          "variantSymbol": {
+            "description": "Variant symbol for variant-resolved documents (the error names the options)",
+            "type": "string"
+          },
+          "text": {
+            "type": "string",
+            "description": "The complete new document text"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": ["rootId", "text"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "list_configurations",
+      "description": "The prompt configurations (projects) with the active one marked.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "create_configuration",
+      "description": "Create a new configuration, optionally seeded from a reference baseline (e.g. repository).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "fromBaseline": {
+            "type": "string"
+          }
+        },
+        "required": ["name"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "switch_configuration",
+      "description": "Make another configuration active (projectId from list_configurations). Switching replaces the working text with that configuration's heads.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          }
+        },
+        "required": ["projectId"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "reset_document",
+      "description": "Reset the OPEN document to its shipped text as an append-only commit (open_document first).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "rootId": {
+            "type": "string",
+            "description": "Document id — discover with list_documents"
+          },
+          "variantSymbol": {
+            "description": "Variant symbol for variant-resolved documents (the error names the options)",
+            "type": "string"
+          }
+        },
+        "required": ["rootId"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "history",
+      "description": "The OPEN configuration's commits for a document, newest first (baseline seeds, edits, resets, restores).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "rootId": {
+            "type": "string",
+            "description": "Document id — discover with list_documents"
+          },
+          "variantSymbol": {
+            "description": "Variant symbol for variant-resolved documents (the error names the options)",
+            "type": "string"
+          }
+        },
+        "required": ["rootId"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "list_sections",
+      "description": "The sections of the OPEN document (open_document first), in document order: id, title, depth, parentId, index among siblings, delimiter kind (xml-tag, atx-heading, caps-label), childIds and the {{variables}} each uses. Call this before any other section tool to get ids; call it again after inserting, moving or removing sections.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "rootId": {
+            "type": "string",
+            "description": "Document id — discover with list_documents"
+          },
+          "variantSymbol": {
+            "description": "Variant symbol for variant-resolved documents (the error names the options)",
+            "type": "string"
+          }
+        },
+        "required": ["rootId"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "read_section",
+      "description": "One section's OWN body (its text without the heading or tags and without its sub-sections), plus its place in the tree. Use it instead of read_document when you will change one section.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "rootId": {
+            "type": "string",
+            "description": "Document id — discover with list_documents"
+          },
+          "variantSymbol": {
+            "description": "Variant symbol for variant-resolved documents (the error names the options)",
+            "type": "string"
+          },
+          "sectionId": {
+            "type": "string",
+            "description": "Section id from list_sections (for example \"role\"). Ids can change after a section is renamed."
+          }
+        },
+        "required": ["rootId", "sectionId"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "edit_section",
+      "description": "Replace one section's OWN body. The heading/tags, its sub-sections and every other section stay byte-identical. Saved as one commit; the person sees the graph and outline update live. Prefer this over edit_document for a change to one section.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "rootId": {
+            "type": "string",
+            "description": "Document id — discover with list_documents"
+          },
+          "variantSymbol": {
+            "description": "Variant symbol for variant-resolved documents (the error names the options)",
+            "type": "string"
+          },
+          "sectionId": {
+            "type": "string",
+            "description": "Section id from list_sections (for example \"role\"). Ids can change after a section is renamed."
+          },
+          "body": {
+            "type": "string",
+            "description": "The new body, without the heading or tags"
+          },
+          "message": {
+            "description": "Commit message shown in History",
+            "type": "string"
+          }
+        },
+        "required": ["rootId", "sectionId", "body"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "insert_section",
+      "description": "Insert a new section after an existing one (position \"after\", a sibling in the same style) or as its first sub-section (position \"firstChild\", an <tag> section). Returns the new section id. Saved as one commit.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "rootId": {
+            "type": "string",
+            "description": "Document id — discover with list_documents"
+          },
+          "variantSymbol": {
+            "description": "Variant symbol for variant-resolved documents (the error names the options)",
+            "type": "string"
+          },
+          "sectionId": {
+            "type": "string",
+            "description": "The section to insert after, or under"
+          },
+          "position": {
+            "description": "Default: after",
+            "type": "string",
+            "enum": ["after", "firstChild"]
+          },
+          "tag": {
+            "type": "string",
+            "description": "Name of the new section: letters, digits and _, starting with a letter"
+          },
+          "body": {
+            "description": "Body of the new section. Default: a placeholder line to replace",
+            "type": "string"
+          },
+          "message": {
+            "description": "Commit message shown in History",
+            "type": "string"
+          }
+        },
+        "required": ["rootId", "sectionId", "tag"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "move_section",
+      "description": "Move a section one place up or down among its siblings, together with its sub-sections. Fails when it is already first or last. Saved as one commit.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "rootId": {
+            "type": "string",
+            "description": "Document id — discover with list_documents"
+          },
+          "variantSymbol": {
+            "description": "Variant symbol for variant-resolved documents (the error names the options)",
+            "type": "string"
+          },
+          "sectionId": {
+            "type": "string",
+            "description": "Section id from list_sections (for example \"role\"). Ids can change after a section is renamed."
+          },
+          "direction": {
+            "type": "string",
+            "enum": ["up", "down"]
+          }
+        },
+        "required": ["rootId", "sectionId", "direction"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "remove_section",
+      "description": "Remove a section and its sub-sections from the open document. Saved as one commit, so the person can undo it or restore it from History.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "rootId": {
+            "type": "string",
+            "description": "Document id — discover with list_documents"
+          },
+          "variantSymbol": {
+            "description": "Variant symbol for variant-resolved documents (the error names the options)",
+            "type": "string"
+          },
+          "sectionId": {
+            "type": "string",
+            "description": "Section id from list_sections (for example \"role\"). Ids can change after a section is renamed."
+          }
+        },
+        "required": ["rootId", "sectionId"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "list_annotations",
+      "description": "List applied annotations on the open project prompt, including section IDs, quotes, reasoning, attachment and review status. Review comments are open or resolved.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "rootId": {
+            "type": "string",
+            "description": "Document id — discover with list_documents"
+          },
+          "variantSymbol": {
+            "description": "Variant symbol for variant-resolved documents (the error names the options)",
+            "type": "string"
+          }
+        },
+        "required": ["rootId"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "read_annotation",
+      "description": "Read an applied annotation by id on the open prompt, including its reasoning and attachment status.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "rootId": {
+            "type": "string",
+            "description": "Document id — discover with list_documents"
+          },
+          "variantSymbol": {
+            "description": "Variant symbol for variant-resolved documents (the error names the options)",
+            "type": "string"
+          },
+          "annotationId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The id returned by list_annotations or create_annotation."
+          }
+        },
+        "required": ["rootId", "annotationId"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "create_annotation",
+      "description": "Highlight an exact quote in the open project prompt. Pass review set to open to request changes. Only ordinary reasoning notes inform optional AI review. Default color is amber.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "rootId": {
+            "type": "string",
+            "description": "Document id — discover with list_documents"
+          },
+          "variantSymbol": {
+            "description": "Variant symbol for variant-resolved documents (the error names the options)",
+            "type": "string"
+          },
+          "quote": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Exact text from read_document, including whitespace."
+          },
+          "reasoning": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Review feedback or why the highlighted passage matters."
+          },
+          "review": {
+            "description": "Set open to request review or reopen a comment, resolved to close it. Omit on creation for a reasoning note.",
+            "type": "string",
+            "enum": ["open", "resolved"]
+          },
+          "start": {
+            "description": "Zero-based UTF-16 offset. Required for repeated quotes.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "color": {
+            "type": "string",
+            "enum": ["amber", "mint", "sky", "violet", "rose"]
+          }
+        },
+        "required": ["rootId", "quote", "reasoning"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "update_annotation",
+      "description": "Resolve or reopen a comment with review, change reasoning or color, or reattach an annotation by supplying a new quote or start. Omitted fields are preserved. Leaves prompt text unchanged.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "rootId": {
+            "type": "string",
+            "description": "Document id — discover with list_documents"
+          },
+          "variantSymbol": {
+            "description": "Variant symbol for variant-resolved documents (the error names the options)",
+            "type": "string"
+          },
+          "annotationId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The id returned by list_annotations or create_annotation."
+          },
+          "quote": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Exact text from read_document, including whitespace."
+          },
+          "reasoning": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Review feedback or why the highlighted passage matters."
+          },
+          "review": {
+            "description": "Set open to request review or reopen a comment, resolved to close it. Omit on creation for a reasoning note.",
+            "type": "string",
+            "enum": ["open", "resolved"]
+          },
+          "start": {
+            "description": "Zero-based UTF-16 offset. Required for repeated quotes.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "color": {
+            "type": "string",
+            "enum": ["amber", "mint", "sky", "violet", "rose"]
+          }
+        },
+        "required": ["rootId", "annotationId"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "delete_annotation",
+      "description": "Delete one annotation and its reasoning from the open project prompt. Keeps the highlighted text.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "rootId": {
+            "type": "string",
+            "description": "Document id — discover with list_documents"
+          },
+          "variantSymbol": {
+            "description": "Variant symbol for variant-resolved documents (the error names the options)",
+            "type": "string"
+          },
+          "annotationId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The id returned by list_annotations or create_annotation."
+          }
+        },
+        "required": ["rootId", "annotationId"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "get_design",
+      "description": "The design contracts of the OPEN prompt (whole prompt, or one section with sectionId): input contract (free-text or json with JSON Schema), Mermaid workflow, output contract (freeform, tool-call or json with JSON Schema), plus the readiness issues the person sees in Design. Call before set_design. Only prompts created or adopted in Prompt Studio have a design.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "rootId": {
+            "type": "string",
+            "description": "Document id — discover with list_documents"
+          },
+          "variantSymbol": {
+            "description": "Variant symbol for variant-resolved documents (the error names the options)",
+            "type": "string"
+          },
+          "sectionId": {
+            "description": "A section id from list_sections (or its xml tag). Leave it out for the whole prompt",
+            "type": "string"
+          }
+        },
+        "required": ["rootId"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "set_design",
+      "description": "Change the input contract, workflow and/or output contract of the whole prompt or of one section, and save it as a new design version. Checked like the Design panel's Save: an invalid contract, an example that does not match its JSON Schema, a readiness issue or a workflow Mermaid cannot render fails with invalid_input and the validator's messages, and nothing is saved. The Design panel opens on the changed scope. Omitted fields stay as they are.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "rootId": {
+            "type": "string",
+            "description": "Document id — discover with list_documents"
+          },
+          "variantSymbol": {
+            "description": "Variant symbol for variant-resolved documents (the error names the options)",
+            "type": "string"
+          },
+          "sectionId": {
+            "description": "A section id from list_sections (or its xml tag). Leave it out for the whole prompt",
+            "type": "string"
+          },
+          "input": {
+            "description": "{ kind: \"free-text\", description } or { kind: \"json\", description, jsonSchema, examples: [...] }",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "workflow": {
+            "description": "A Mermaid flowchart, e.g. \"flowchart LR\n  Message --> Lookup --> Reply\"",
+            "type": "string"
+          },
+          "output": {
+            "description": "{ kind: \"freeform\", description } | { kind: \"tool-call\", description, requiredToolName } | { kind: \"json\", description, jsonSchema, examples: [...] }",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "required": ["rootId"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "verify_sample",
+      "description": "Check a JSON sample (for example a model reply) against the scope's JSON output contract, or its input contract with contract \"input\" — the Design panel's Verify sample. Returns valid and the schema errors. Changes nothing.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "rootId": {
+            "type": "string",
+            "description": "Document id — discover with list_documents"
+          },
+          "variantSymbol": {
+            "description": "Variant symbol for variant-resolved documents (the error names the options)",
+            "type": "string"
+          },
+          "sectionId": {
+            "description": "A section id from list_sections (or its xml tag). Leave it out for the whole prompt",
+            "type": "string"
+          },
+          "sample": {
+            "type": "string",
+            "description": "The JSON text to check"
+          },
+          "contract": {
+            "description": "Default: output",
+            "type": "string",
+            "enum": ["output", "input"]
+          }
+        },
+        "required": ["rootId", "sample"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "list_workflow_patterns",
+      "description": "The Design panel's workflow patterns (direct prompt, agent with tools, sequential, parallel, routing, handoff, review, …): id, name, when to use it, and its Mermaid graph. Use with apply_workflow_pattern.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "apply_workflow_pattern",
+      "description": "Set the workflow of the whole prompt or of one section to a pattern's Mermaid graph (patternId from list_workflow_patterns) and save the design. It only records the workflow; nothing is executed. Edit the graph afterwards with set_design.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "rootId": {
+            "type": "string",
+            "description": "Document id — discover with list_documents"
+          },
+          "variantSymbol": {
+            "description": "Variant symbol for variant-resolved documents (the error names the options)",
+            "type": "string"
+          },
+          "sectionId": {
+            "description": "A section id from list_sections (or its xml tag). Leave it out for the whole prompt",
+            "type": "string"
+          },
+          "patternId": {
+            "type": "string"
+          }
+        },
+        "required": ["rootId", "patternId"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "list_checks",
+      "description": "The automatic checks and AI review criteria of the OPEN prompt per scope (sectionId null = whole prompt, else a section), with state \"saved\" or \"proposed\" and where each comes from (authored, studio, derived from design, platform). Call before propose_check so you do not propose a duplicate.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "rootId": {
+            "type": "string",
+            "description": "Document id — discover with list_documents"
+          },
+          "variantSymbol": {
+            "description": "Variant symbol for variant-resolved documents (the error names the options)",
+            "type": "string"
+          },
+          "sectionId": {
+            "description": "A section id from list_sections (or its xml tag). Leave it out for the whole prompt",
+            "type": "string"
+          }
+        },
+        "required": ["rootId"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "run_checks",
+      "description": "Run the OPEN prompt's automatic checks — the Verify button — and return the findings (severity, message, rule, section). Checks the applied prompt in the background during an edit. Otherwise opens Verify → Findings. Free and fast. Never starts paid AI review.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "rootId": {
+            "type": "string",
+            "description": "Document id — discover with list_documents"
+          },
+          "variantSymbol": {
+            "description": "Variant symbol for variant-resolved documents (the error names the options)",
+            "type": "string"
+          }
+        },
+        "required": ["rootId"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "get_findings",
+      "description": "The latest automatic findings and the AI review results per scope, each with freshness: \"current\" (matches the current text and checks), \"stale\" (from an older version) or \"none\"/\"not-checked\". AI review is started only by the person in Verify → AI review; this tool reads its results. Changes nothing.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "rootId": {
+            "type": "string",
+            "description": "Document id — discover with list_documents"
+          },
+          "variantSymbol": {
+            "description": "Variant symbol for variant-resolved documents (the error names the options)",
+            "type": "string"
+          }
+        },
+        "required": ["rootId"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "propose_check",
+      "description": "Propose an automatic check (kind \"rule\", e.g. { kind: \"required-tool\", name: \"lookup_order\" }, { kind: \"required-output-literal\", literal: \"order_id\" }, { kind: \"valid-json-output\" }) or an AI review criterion (kind \"criterion\" with a statement) for the whole prompt or one section. It is NOT saved: it appears in Verify → Checks & criteria marked Proposed, and the person accepts, edits or rejects it. Returns proposalId with status \"proposed\"; poll get_proposal_status for the decision.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "rootId": {
+            "type": "string",
+            "description": "Document id — discover with list_documents"
+          },
+          "variantSymbol": {
+            "description": "Variant symbol for variant-resolved documents (the error names the options)",
+            "type": "string"
+          },
+          "sectionId": {
+            "description": "A section id from list_sections (or its xml tag). Leave it out for the whole prompt",
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["rule", "criterion"]
+          },
+          "rule": {
+            "description": "For kind \"rule\": the check, { kind, …fields, severity?, enforcement? }",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "statement": {
+            "description": "For kind \"criterion\": what the AI reviewer should assess",
+            "type": "string"
+          },
+          "severity": {
+            "description": "For a criterion. Default: warning",
+            "type": "string",
+            "enum": ["info", "warning", "error"]
+          }
+        },
+        "required": ["rootId", "kind"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "get_proposal_status",
+      "description": "Whether the person accepted a proposed check as proposed (\"accepted\"), changed it before saving (\"edited\", with the saved version), rejected it (\"rejected\"), or has not decided (\"pending\"). Check the same editor tab and project after a reload.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "proposalId": {
+            "type": "string",
+            "description": "From propose_check"
+          }
+        },
+        "required": ["proposalId"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "list_suites",
+      "description": "List the saved suites and their test cases for the open prompt without making model calls.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "rootId": {
+            "type": "string",
+            "description": "Document id — discover with list_documents"
+          },
+          "variantSymbol": {
+            "description": "Variant symbol for variant-resolved documents (the error names the options)",
+            "type": "string"
+          }
+        },
+        "required": ["rootId"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "run_suite",
+      "description": "Run a saved suite against the open prompt with the configured model. This can cost money. Returns an id for get_evaluation_results.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "rootId": {
+            "type": "string",
+            "description": "Document id — discover with list_documents"
+          },
+          "variantSymbol": {
+            "description": "Variant symbol for variant-resolved documents (the error names the options)",
+            "type": "string"
+          },
+          "suiteId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Saved suite id from list_suites."
+          },
+          "allowPaidRun": {
+            "type": "boolean",
+            "const": true,
+            "description": "Pass true only after the person has authorized calling their configured model."
+          }
+        },
+        "required": ["rootId", "suiteId", "allowPaidRun"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "get_evaluation_results",
+      "description": "Read the saved evaluation status and per-case check results. Does not make model calls.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "rootId": {
+            "type": "string",
+            "description": "Document id — discover with list_documents"
+          },
+          "variantSymbol": {
+            "description": "Variant symbol for variant-resolved documents (the error names the options)",
+            "type": "string"
+          },
+          "evaluationId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "From run_suite or compare_versions."
+          }
+        },
+        "required": ["rootId", "evaluationId"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "compare_versions",
+      "description": "Run a saved suite on two Git tags, or a tag and the current draft. This can cost money. Returns an id for get_evaluation_results.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "rootId": {
+            "type": "string",
+            "description": "Document id — discover with list_documents"
+          },
+          "variantSymbol": {
+            "description": "Variant symbol for variant-resolved documents (the error names the options)",
+            "type": "string"
+          },
+          "suiteId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Saved suite id from list_suites."
+          },
+          "allowPaidRun": {
+            "type": "boolean",
+            "const": true,
+            "description": "Pass true only after the person has authorized calling their configured model."
+          },
+          "baselineTag": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The baseline Git tag name."
+          },
+          "candidateTag": {
+            "description": "A second Git tag name. Omit to use the current draft.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["rootId", "suiteId", "allowPaidRun", "baselineTag"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "list_targets",
+      "description": "The open Prompt Studio editor tabs: browserId, whether each is ready, its project, open document, view and unresolvedComments count when positive. Read the reviews resource or list_documents to locate feedback. Use a browserId on other tools when several tabs are open.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    }
+  ]
+}

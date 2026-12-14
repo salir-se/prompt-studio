@@ -5,10 +5,14 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
+import { Client as ModernClient, StreamableHTTPClientTransport as ModernHttp } from '@modelcontextprotocol/client';
+import { SkillsClient } from '@modelcontextprotocol/client/ext/skills';
+import { StdioClientTransport as ModernStdio } from '@modelcontextprotocol/client/stdio';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
+import skillProject from '../../../examples/prompt-studio/.prompt-studio/project.json';
 import {
   FakeBrowser,
   type StudioFixture,
@@ -182,3 +186,57 @@ it('uses the same input budget on the actual stdio CLI', async () => {
     await stdio.close();
   }
 });
+
+it.each(['stdio', 'http'])(
+  'discovers and verifies the bundled skill over %s before using editor tools',
+  async (mode) => {
+    const agent = new ModernClient({ name: 'skills-fixture', version: '1' }, { versionNegotiation: { mode: 'auto' } });
+    const transport =
+      mode === 'stdio'
+        ? new ModernStdio({
+            command: 'bun',
+            args: [entry, '--stdio'],
+            env: { PROMPT_STUDIO_PORT: String(controlPort), PROMPT_STUDIO_CONTROL_TOKEN: TOKEN },
+            stderr: 'pipe',
+          })
+        : new ModernHttp(new URL(endpoint), { requestInit: { headers: { authorization: `Bearer ${TOKEN}` } } });
+    try {
+      await agent.connect(transport);
+      expect(agent.getProtocolEra()).toBe('modern');
+      const skills = new SkillsClient(agent);
+      expect(skills.supported).toBe(true);
+      const uri = 'skill://prompt-studio/SKILL.md';
+      const { skills: listed } = await skills.list();
+      expect(listed).toMatchObject([{ uri, frontmatter: { name: 'prompt-studio' } }]);
+      const { skill } = await skills.get(uri);
+      expect(skill).toEqual(listed[0]);
+      const file = await skills.read(skill);
+      expect(file).toMatchObject({ verified: true, mimeType: 'text/markdown' });
+      const { tools } = await agent.listTools();
+      expect(tools.map(({ name, description, inputSchema }) => ({ name, description, inputSchema }))).toEqual(
+        skillProject.tools,
+      );
+      expect(tools.map(({ name }) => name).filter((name) => !file.body?.includes(name))).toEqual([]);
+      await expect(skills.get('skill://missing/SKILL.md')).rejects.toMatchObject({ code: -32602 });
+      expect(dispatchAttempts()).toBe(0);
+      const { resources } = await agent.listResources();
+      expect(resources.map((resource) => resource.uri)).toContain(uri);
+      const result = await agent.callTool({ name: 'list_documents', arguments: {} });
+      expect(result.isError).not.toBe(true);
+      expect(tab.received.at(-1)?.action).toBe('listDocuments');
+      if (mode === 'stdio') {
+        const document = resources.find(({ name }) => name === 'document')!;
+        const updates: string[] = [];
+        agent.setNotificationHandler('notifications/resources/updated', ({ params }) => {
+          updates.push(params.uri);
+        });
+        const subscription = await agent.listen({ resourceSubscriptions: [document.uri] });
+        tab.send({ type: 'editor.changed', resources: ['document', 'sections'] });
+        await expect.poll(() => updates).toEqual([document.uri]);
+        await subscription.close();
+      }
+    } finally {
+      await agent.close();
+    }
+  },
+);

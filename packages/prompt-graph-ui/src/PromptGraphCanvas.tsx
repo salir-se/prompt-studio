@@ -7,6 +7,7 @@ import {
   ReactFlow,
   type ReactFlowInstance,
   ReactFlowProvider,
+  type Viewport,
 } from '@xyflow/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 /**
@@ -52,15 +53,22 @@ import type { FragmentNodeProps } from './FragmentNode';
 import { LabelledEdge } from './LabelledEdge';
 import { closestFacingHandles } from './facing-handles';
 import { layoutGraph, referenceLabelCenter } from './layout';
+import { groupTools, TOOL_GROUP_ID } from './group-tools';
 import { selectionPath } from './selection-path';
 import { useCanvasLayout } from './use-canvas-layout';
+import { type GraphSession, useGraphSession } from './use-graph-session';
+import { writeSession } from './session-store';
 
 const EDGE_TYPES = { labelled: LabelledEdge };
 
 export interface PromptGraphCanvasProps {
   model: PromptGraphModel;
+  /** A stable tab, project and document key, supplied only for a visible graph. */
+  graphSessionKey?: string;
   selectedNodeId?: string;
   onSelectNode?: (nodeId: string) => void;
+  /** Explicit click or Enter, including on an already selected tool. Selection changes alone never dismiss a drawer. */
+  onInspectTool?: (nodeId: string) => void;
   /**
    * Requests that a host open an edit affordance for a section node. Wired straight from
    * `FragmentNode`'s `onEditRequest` (via the `'section'` node type below) through to this prop with
@@ -78,6 +86,8 @@ export interface PromptGraphCanvasProps {
    * their id. Omitted (the default) renders no verification treatment on any card.
    */
   verificationByNodeId?: Readonly<Record<string, { state: PromptVerificationState; findingCount: number }>>;
+  /** Applied, unresolved comments keyed by parsed section ID. */
+  openCommentsBySection?: ReadonlyMap<string, number>;
   coverageByNodeId?: Readonly<Record<string, SectionVerificationCoverage>>;
   onOpenVerification?: OpenSectionVerification;
   /**
@@ -127,12 +137,23 @@ const CANVAS_MAX_ZOOM = 2;
 const FIT_VIEW_OPTIONS = { padding: 0.15 } as const;
 
 export function PromptGraphCanvas(props: PromptGraphCanvasProps): React.JSX.Element {
+  const key = props.graphSessionKey && props.model.nodes.length ? 'graph:' + props.graphSessionKey : undefined;
+  const session = useGraphSession(key, props.model);
+  if (!session) return <div role="status">Restoring graph…</div>;
+  return <Canvas key={key} {...props} initial={session} graphSessionKey={key} />;
+}
+
+function Canvas(props: PromptGraphCanvasProps & { initial: GraphSession }) {
   const {
-    model,
-    selectedNodeId,
+    initial,
+    graphSessionKey,
+    model: sourceModel,
+    selectedNodeId: sourceSelection,
     onSelectNode,
+    onInspectTool,
     onEditNode,
     verificationByNodeId,
+    openCommentsBySection,
     coverageByNodeId,
     onOpenVerification,
     onAddSiblingSection,
@@ -140,6 +161,10 @@ export function PromptGraphCanvas(props: PromptGraphCanvasProps): React.JSX.Elem
     onRemoveSection,
     onMoveSection,
   } = props;
+  const [toolsGrouped, setToolsGrouped] = useState(initial.toolsGrouped ?? false);
+  const model = useMemo(() => (toolsGrouped ? groupTools(sourceModel) : sourceModel), [toolsGrouped, sourceModel]);
+  const showingGroup = model !== sourceModel;
+  const selectedNodeId = showingGroup && sourceSelection?.startsWith('tool:') ? TOOL_GROUP_ID : sourceSelection;
   const controlledSelection = Object.hasOwn(props, 'selectedNodeId');
   // Ancestor-path highlight (left-to-right selection readout): `selectionPath` (pure, no React/xyflow
   // — see its own module doc) walks `selectedNodeId`'s ancestry back to the root(s) it descends from.
@@ -150,11 +175,20 @@ export function PromptGraphCanvas(props: PromptGraphCanvasProps): React.JSX.Elem
   // feature existed.
   const container = useRef<HTMLDivElement>(null);
   const flow = useRef<ReactFlowInstance<PromptFlowNode> | null>(null);
+  // Refit only when switching projections. Preserve a restored or manually adjusted viewport.
+  const previouslyGrouped = useRef(showingGroup);
+  useEffect(() => {
+    if (previouslyGrouped.current === showingGroup) return;
+    previouslyGrouped.current = showingGroup;
+    void flow.current?.fitView(FIT_VIEW_OPTIONS);
+  }, [showingGroup]);
   const [edgeLabelWidths, setEdgeLabelWidths] = useState<ReadonlyMap<string, number>>(new Map());
   const onLabelWidth = useCallback((id: string, width: number) => {
     setEdgeLabelWidths((previous) => (previous.get(id) === width ? previous : new Map(previous).set(id, width)));
   }, []);
-  const [resizedNodes, setResizedNodes] = useState<ReadonlyMap<string, { width: number; height: number }>>(new Map());
+  const viewport = useRef<Viewport | undefined>(initial.viewport);
+  const [arranging, setArranging] = useState(false);
+  const [resizedNodes, setResizedNodes] = useState(initial.resized);
   const nodeMeasurements = useMemo(
     () => ({
       nodeWidths: new Map([...resizedNodes].map(([id, size]) => [id, size.width])),
@@ -166,17 +200,23 @@ export function PromptGraphCanvas(props: PromptGraphCanvasProps): React.JSX.Elem
   useEffect(() => {
     if (!hasNodes || !container.current) return;
     // A host inspector can shrink the canvas after its initial fit.
+    let restored = !!initial.viewport;
     const resize = new ResizeObserver(() => {
+      // The first observation reports mount dimensions, before any user resize.
+      if (restored) {
+        restored = false;
+        return;
+      }
       void flow.current?.fitView(FIT_VIEW_OPTIONS);
     });
     resize.observe(container.current);
     return () => resize.disconnect();
-  }, [hasNodes]);
+  }, [hasNodes, initial.viewport]);
   const selectionHighlight = useMemo(() => selectionPath(model, selectedNodeId), [model, selectedNodeId]);
 
   // Collapse changes automatic spacing and the bounds used by native edge handles.
   // Bulk actions replace the map, so later per-card toggles always flip the current state.
-  const [collapsedByNodeId, setCollapsedByNodeId] = useState<Map<string, boolean>>(new Map());
+  const [collapsedByNodeId, setCollapsedByNodeId] = useState(initial.collapsed);
 
   const handleToggleCollapse = useCallback((nodeId: string) => {
     setCollapsedByNodeId((prev) => {
@@ -187,11 +227,13 @@ export function PromptGraphCanvas(props: PromptGraphCanvasProps): React.JSX.Elem
   }, []);
 
   const handleCollapseAll = useCallback(() => {
+    setToolsGrouped(true);
     const sectionNodeIds = model.nodes.filter((node) => node.kind === 'section').map((node) => node.id);
     setCollapsedByNodeId(new Map(sectionNodeIds.map((nodeId) => [nodeId, true])));
   }, [model]);
 
   const handleExpandAll = useCallback(() => {
+    setToolsGrouped(false);
     setCollapsedByNodeId(new Map());
   }, []);
 
@@ -212,7 +254,21 @@ export function PromptGraphCanvas(props: PromptGraphCanvasProps): React.JSX.Elem
     () => layoutGraph(model, collapsedNodeIds, { ...nodeMeasurements, edgeLabelWidths }),
     [model, collapsedNodeIds, nodeMeasurements, edgeLabelWidths],
   );
-  const layout = useCanvasLayout(model, automaticPositions);
+  // Hidden tools still own their manual positions.
+  const layout = useCanvasLayout(sourceModel, automaticPositions, initial.positions);
+  // Programmatic zoom updates the visible transform before React can commit a
+  // second render. Enqueue the snapshot from the gesture itself for immediate reloads.
+  const saveGraph = useCallback(() => {
+    if (!graphSessionKey || arranging || !container.current?.clientWidth) return;
+    void writeSession(graphSessionKey, {
+      viewport: viewport.current,
+      positions: layout.manualPositions,
+      resized: resizedNodes,
+      collapsed: collapsedByNodeId,
+      ...(toolsGrouped && { toolsGrouped }),
+    } satisfies GraphSession);
+  }, [graphSessionKey, arranging, layout.manualPositions, resizedNodes, collapsedByNodeId, toolsGrouped]);
+  useEffect(saveGraph, [saveGraph]);
   const positions = layout.positions;
   const labelX = referenceLabelCenter(model, automaticPositions, nodeMeasurements.nodeWidths);
 
@@ -257,7 +313,18 @@ export function PromptGraphCanvas(props: PromptGraphCanvasProps): React.JSX.Elem
           sectionActionsFor,
           coverageByNodeId,
           onOpenVerification,
+          openCommentsBySection,
         );
+        if (node.id === TOOL_GROUP_ID)
+          return {
+            ...flowNode,
+            draggable: false,
+            selectable: false,
+            focusable: true,
+            ariaRole: 'button' as const,
+            ariaLabel: node.label,
+            className: 'cursor-pointer',
+          };
         const resized = resizedNodes.get(node.id);
         const sized = resized
           ? {
@@ -281,6 +348,7 @@ export function PromptGraphCanvas(props: PromptGraphCanvasProps): React.JSX.Elem
       sectionActionsFor,
       coverageByNodeId,
       onOpenVerification,
+      openCommentsBySection,
       resizedNodes,
       controlledSelection,
       layout.selected,
@@ -309,6 +377,8 @@ export function PromptGraphCanvas(props: PromptGraphCanvasProps): React.JSX.Elem
   );
 
   const handleNodeClick: NodeMouseHandler<PromptFlowNode> = (_event, node) => {
+    if (node.id === TOOL_GROUP_ID) return setToolsGrouped(false);
+    if (node.type === 'label' && node.data.kind === 'tool' && onInspectTool) return onInspectTool(node.id);
     onSelectNode?.(node.id);
     if (node.type === 'label' && node.data.kind === 'file') onEditNode?.(node.id);
   };
@@ -347,13 +417,15 @@ export function PromptGraphCanvas(props: PromptGraphCanvasProps): React.JSX.Elem
     <div
       ref={container}
       onKeyDownCapture={(event) => {
-        if (event.key !== 'Enter' || !(event.target instanceof Element) || !event.target.matches('.react-flow__node'))
-          return;
+        if (!(event.target instanceof Element) || !event.target.matches('.react-flow__node')) return;
         const id = event.target.getAttribute('data-id');
+        if (event.key !== 'Enter' && !(id === TOOL_GROUP_ID && event.key === ' ')) return;
         const node = model.nodes.find((node) => node.id === id);
         if (!node) return;
         event.preventDefault();
         event.stopPropagation();
+        if (id === TOOL_GROUP_ID) return setToolsGrouped(false);
+        if (node.kind === 'tool' && onInspectTool) return onInspectTool(node.id);
         onSelectNode?.(node.id);
         if (node.kind === 'file') onEditNode?.(node.id);
       }}
@@ -374,6 +446,14 @@ export function PromptGraphCanvas(props: PromptGraphCanvasProps): React.JSX.Elem
           edgeTypes={EDGE_TYPES}
           onNodeClick={handleNodeClick}
           onNodesChange={(changes) => {
+            if (graphSessionKey)
+              setArranging(
+                changes.some(
+                  (change) =>
+                    (change.type === 'position' && change.dragging) ||
+                    (change.type === 'dimensions' && change.resizing),
+                ),
+              );
             for (const change of changes) {
               if (change.type === 'position' && change.position) layout.move(change.id, change.position);
               if (change.type === 'select') {
@@ -398,7 +478,24 @@ export function PromptGraphCanvas(props: PromptGraphCanvasProps): React.JSX.Elem
           elementsSelectable
           minZoom={CANVAS_MIN_ZOOM}
           maxZoom={CANVAS_MAX_ZOOM}
-          fitView
+          defaultViewport={initial.viewport}
+          onMove={
+            graphSessionKey
+              ? (event, next) => {
+                  viewport.current = next;
+                  if (!event) saveGraph();
+                }
+              : undefined
+          }
+          onMoveEnd={
+            graphSessionKey
+              ? (event) => {
+                  // The end event can arrive late. Persist the latest transform, never a previous gesture.
+                  if (event) saveGraph();
+                }
+              : undefined
+          }
+          fitView={!initial.viewport}
           fitViewOptions={FIT_VIEW_OPTIONS}
         >
           <Background />

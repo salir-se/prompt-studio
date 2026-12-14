@@ -9,7 +9,9 @@
 2. To continue existing work, enter a local Git repository path or an HTTPS Git repository URL in
    **Repository URL or filesystem path**, optionally select **Source branch**, then choose **Open project**.
    This can reopen a previously published branch. The editor makes an isolated in-memory copy. It never modifies
-   the source checkout, its index, or its branch. **Recent projects** resumes saved work.
+   the source checkout, its index, or its branch. Select a name under **Recent projects** to reopen it in one click.
+   The welcome screen and **Your prompts → Project** show the five latest projects in this browser, most recent first.
+   The current project counts toward the five. Find the rest under **Other saved projects**.
 3. Create a prompt and write in **Write**; preview the draft and choose **Apply changes** (Ctrl/Cmd+S or Ctrl/Cmd+Enter).
    **Explorer** groups prompts and skills separately, searches both, and exposes a keyboard-operable section tree. Its actions add named sections,
    reorder, remove, edit, and design sub-prompts. Browsing preserves unapplied writing. On narrow screens,
@@ -17,12 +19,25 @@
    **Graph** and **Design** offer alternate views. **Variables** and **Tools** hold project-owned definitions;
    upload/download their JSON files there. Imports preview new names and conflicts before applying changes.
    The status bar counts placeholders without a declaration in project **Variables** or the open prompt's **Design**.
-   Tool definitions describe availability; they do not grant runtime permissions. **Browse MCP tools** imports a discovered schema.
+   Tool definitions describe availability; they do not grant runtime permissions. **Tools** flags project names that match
+   discovered MCP tools or their normalized names, such as `documents_fetch` for `documents.fetch`.
+   For several conflicts, choose **Follow MCP in bulk**. Studio selects tools that have one matching source.
+   Clear any you want to keep local. For ambiguous matches, choose a source or leave the tool local.
+   Confirm the selection once to save all links together. Existing links remain unchanged.
+   To resolve a single conflict, choose **Follow MCP** on the project tool. Review the description and schema,
+   then choose **Confirm switch** or select the matching server when several are available. This removes the
+   local definition and keeps the name used in prompts. Rediscover tools to pick up server changes.
+   If a link becomes unavailable, rediscover the original tool or use **Change MCP source** to choose a new match.
+   **Browse MCP tools** opens a discovered schema for review. If the name is taken, Studio suggests a free name
+   such as `list_targets_2`. Review or edit it before saving. The existing project tool stays unchanged.
+   In **Graph**, **Collapse all sections** groups two or more referenced tools into one node with a count. Click the group or press Enter on it to reveal the tools while keeping sections collapsed. **Expand all sections** restores both sections and tools.
+
+   Click a tool or focus it and press Enter. The right panel shows its project definition, matching MCP servers, input schemas and the sections that reference it. Inspecting a tool makes no tool calls.
    In **App settings → MCP servers**, register an HTTP(S) endpoint and discover its tools. **Run → Tool responses**
    chooses predefined JSON mocks or explicit real calls; test cases can override those choices. Calls and their modes
    appear in captured run/evaluation details. Bearer tokens stay in server memory.
-   Unapplied writing, Design, Variables, and Tools changes require confirmation before leaving the editor; keep the tab open
-   to preserve them. Invalid schema JSON stays visible with an error and cannot be saved as the previous schema.
+   Save changes in Design, Variables and Tools before leaving the editor. Invalid schema JSON stays visible with an
+   error and cannot be saved as the previous schema.
 4. Applied edits use one project save path. **Saving changes…** becomes **Saved on this computer** after the recovery
    snapshot is written. **Versions → Save version** records a Git commit; version history can restore an earlier document
    through a new commit. Failed saves keep the pending work available for retry instead of claiming success.
@@ -37,6 +52,48 @@
    **Publish branch and open PR**. A project created locally first needs an existing GitHub repository URL.
    Review the returned PR link. Publishing is explicit; editing and saving never send work to GitHub by themselves.
 
+## Follow an agent across refreshes
+
+Keep the same tab open as the agent edits. After a reload, Studio opens the current server version of the
+document and restores Write or Graph, the text selection and scroll position, the graph layout and inspector,
+and the active review panel. Verify restores the selected scope and tab, recalculates automatic checks
+and keeps proposals available for a decision. A refresh never requests another paid review or evaluation.
+
+If the saved prompt changed while you had an unapplied writing draft, Studio keeps your draft visible
+and blocks Apply. Copy your work before discarding the draft to see the new version. Review and merge your
+changes there. The Graph section editor and unfinished comment and note dialogs also
+support recovery. Finish editing other forms and settings before reloading.
+
+Studio stores workspace navigation, writing drafts and reasoning notes locally in IndexedDB by browser
+tab, project and branch. Session entries can expire after 30 days without updates. Clearing browser data
+removes this recovery information and recent visit order. Applied project files remain on the Studio server.
+
+## Ask for a change
+
+In **Write** or the Graph section editor, select a passage and right-click to choose **Add comment**.
+The menu also offers Cut, Copy, Paste, Select all and **Annotate**. For example, highlight
+“Reply with JSON.” and ask “Which fields are required? Show a valid example.” Choose **Save comment**,
+then **Apply changes** in Write or **Apply** in the section editor to share it with connected agents.
+
+**Notes** and Graph section cards show unresolved counts. When an agent edits the highlighted text,
+Studio marks the comment resolved and records the before and after text in a **Changes report**.
+Hover over the highlight or open **Notes** to review the thread. Check detached comments in Notes.
+Use **Attach to selection** to anchor a detached comment to a replacement passage.
+
+![An agent’s changes report in the Notes panel](images/review-light.png)
+
+[Dark theme](images/review-dark.png) · [Mobile view](images/review-mobile.png)
+
+When satisfied, choose **Close** and apply your changes. This removes the highlight and thread.
+Use **Versions → Saved versions → Automatic checkpoints** to recover a prior local revision.
+Restoring a checkpoint restores the prompt and design together, including the comments saved at that time.
+
+Comments stay out of the prompt text and automatic AI review criteria. Use **Annotate** to record
+a lasting design decision instead.
+
+[CLI reminders](cli.md#review-comments) and [MCP notifications](mcp.md#review-comments) let an
+agent find applied feedback across the active project.
+
 ## Explain a passage with a reasoning note
 
 In **Write → Markdown**, select a passage and choose **Annotate** or press **Alt+M**.
@@ -49,13 +106,21 @@ Select the replacement text and choose **Attach to selection** in **Notes**.
 
 Notes travel with the project's design JSON, including exports and shared versions. They stay out of
 the prompt Markdown, final prompt and normal runs. When you request a whole-prompt AI review, the
-configured reviewer receives attached notes as criteria. Detached notes stay out of the review.
+configured reviewer receives attached reasoning notes as criteria. Detached notes stay out of the review.
 
 ## Run and compare prompts
 
 Open a project prompt, then choose **Run** (Alt+4). In **Settings**, choose a provider/model, enter its API key,
 and configure the absolute local folder containing your skills. Studio searches that folder for `SKILL.md` files.
-Keys stay in server memory; reconnect after restarting. Attach skills in any run mode. In **Single run**, supply variable values
+After saving, the API key field shows a masked preview. **Show key** and **Hide key** work for a key you
+enter on this page. After a reload, only the preview is available. Leave the field blank to keep the key
+for the same provider and endpoint. Keys stay in memory and must be re-entered after a server restart.
+
+Choose **Test connection** to try the selected provider, model and endpoint before or after saving.
+Studio sends a short model request that may incur provider charges. The test does not save settings or
+send your project content. A successful response shows the latency.
+
+Attach skills in any run mode. In **Single run**, supply variable values
 and choose **Run prompt** (Ctrl/Cmd+Enter). The captured output, prompt and reference snapshots stay in local history.
 Opening Run preserves an unapplied writing draft; the request captures its current text.
 
@@ -104,9 +169,10 @@ Prompt documents use `prompts/<id>.md`; skills use `skills/<name>/SKILL.md`. Mar
 Designs and configuration live beside it in `prompts/<id>.design.json` or
 `skills/<name>/SKILL.design.json`. Opening an older project moves its embedded metadata into these separate
 files in Studio's isolated copy; the source checkout is not changed. Shared definitions live in `.prompt-studio/project.json` with format
-`prompt-studio-project@1`, project name, serializable authored variable definitions, and tools containing
-`name`, `description`, and `inputSchema`. Samples are examples, not credentials; secret/server-only variable
-samples cannot contain values.
+`prompt-studio-project@1`, project name, serializable authored variable definitions, and tools.
+Each local tool stores `name`, `description` and `inputSchema`. A linked tool stores `name`, `mcp.serverId` and
+`mcp.toolName`. The ID refers to a server registered in Studio. On another machine you may need to relink it.
+Secret and server-only variables cannot include sample values.
 
 The server keeps repository contents and Git objects in memory. Its atomic local recovery file is
 `~/Salir Prompt Studio/repositories/projects.json`; the installed starter folder is

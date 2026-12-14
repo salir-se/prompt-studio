@@ -47,8 +47,24 @@ jobs:
       - name: Compile the binaries
         run: |
           mkdir -p release
-          for target in darwin-arm64:macos-arm64 darwin-x64:macos-x64 linux-x64:linux-x64 windows-x64:windows-x64.exe; do
-            bun build --compile --target="bun-${target%%:*}" src/release/main.ts \
+          # Canary's default cross-compiler looks for an unpublished stable release.
+          if [[ $(bun --revision) == *-canary* ]]; then
+            runtimes=$(mktemp -d)
+            curl -fsSL --retry 3 https://api.github.com/repos/oven-sh/bun/releases/tags/canary > "$runtimes/release.json"
+          fi
+          for target in darwin-aarch64:macos-arm64 darwin-x64:macos-x64 linux-x64:linux-x64 windows-x64:windows-x64.exe; do
+            platform="bun-${target%%:*}"
+            args=()
+            if [[ -n ${runtimes:-} && $platform != bun-linux-x64 ]]; then
+              digest=$(jq -er --arg name "$platform.zip" '.assets[] | select(.name == $name) | .digest | ltrimstr("sha256:")' "$runtimes/release.json")
+              curl -fsSL --retry 3 "https://github.com/oven-sh/bun/releases/download/canary/$platform.zip" -o "$runtimes/$platform.zip"
+              echo "$digest  $runtimes/$platform.zip" | sha256sum --check
+              unzip -q "$runtimes/$platform.zip" -d "$runtimes"
+              exe="$runtimes/$platform/bun"
+              if [[ $platform == bun-windows-x64 ]]; then exe="$exe.exe"; fi
+              args+=(--compile-executable-path="$exe")
+            fi
+            bun build --compile --target="$platform" "${args[@]}" src/release/main.ts \
               --asset dist --asset src --outfile "release/prompt-studio-${target##*:}"
           done
       - name: Write latest.json

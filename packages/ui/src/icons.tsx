@@ -1,6 +1,10 @@
 export {
   Braces,
   CircleHelp,
+  ClipboardPaste,
+  Copy,
+  Scissors,
+  TextSelect,
   Download,
   Ellipsis,
   FileCheck,
@@ -21,6 +25,7 @@ export {
   Pencil,
   Play,
   Plus,
+  Recycle,
   Share2,
   ShieldCheck,
   Undo2,

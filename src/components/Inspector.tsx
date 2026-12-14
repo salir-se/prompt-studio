@@ -6,6 +6,8 @@
  */
 
 import type { PromptGraphModel, PromptGraphNode } from '@prompt-studio/prompts';
+import { ToolDetails } from '../mcp/ToolDetails';
+import type { ProjectTool } from '../prompt-repo/project-definitions';
 import type { CatalogRoot } from '../catalog/root-catalog';
 import {
   BADGE_OUTLINE_CLASSES,
@@ -38,6 +40,7 @@ export interface InspectorProps {
   node: PromptGraphNode | undefined;
   model: PromptGraphModel;
   selectedRoot: CatalogRoot | undefined;
+  projectTools?: readonly ProjectTool[];
   onEditSection: (nodeId: string) => void;
   onDesignSection?: (nodeId: string) => void;
 }
@@ -46,6 +49,7 @@ export function Inspector({
   node,
   model,
   selectedRoot,
+  projectTools,
   onEditSection,
   onDesignSection,
 }: InspectorProps): React.JSX.Element | null {
@@ -113,6 +117,7 @@ export function Inspector({
       <div className="flex min-w-0 flex-col gap-4 p-5 [overflow-wrap:anywhere]">
         {kindBadge}
         <h2 className="break-all font-mono text-sm font-semibold">{node.label}</h2>
+        {node.data.kind === 'tool' && <ToolDetails name={node.data.name} projectTools={projectTools} />}
         {node.data.kind === 'file' && (
           <p className="text-xs text-muted-foreground">
             {node.data.loadBeforeBody ? 'Load before prompt body (@ reference).' : 'Referenced file.'} Loading is

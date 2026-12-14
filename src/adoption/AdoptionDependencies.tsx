@@ -84,7 +84,9 @@ export function AdoptionDependencies({
                 />
               </label>
               {known ? (
-                <p className="text-xs text-muted-foreground">Using project definition: {known.description}</p>
+                <p className="text-xs text-muted-foreground">
+                  Using project definition: {'mcp' in known ? `MCP · ${known.mcp.toolName}` : known.description}
+                </p>
               ) : (
                 tool.name.trim() && (
                   <>

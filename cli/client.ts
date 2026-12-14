@@ -70,11 +70,20 @@ function isErrorCode(value: unknown): value is ErrorCode {
  * editor's result, throw a ControlCallError with a readable message.
  */
 export async function callCommand(options: ControlCallOptions, command: string, args?: unknown): Promise<unknown> {
+  return (await callCommandWithTarget(options, command, args)).result;
+}
+
+export async function callCommandWithTarget(
+  options: ControlCallOptions & { signal?: AbortSignal },
+  command: string,
+  args?: unknown,
+) {
   const doFetch = options.fetchImpl ?? fetch;
   let response: Response;
   try {
     response = await doFetch(`http://127.0.0.1:${options.port}/__control/command`, {
       method: 'POST',
+      signal: options.signal,
       headers: { 'content-type': 'application/json', [STUDIO_TOKEN_HEADER]: options.token },
       body: JSON.stringify({
         command,
@@ -92,6 +101,7 @@ export async function callCommand(options: ControlCallOptions, command: string, 
   const body = (await response.json().catch(() => null)) as {
     ok?: boolean;
     result?: unknown;
+    target?: { browserId: string };
     error?: string;
     errorCode?: unknown;
   } | null;
@@ -111,5 +121,5 @@ export async function callCommand(options: ControlCallOptions, command: string, 
           : 'command_failed';
     throw new ControlCallError(controlError(code, message));
   }
-  return body.result;
+  return { result: body.result, browserId: body.target?.browserId };
 }

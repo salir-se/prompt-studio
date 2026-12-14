@@ -121,3 +121,48 @@ it('opens the requested model settings and keeps pending fields while browsing a
   expect(screen.getByRole('textbox', { name: 'Model' })).toHaveValue('my-pending-model');
   expect(studioJson).toHaveBeenCalledTimes(1);
 });
+
+it('tests a draft without saving it, clears stale feedback, and isolates provider credentials', async () => {
+  const saved = {
+    ...settings,
+    connected: true,
+    keyPreviews: { openai: { id: 'existing', masked: 'abcd••••••••7890', baseUrl: '' } },
+  };
+  vi.mocked(studioJson)
+    .mockResolvedValueOnce(saved)
+    .mockResolvedValueOnce({ ok: false, message: 'Access denied.' })
+    .mockResolvedValueOnce({ ok: true, latencyMs: 42, modelMismatch: true });
+  app();
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  const key = await screen.findByLabelText('API key');
+  expect(key).toHaveAttribute('placeholder', 'abcd••••••••7890');
+  expect(screen.getByRole('button', { name: 'Show key' })).toBeDisabled();
+  const test = screen.getByRole('button', { name: 'Test connection' });
+  fireEvent.change(key, { target: { value: 'draft-key' } });
+  fireEvent.click(test);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Access denied.');
+  expect(key).toHaveValue('draft-key');
+  expect(vi.mocked(studioJson).mock.calls.at(-1)).toEqual([
+    '/__studio/run/test-connection',
+    {
+      method: 'POST',
+      body: JSON.stringify({ provider: 'openai', model: 'configured-model', baseUrl: '', apiKey: 'draft-key' }),
+    },
+  ]);
+  fireEvent.change(key, { target: { value: '' } });
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  fireEvent.click(test);
+  expect(await screen.findByText(/Connected in 42 ms/)).toHaveTextContent('different model');
+  expect(vi.mocked(studioJson).mock.calls.at(-1)![1]!.body).not.toContain('apiKey');
+  fireEvent.change(screen.getByLabelText('Model'), { target: { value: 'another-model' } });
+  expect(screen.queryByText(/Connected in/)).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText(/^API base URL/), { target: { value: 'https://other.example.test' } });
+  expect(test).toBeDisabled();
+  expect(key).not.toHaveAttribute('placeholder', 'abcd••••••••7890');
+  fireEvent.change(key, { target: { value: 'another-key' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Show key' }));
+  fireEvent.change(screen.getByLabelText('Provider'), { target: { value: 'zai' } });
+  expect(key).toHaveValue('');
+  expect(key).toHaveAttribute('type', 'password');
+  expect(test).toBeDisabled();
+});

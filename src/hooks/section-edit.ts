@@ -1,15 +1,16 @@
 import {
   insertChildSection,
   insertSiblingSectionAfter,
+  type PromptAnnotation,
   type PromptTreeNode,
   parsePromptTree,
 } from '@prompt-studio/prompts';
+import { moveAnnotations } from '../design/annotations';
+
+type SectionBody = { start: number; end: number; text: string };
 
 /** The editable source body includes descendants, while the node's own text does not. */
-export function sectionEditBody(
-  source: string,
-  section: PromptTreeNode,
-): { start: number; end: number; text: string } | null {
+export function sectionEditBody(source: string, section: PromptTreeNode): SectionBody | null {
   const end = section.range.end;
   const ownEnd = section.children[0]?.range.start ?? end;
   const start = ownEnd - section.text.length;
@@ -24,6 +25,52 @@ export function sectionEditBody(
   )
     return null;
   return { start, end, text: source.slice(start, end) };
+}
+
+/** Only quotes wholly inside the editable body can be managed in the section editor. */
+export function sectionNotes(notes: readonly PromptAnnotation[], body: SectionBody): PromptAnnotation[] {
+  return notes.flatMap((note) => {
+    if (note.start === null || note.start < body.start || note.start + note.quote.length > body.end) return [];
+    const start = note.start - body.start;
+    return body.text.startsWith(note.quote, start) ? [{ ...note, start }] : [];
+  });
+}
+
+/** Update the original slots by ID, preserving notes outside the editor even when their quotes repeat. */
+export function mergeSectionNotes(
+  notes: readonly PromptAnnotation[],
+  body: SectionBody,
+  local: readonly PromptAnnotation[],
+  before: string,
+  after: string,
+): PromptAnnotation[] {
+  const editable = new Set(sectionNotes(notes, body).map((note) => note.id));
+  const edits = new Map(
+    local.map((note) => [
+      note.id,
+      {
+        ...note,
+        start: note.start === null ? null : body.start + note.start,
+      },
+    ]),
+  );
+  const moved = moveAnnotations(notes, before, after);
+  const merged: PromptAnnotation[] = [];
+  for (const [index, note] of notes.entries()) {
+    if (editable.has(note.id)) {
+      const edit = edits.get(note.id);
+      if (edit) merged.push(edit);
+      edits.delete(note.id);
+    } else if (note.start === null || note.start + note.quote.length <= body.start) {
+      merged.push(note);
+    } else if (note.start >= body.end) {
+      merged.push({ ...note, start: note.start + after.length - before.length });
+    } else {
+      // Quotes spanning a boundary follow the same anchoring rules as whole-document edits.
+      merged.push(moved[index]);
+    }
+  }
+  return [...merged, ...edits.values()];
 }
 
 /** Read and replace the same body range; keep the section's own delimiter/wrapper outside it. */

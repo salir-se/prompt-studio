@@ -1,4 +1,6 @@
 import { Button } from '@prompt-studio/ui/button';
+import { useEffect } from 'react';
+import { rememberProject } from '../prompt-repo/recent-projects';
 import type { WorkspaceProject } from '../prompt-repo/prompt-repo-client';
 
 export function ProjectSaveStatus({
@@ -16,6 +18,10 @@ export function ProjectSaveStatus({
   onRetry: () => void;
   onOpenTools: () => void;
 }) {
+  const projectId = project?.projectId;
+  useEffect(() => {
+    if (projectId) void rememberProject(projectId);
+  }, [projectId]);
   if (!project) return null;
   const missing = requiredTools.filter((name) => !project.definitions.tools.some((tool) => tool.name === name));
   return (

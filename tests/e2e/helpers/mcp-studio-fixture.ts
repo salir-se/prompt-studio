@@ -26,6 +26,7 @@ Reply with JSON.
 export interface McpAgent {
   readonly client: Client;
   /** Drive the same tab through the CLI process, using this fixture's isolated port and token. */
+  cliOutput(...args: string[]): Promise<{ stdout: string; stderr: string }>;
   cli<T = unknown>(...args: string[]): Promise<T>;
   /** Calls one MCP tool; resolves its text, or rejects with the tool's error text. */
   call(name: string, args?: Record<string, unknown>): Promise<string>;
@@ -114,14 +115,22 @@ export const test = base.extend<{ agent: McpAgent }, { builtAssets: string }>({
           timeout: 20_000,
         })
         .toBe(true);
-      const cli = async (...args: string[]) => {
-        const { stdout } = await promisify(execFile)('bun', ['cli/main.ts', ...args, '--port', url[2], '--json'], {
+      const cliOutput = (...args: string[]) =>
+        promisify(execFile)('bun', ['cli/main.ts', ...args, '--port', url[2], '--json'], {
           cwd: appRoot,
           env: { ...process.env, PROMPT_STUDIO_CONTROL_TOKEN: token },
         });
+      const cli = async <T = unknown>(...args: string[]): Promise<T> => {
+        const { stdout } = await cliOutput(...args);
         return JSON.parse(stdout);
       };
-      await use({ client: connected, call, cli, json: async (name, args) => JSON.parse(await call(name, args)) });
+      await use({
+        client: connected,
+        call,
+        cli,
+        cliOutput,
+        json: async (name, args) => JSON.parse(await call(name, args)),
+      });
     } finally {
       await client?.close().catch(() => {});
       if (server.exitCode === null) {

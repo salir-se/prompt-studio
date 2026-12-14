@@ -6,7 +6,7 @@ export type PanelName =
   'design' | 'final-prompt' | 'tools' | 'variables' | 'verify' | 'history' | 'help' | 'prompts' | 'run' | 'evaluate';
 
 export function usePanelState(
-  documentDraft?: { dirty: boolean; discard: () => void },
+  documentDraft?: { dirty: boolean; notesChanged?: boolean; discard: () => void },
   referenceDraft?: { dirty: boolean; discard: () => void },
 ) {
   const drafts = useRef({ document: documentDraft, reference: referenceDraft });
@@ -28,7 +28,11 @@ export function usePanelState(
       if (
         !keepWriting &&
         drafts.current.document?.dirty &&
-        !window.confirm('Discard unapplied prompt changes? Choose Cancel to keep writing.')
+        !window.confirm(
+          drafts.current.document.notesChanged
+            ? 'Discard this draft, including unapplied notes and comments? Choose Cancel to keep editing.'
+            : 'Discard unapplied prompt changes? Choose Cancel to keep writing.',
+        )
       )
         return false;
       if (

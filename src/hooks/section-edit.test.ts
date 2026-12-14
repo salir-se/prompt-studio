@@ -1,18 +1,66 @@
 // @vitest-environment node
 // @module-tag pure
-import { parsePromptTree, projectCanonicalPromptTree } from '@prompt-studio/prompts';
+import { parsePromptTree, projectCanonicalPromptTree, type PromptAnnotation } from '@prompt-studio/prompts';
 import { describe, expect, it } from 'vitest';
 import { ensureSectionedTree } from '../catalog/prose-tree';
 import {
   findSectionNode,
   insertSectionText,
+  mergeSectionNotes,
   sectionEditBody,
+  sectionNotes,
   sectionOwnBody,
   spliceSectionBody,
   spliceSectionOwnBody,
 } from './section-edit';
 
 const body = 'Intro.\n<first>\nRead.\n</first>\nBetween.\n<last>\nReply.\n</last>\nAfter.\n';
+
+describe('section annotations', () => {
+  const before = '📕\r\nRead.Read.Read.';
+  const range = { start: 9, end: 14, text: 'Read.' };
+  const note: PromptAnnotation = { id: 'target', start: 9, quote: 'Read.', color: 'sky', reasoning: 'Review' };
+  const notes: PromptAnnotation[] = [
+    { ...note, id: 'earlier', start: 4 },
+    note,
+    { ...note, id: 'later', start: 14 },
+    { ...note, id: 'detached', start: null },
+    { ...note, id: 'crossing', start: 12, quote: 'd.Re' },
+  ];
+
+  it('scopes by exact UTF-16 offsets and preserves all other notes on a comment-only change', () => {
+    const local = sectionNotes([...notes, { ...note, id: 'stale', quote: 'Lost.' }], range);
+    expect(local).toEqual([{ ...note, start: 0 }]);
+    const resolved = { ...local[0], review: 'resolved' as const };
+    expect(mergeSectionNotes(notes, range, [resolved], before, before)).toEqual([
+      notes[0],
+      { ...note, review: 'resolved' },
+      ...notes.slice(2),
+    ]);
+  });
+
+  it('shifts a repeated following quote even when the deleted section looks identical', () => {
+    expect(mergeSectionNotes(notes, range, [], before, before.slice(0, -5))).toEqual([
+      notes[0],
+      { ...notes[2], start: 9 },
+      notes[3],
+      { ...notes[4], start: null },
+    ]);
+  });
+
+  it('keeps detached edits and appends new comments at document offsets', () => {
+    const comment = { ...note, id: 'new', start: 2, quote: 'OK', review: 'open' as const };
+    const after = before.slice(0, range.start) + '  OK' + before.slice(range.end);
+    expect(mergeSectionNotes(notes, range, [{ ...note, start: null }, comment], before, after)).toEqual([
+      notes[0],
+      { ...note, start: null },
+      { ...notes[2], start: 13 },
+      notes[3],
+      { ...notes[4], start: null },
+      { ...comment, start: 11 },
+    ]);
+  });
+});
 
 describe('#2521: section subtree source editing', () => {
   it.each([

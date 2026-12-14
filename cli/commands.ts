@@ -1,7 +1,7 @@
 /**
  * The CLI's pure argument parsing + result formatting (task #19): no I/O, no fetch — the whole
- * surface is table-testable. The CLI is an RPC formatter over the control API (ADR-236): every
- * subcommand maps to exactly one control command, and `formatResult` turns the JSON result into
+ * surface is table-testable. Each editor subcommand maps to a control command (ADR-236).
+ * `formatResult` turns the JSON result into
  * the human output (`--json` prints the raw result instead).
  */
 
@@ -9,11 +9,18 @@ import { ANNOTATION_COLORS } from '@prompt-studio/control-protocol';
 
 export type Transport = 'ws' | 'http';
 
-export interface ParsedCommand {
-  /** `command` runs a control command in a tab; `targets` and `capabilities` are answered by the Studio. */
-  readonly kind: 'command' | 'targets' | 'capabilities';
-  readonly command: string;
-  readonly args: unknown;
+export type McpAction =
+  | { action: 'list' }
+  | { action: 'register'; name: string; url: string; stdin: boolean; bearerEnv?: string }
+  | { action: 'discover'; server: string };
+
+export type ParsedCommand = ParsedFlags &
+  (
+    | { kind: 'mcp'; command: 'mcp'; args: McpAction }
+    | { kind: 'command' | 'targets' | 'capabilities'; command: string; args: unknown }
+  );
+
+interface ParsedFlags {
   readonly json: boolean;
   readonly port: number;
   readonly token?: string;
@@ -41,10 +48,12 @@ interface CliOptions {
   timeoutMs?: number;
   transport: Transport;
   params?: string;
+  bearerEnv?: string;
   quote?: string;
   start?: number;
   reasoning?: string;
   color?: string;
+  review?: string;
 }
 
 function parseFlags(argv: readonly string[]): { flags: CliOptions; positional: string[] } {
@@ -68,12 +77,14 @@ function parseFlags(argv: readonly string[]): { flags: CliOptions; positional: s
     else if (arg === '--variant') flags.variant = next();
     else if (arg === '--file') flags.file = next();
     else if (arg === '--stdin') flags.stdin = true;
+    else if (arg === '--bearer-env') flags.bearerEnv = next();
     else if (arg === '--message' || arg === '-m') flags.message = next();
     else if (arg === '--from') flags.from = next();
     else if (arg === '--target') flags.target = next();
     else if (arg === '--params') flags.params = next();
     else if (arg === '--quote') flags.quote = next();
     else if (arg === '--reasoning') flags.reasoning = next();
+    else if (arg === '--review') flags.review = next();
     else if (arg === '--color') flags.color = next();
     else if (arg === '--start') {
       const value = next();
@@ -102,6 +113,12 @@ Studio commands (answered by the Studio itself):
   targets                                     list the open editor tabs (browserId, project, document, view)
   capabilities                                list the commands the Studio accepts, with their parameters
 
+MCP settings (standalone Studio, no editor tab required):
+  mcp list                                    list registered servers and tool counts
+  mcp register <name> <url> [--stdin | --bearer-env VAR]
+                                              save the server and discover tools, optionally reading a bearer token
+  mcp discover <name-or-id>                   refresh the saved tool catalog
+
 Editor commands (each runs in ONE open editor tab):
   docs                                        list every document in the catalog
   open <rootId> [--variant SYMBOL]            open a document in the editor
@@ -116,10 +133,11 @@ Editor commands (each runs in ONE open editor tab):
   section <rootId> <sectionId>                print one section's own body
   edit-section <rootId> <sectionId> --file PATH | --stdin [-m MSG]
                                               replace one section's own body
+  reviews                                     list unresolved review comments across this project
   annotations <rootId>                        list applied highlights and reasoning
   annotation <rootId> <annotationId>          read one note
-  create-annotation <rootId> --quote TEXT --reasoning TEXT [--start N] [--color COLOR]
-  update-annotation <rootId> <annotationId> [--quote TEXT] [--start N] [--reasoning TEXT] [--color COLOR]
+  create-annotation <rootId> --quote TEXT --reasoning TEXT [--start N] [--color COLOR] [--review open|resolved]
+  update-annotation <rootId> <annotationId> [--quote TEXT] [--start N] [--reasoning TEXT] [--color COLOR] [--review open|resolved]
   delete-annotation <rootId> <annotationId>   delete a note and keep the prompt text
     Use --file PATH or --stdin in place of --reasoning TEXT. Colors include ${ANNOTATION_COLORS.join(', ')}.
     Repeated quotes need --start N (zero-based UTF-16 offset in the applied Markdown).
@@ -138,7 +156,7 @@ Flags:
   --transport ws|http    ws (default) or the deprecated HTTP relay
 
 Exit codes: 0 ok, 1 command failed, 2 usage, 3 cannot connect, 4 no/ambiguous target, 5 timeout or disconnect.
-The studio must be running (bun run dev) with a browser tab open — the CLI drives that tab.`;
+Editor commands require a running Studio and an open browser tab.`;
 
 export function usage(): string {
   return USAGE;
@@ -157,12 +175,36 @@ export function parseArgs(argv: readonly string[]): ParsedCommand {
     flags.quote !== undefined ||
     flags.start !== undefined ||
     flags.reasoning !== undefined ||
-    flags.color !== undefined;
+    flags.color !== undefined ||
+    flags.review !== undefined;
   if (annotationFields && name !== 'create-annotation' && name !== 'update-annotation')
     throw new CliUsageError(
-      'Use --quote, --start, --reasoning and --color with create-annotation or update-annotation.',
+      'Use --quote, --start, --reasoning, --color and --review with create-annotation or update-annotation.',
     );
+  if (flags.bearerEnv !== undefined && (name !== 'mcp' || rootId !== 'register'))
+    throw new CliUsageError('Use --bearer-env with mcp register.');
   switch (name) {
+    case 'mcp': {
+      if (flags.target || flags.file || flags.params || flags.variant || flags.message || flags.from)
+        throw new CliUsageError('Remove editor flags when managing MCP servers.');
+      const base = { ...flags2Parsed(flags), kind: 'mcp', command: 'mcp' } as const;
+      if (rootId === 'register') {
+        const url = positional[3]?.trim();
+        if (!third?.trim() || !url || positional.length !== 4)
+          throw new CliUsageError('Usage: mcp register <name> <url> [--stdin | --bearer-env VAR]');
+        if (flags.bearerEnv !== undefined && (flags.stdin || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(flags.bearerEnv)))
+          throw new CliUsageError('Choose --stdin or --bearer-env with a valid environment variable name.');
+        return {
+          ...base,
+          args: { action: 'register', name: third.trim(), url, stdin: flags.stdin, bearerEnv: flags.bearerEnv },
+        };
+      }
+      if (flags.stdin) throw new CliUsageError('Use --stdin with mcp register.');
+      if (rootId === 'list' && positional.length === 2) return { ...base, args: { action: 'list' } };
+      if (rootId === 'discover' && third?.trim() && positional.length === 3)
+        return { ...base, args: { action: 'discover', server: third.trim() } };
+      throw new CliUsageError('Usage: mcp list | mcp register <name> <url> | mcp discover <name-or-id>');
+    }
     case 'targets':
       return { ...flags2Parsed(flags), kind: 'targets', command: 'targets', args: {} };
     case 'capabilities':
@@ -219,6 +261,9 @@ export function parseArgs(argv: readonly string[]): ParsedCommand {
         ...flags2Parsed(flags),
       };
     }
+    case 'reviews':
+      if (positional.length !== 1) throw new CliUsageError('Usage: ps reviews');
+      return { command: 'readEditorResource', args: { resource: 'reviews' }, ...flags2Parsed(flags) };
     case 'annotations':
       if (positional.length > 2)
         throw new CliUsageError('Use "ps annotation <rootId> <annotationId>" to read one note.');
@@ -242,12 +287,16 @@ export function parseArgs(argv: readonly string[]): ParsedCommand {
         throw new CliUsageError('Choose just one of --reasoning, --file or --stdin.');
       if (flags.color !== undefined && !ANNOTATION_COLORS.some((color) => color === flags.color))
         throw new CliUsageError(`--color must be one of ${ANNOTATION_COLORS.join(', ')}.`);
+      if (flags.review !== undefined && flags.review !== 'open' && flags.review !== 'resolved')
+        throw new CliUsageError('--review must be open or resolved.');
       const reasoningSource =
         flags.file !== undefined ? { file: flags.file } : flags.stdin ? { stdin: true as const } : undefined;
       if (create && (!flags.quote?.trim() || (!flags.reasoning?.trim() && !reasoningSource)))
         throw new CliUsageError('create-annotation needs --quote and one of --reasoning, --file or --stdin.');
       if (!annotationFields && !reasoningSource)
-        throw new CliUsageError('update-annotation needs a change to the reasoning, color or highlighted text.');
+        throw new CliUsageError(
+          'update-annotation needs a change to the reasoning, color, review state or highlighted text.',
+        );
       return {
         ...flags2Parsed(flags),
         command: create ? 'createAnnotation' : 'updateAnnotation',
@@ -256,6 +305,7 @@ export function parseArgs(argv: readonly string[]): ParsedCommand {
           ...(!create && { annotationId: third }),
           ...(flags.quote !== undefined && { quote: flags.quote }),
           ...(flags.start !== undefined && { start: flags.start }),
+          ...(flags.review !== undefined && { review: flags.review }),
           ...(flags.color !== undefined && { color: flags.color }),
           ...(flags.reasoning !== undefined && { reasoning: flags.reasoning }),
         },
@@ -305,7 +355,7 @@ export function parseArgs(argv: readonly string[]): ParsedCommand {
   }
 }
 
-function flags2Parsed(flags: CliOptions): Omit<ParsedCommand, 'command' | 'args'> {
+function flags2Parsed(flags: CliOptions): ParsedFlags & { kind: 'command' } {
   return {
     kind: 'command',
     json: flags.json,
@@ -325,13 +375,14 @@ export function formatTargets(
     projectName: string | null;
     documentId: string | null;
     view: string | null;
+    unresolvedComments?: number;
   }[],
 ): string {
   if (targets.length === 0) return '(no editor tab is connected)';
   return targets
     .map(
       (target) =>
-        `${target.browserId}  ${target.ready ? 'ready' : 'loading'}  ${target.projectName ?? '-'}  ${target.documentId ?? '-'}${target.view === null ? '' : ` (${target.view})`}`,
+        `${target.browserId}  ${target.ready ? 'ready' : 'loading'}  ${target.projectName ?? '-'}  ${target.documentId ?? '-'}${target.view === null ? '' : ` (${target.view})`}${(target.unresolvedComments ?? 0) > 0 ? `  ${target.unresolvedComments} unresolved` : ''}`,
     )
     .join('\n');
 }
@@ -346,9 +397,38 @@ export function formatCapabilities(
     .join('\n');
 }
 
+interface ReviewComment {
+  rootId: string;
+  sectionId?: string;
+  id: string;
+  quote: string;
+  reasoning: string;
+}
+
+function reviewLocation(comment: ReviewComment) {
+  return comment.sectionId ? `${comment.rootId}/${comment.sectionId}` : comment.rootId;
+}
+
+export function reviewSummary(result: unknown): string | undefined {
+  const comments = (result as { comments?: ReviewComment[] } | null)?.comments;
+  if (!Array.isArray(comments) || !comments.length) return;
+  const locations = [...new Set(comments.map(reviewLocation))];
+  const shown = locations.slice(0, 3).join(', ') + (locations.length > 3 ? ', …' : '');
+  return `${comments.length} unresolved review comment${comments.length === 1 ? '' : 's'} in ${shown}. Run "ps reviews" for details.`;
+}
+
 /** Human-readable rendering of one command's result (`--json` callers never get here). */
 export function formatResult(command: string, result: unknown): string {
   switch (command) {
+    case 'readEditorResource': {
+      const comments = (result as { comments?: ReviewComment[] } | null)?.comments;
+      if (!Array.isArray(comments)) return JSON.stringify(result, null, 2);
+      return (
+        comments
+          .map((comment) => `${reviewLocation(comment)}  ${comment.id}\n> ${comment.quote}\n${comment.reasoning}`)
+          .join('\n\n') || '(no unresolved review comments)'
+      );
+    }
     case 'listDocuments': {
       const rows = result as Array<{ id: string; title: string; loadability: string }>;
       const width = Math.max(...rows.map((row) => row.id.length), 3);

@@ -102,6 +102,7 @@ export interface BrowserState {
   readonly documentId: string | null;
   /** The active view, e.g. `write`, `graph`, `design`; null when no document is open. */
   readonly view: string | null;
+  readonly unresolvedComments?: number;
 }
 
 export interface TargetSummary extends BrowserState {
@@ -162,6 +163,7 @@ export interface CommandResultMessage {
   readonly requestId: string;
   readonly commandId: string;
   readonly state: 'completed' | 'failed';
+  readonly unresolvedComments?: number;
   readonly completionLevel?: CompletionLevel;
   readonly target?: { readonly browserId: string };
   readonly data?: unknown;
@@ -186,7 +188,7 @@ export interface StateUpdateMessage {
   readonly state: BrowserState;
 }
 
-export const EDITOR_RESOURCES = ['document', 'sections', 'findings', 'events'] as const;
+export const EDITOR_RESOURCES = ['document', 'sections', 'findings', 'events', 'reviews'] as const;
 export type EditorResource = (typeof EDITOR_RESOURCES)[number];
 
 /** The gateway supplies browserId. Change notifications carry no document or event contents. */
@@ -305,7 +307,15 @@ export function readBrowserState(value: unknown): BrowserState | null {
   if (projectId === undefined || projectName === undefined || documentId === undefined || view === undefined) {
     return null;
   }
-  return { ready: record.ready, projectId, projectName, documentId, view };
+  const count = record.unresolvedComments;
+  return {
+    ready: record.ready,
+    projectId,
+    projectName,
+    documentId,
+    view,
+    ...(typeof count === 'number' && Number.isSafeInteger(count) && count > 0 && { unresolvedComments: count }),
+  };
 }
 
 export function controlError(code: ErrorCode, message: string, extra: Partial<ControlError> = {}): ControlError {

@@ -38,6 +38,7 @@ export interface VerificationPanelProps {
   onSaveDesign?: (design: PromptDesign) => Promise<void>;
   onDirtyChange?: (dirty: boolean) => void;
   target?: VerificationTarget;
+  onTargetChange?: (target: VerificationTarget) => void;
   semanticSession?: SemanticReviewSession;
   executionPending?: boolean;
   coverage?: {
@@ -62,6 +63,7 @@ export function VerificationPanel({
   onSaveDesign,
   onDirtyChange,
   target: requestedTarget,
+  onTargetChange,
   semanticSession,
   executionPending,
   coverage,
@@ -72,6 +74,11 @@ export function VerificationPanel({
 }: VerificationPanelProps) {
   const [scope, setScope] = useState(WHOLE_PROMPT);
   const [tab, setTab] = useState('findings');
+  function selectTab(value: string) {
+    if (value !== 'checks' && value !== 'findings' && value !== 'ai') return;
+    setTab(value);
+    if (requestedTarget) onTargetChange?.({ ...requestedTarget, tab: value });
+  }
   const [sourceDirty, setSourceDirty] = useState(false);
   const [checksDirty, setChecksDirty] = useState(false);
   const [target, setTarget] = useState<{ start: number; end: number; version: number; heading: string }>();
@@ -159,7 +166,7 @@ export function VerificationPanel({
         </div>
         <CloseButton onClick={onClose} />
       </header>
-      <Tabs value={tab} onValueChange={setTab} className="block min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+      <Tabs value={tab} onValueChange={selectTab} className="block min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
         <div className="mb-4 flex flex-wrap items-end gap-3">
           <label className="min-w-0 text-xs font-medium">
             Review scope
@@ -168,7 +175,10 @@ export function VerificationPanel({
               className="mt-1 block max-w-full rounded-md border border-input bg-background p-2 text-sm"
               value={selectedScope}
               disabled={!!checksDirty}
-              onChange={(event) => setScope(event.target.value)}
+              onChange={(event) => {
+                setScope(event.target.value);
+                if (requestedTarget) onTargetChange?.({ ...requestedTarget, scope: event.target.value });
+              }}
             >
               <option value={WHOLE_PROMPT}>Whole prompt</option>
               {sections.map((section) => (
@@ -268,7 +278,7 @@ export function VerificationPanel({
                   })()}
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="outline" onClick={() => setTab('checks')}>
+                <Button type="button" variant="outline" onClick={() => selectTab('checks')}>
                   Configure checks
                 </Button>
                 {onOpenTests && (

@@ -76,9 +76,10 @@ test('#2533: updating a check retains siblings through persistence and reload', 
     })),
   );
   await page.reload();
-  await page.getByTestId('prompt-root-contracts').click();
-  await page.keyboard.press('Alt+v');
-  await page.getByRole('tab', { name: 'Checks & criteria', exact: true }).click();
+  await expect(page.getByRole('tab', { name: 'Checks & criteria', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
   await expect(rules).toContainText('Alpha revised.');
   await expect(rules).toContainText('Beta baseline.');
   expect((await readback()).text).toBe(source);

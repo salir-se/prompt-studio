@@ -39,8 +39,14 @@ const documentArgs = {
 
 const annotationId = z.string().min(1).describe('The id returned by list_annotations or create_annotation.');
 const quote = z.string().min(1).describe('Exact text from read_document, including whitespace.');
-const reasoning = z.string().min(1).describe('Why the highlighted passage matters.');
+const reasoning = z.string().min(1).describe('Review feedback or why the highlighted passage matters.');
 const highlightArgs = {
+  review: z
+    .enum(['open', 'resolved'])
+    .optional()
+    .describe(
+      'Set open to request review or reopen a comment, resolved to close it. Omit on creation for a reasoning note.',
+    ),
   start: z.number().int().nonnegative().optional().describe('Zero-based UTF-16 offset. Required for repeated quotes.'),
   color: z.enum(ANNOTATION_COLORS).optional(),
 };
@@ -220,9 +226,9 @@ export const TOOLS: readonly ToolDefinition[] = [
   },
   {
     name: 'list_annotations',
-    title: 'List reasoning notes',
+    title: 'List reasoning notes and review comments',
     description:
-      'List applied annotations on the open project prompt, including their ids, quotes, colors, reasoning and whether they are still attached.',
+      'List applied annotations on the open project prompt, including section IDs, quotes, reasoning, attachment and review status. Review comments are open or resolved.',
     inputSchema: documentArgs,
     command: 'listAnnotations',
     toArgs: (input) => input,
@@ -237,9 +243,9 @@ export const TOOLS: readonly ToolDefinition[] = [
   },
   {
     name: 'create_annotation',
-    title: 'Add a reasoning note',
+    title: 'Add a reasoning note or review comment',
     description:
-      'Highlight an exact quote in the open project prompt. Saves reasoning for optional whole-prompt AI review without changing the Markdown or running a model. Default color is amber.',
+      'Highlight an exact quote in the open project prompt. Pass review set to open to request changes. Only ordinary reasoning notes inform optional AI review. Default color is amber.',
     inputSchema: { ...documentArgs, quote, reasoning, ...highlightArgs },
     command: 'createAnnotation',
     toArgs: (input) => input,
@@ -248,7 +254,7 @@ export const TOOLS: readonly ToolDefinition[] = [
     name: 'update_annotation',
     title: 'Update a reasoning note',
     description:
-      'Change reasoning or color, or reattach an annotation by supplying a new quote or start. Omitted fields are preserved. Leaves prompt text unchanged.',
+      'Resolve or reopen a comment with review, change reasoning or color, or reattach an annotation by supplying a new quote or start. Omitted fields are preserved. Leaves prompt text unchanged.',
     inputSchema: {
       ...documentArgs,
       annotationId,
@@ -347,7 +353,7 @@ export const TOOLS: readonly ToolDefinition[] = [
     name: 'run_checks',
     title: 'Run automatic checks',
     description:
-      "Run the OPEN prompt's automatic checks — the Verify button — and return the findings (severity, message, rule, section). Opens Verify → Findings for the person. Free and fast; it never runs the paid AI review.",
+      "Run the OPEN prompt's automatic checks — the Verify button — and return the findings (severity, message, rule, section). Checks the applied prompt in the background during an edit. Otherwise opens Verify → Findings. Free and fast. Never starts paid AI review.",
     inputSchema: documentArgs,
     command: 'runChecks',
     toArgs: (input) => input,
@@ -384,7 +390,7 @@ export const TOOLS: readonly ToolDefinition[] = [
     name: 'get_proposal_status',
     title: 'Get proposal status',
     description:
-      'Whether the person accepted a proposed check as proposed ("accepted"), changed it before saving ("edited", with the saved version), rejected it ("rejected"), or has not decided ("pending"). Proposals last until the tab reloads.',
+      'Whether the person accepted a proposed check as proposed ("accepted"), changed it before saving ("edited", with the saved version), rejected it ("rejected"), or has not decided ("pending"). Check the same editor tab and project after a reload.',
     inputSchema: { ...browserIdArg, proposalId: z.string().describe('From propose_check') },
     command: 'getProposalStatus',
     toArgs: (input) => input,
@@ -431,7 +437,7 @@ export const TOOLS: readonly ToolDefinition[] = [
     name: 'list_targets',
     title: 'List editor tabs',
     description:
-      'The open Prompt Studio editor tabs: browserId, whether each is ready, its project, open document and view. Use a browserId on other tools when several tabs are open.',
+      'The open Prompt Studio editor tabs: browserId, whether each is ready, its project, open document, view and unresolvedComments count when positive. Read the reviews resource or list_documents to locate feedback. Use a browserId on other tools when several tabs are open.',
     inputSchema: {},
     command: LIST_TARGETS_COMMAND,
     toArgs: () => ({}),

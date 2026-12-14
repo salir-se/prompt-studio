@@ -8,7 +8,8 @@ import {
 } from './definition-transfer';
 import {
   type ProjectDefinitions,
-  type ProjectTool,
+  type LocalProjectTool,
+  type LinkedProjectTool,
   type ProjectVariable,
   validateProjectDefinitions,
 } from './project-definitions';
@@ -70,13 +71,15 @@ export function useDefinitionsEditor({
       await onSave(validateProjectDefinitions(next()));
       done();
       setNotice('Saved to this project.');
+      return true;
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Could not save. Your changes are still here; try again.');
+      return false;
     } finally {
       setBusy(false);
     }
   }
-  function edit(entry: ProjectVariable | ProjectTool) {
+  function edit(entry: ProjectVariable | LocalProjectTool) {
     if (!confirmReplaceEditor()) return;
     setError(null);
     setNotice(null);
@@ -99,7 +102,7 @@ export function useDefinitionsEditor({
     if (!editor) return;
     return save(
       () => {
-        const entry: ProjectVariable | ProjectTool =
+        const entry: ProjectVariable | LocalProjectTool =
           kind === 'variables'
             ? {
                 name: editor.name.trim(),
@@ -159,7 +162,7 @@ export function useDefinitionsEditor({
       setError(failure instanceof Error ? failure.message : 'Could not export these definitions.');
     }
   }
-  function startNew(tool?: ProjectTool) {
+  function startNew(tool?: LocalProjectTool) {
     if (!confirmReplaceEditor()) return false;
     setEditor(
       tool
@@ -197,13 +200,20 @@ export function useDefinitionsEditor({
     upload,
     download,
     create: () => startNew(),
-    createFromTool: (tool: ProjectTool) => startNew(tool),
+    createFromTool: (tool: LocalProjectTool) => startNew(tool),
     applyImport: () =>
       imported &&
       save(
         () => mergeDefinitionImport(definitions, imported, kind, conflictChoice === 'replace'),
         () => setImported(null),
       ),
+    linkTools: (links: readonly LinkedProjectTool[]) => {
+      const byName = new Map(links.map((link) => [link.name, link]));
+      return save(
+        () => ({ ...definitions, tools: definitions.tools.map((tool) => byName.get(tool.name) ?? tool) }),
+        () => setPendingDelete(null),
+      );
+    },
     remove: (name: string) =>
       save(
         () => ({ ...definitions, [kind]: definitions[kind].filter((entry) => entry.name !== name) }),

@@ -11,7 +11,7 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "bun ../../scripts/bun-lint.ts ."
+    "lint": "bun lint --no-script ."
   },
   "dependencies": {
     "@prompt-studio/markdown": "workspace:*",

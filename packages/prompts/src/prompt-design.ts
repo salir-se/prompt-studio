@@ -104,17 +104,24 @@ const AuthoredVariableSchema = lazyType(() =>
 
 export const ANNOTATION_COLORS = ['amber', 'mint', 'sky', 'violet', 'rose'] as const;
 
-const AnnotationSchema = lazyType(() =>
+/** Agent replies are ordered snapshots of a highlighted passage. An empty replacement records deletion. */
+export const AnnotationRepliesSchema = lazyType(() =>
+  type({ before: /\S/, after: 'string', createdAt: 'string.date.iso', '+': 'reject' }).array(),
+);
+
+export const PromptAnnotationSchema = lazyType(() =>
   type({
     id: 'string > 0',
     start: '(number.integer >= 0) | null',
     quote: /\S/,
     reasoning: /\S/,
+    'review?': "'open' | 'resolved'",
+    'replies?': AnnotationRepliesSchema,
     color: type.enumerated(...ANNOTATION_COLORS),
     '+': 'reject',
   }),
 );
-export type PromptAnnotation = Readonly<typeof AnnotationSchema.infer>;
+export type PromptAnnotation = Readonly<typeof PromptAnnotationSchema.infer>;
 
 export const PromptDesignSchema = lazyType(() =>
   type({
@@ -131,7 +138,7 @@ export const PromptDesignSchema = lazyType(() =>
     output: AuthoredPromptOutputContractSchema,
     variables: AuthoredVariableSchema.array(),
     verificationProfiles: PromptVerificationProfileSchema.array(),
-    'annotations?': AnnotationSchema.array().narrow(
+    'annotations?': PromptAnnotationSchema.array().narrow(
       (notes, ctx) =>
         new Set(notes.map((note) => note.id)).size === notes.length || ctx.mustBe('annotations with unique IDs'),
     ),

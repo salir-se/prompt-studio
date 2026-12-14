@@ -312,7 +312,7 @@ export function buildVerificationCommands(surface: VerificationCommandSurface): 
       if (!proposal) {
         throw new ControlCommandError(
           'missing_target',
-          `No proposal "${proposalId}" in this tab. Proposals last until the tab reloads; propose it again.`,
+          `No proposal "${proposalId}" in this tab. Check the editor tab and project before proposing it again.`,
         );
       }
       return describeProposal(proposal);

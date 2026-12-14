@@ -10,20 +10,22 @@ import {
   exitCodeFor,
   localControlUrl,
 } from '@prompt-studio/control-protocol';
-import { ControlCallError, callCommand, discoverToken } from './client';
+import { manageMcpServers } from './mcp';
+import { ControlCallError, callCommandWithTarget, discoverToken } from './client';
 import {
   CliUsageError,
   formatCapabilities,
   formatResult,
   formatTargets,
+  reviewSummary,
   type ParsedCommand,
   parseArgs,
 } from './commands';
 
 /**
- * The CLI entry (task #19; docs/remote-control.md): parse → connect to the Studio's WebSocket gateway → one
- * request → print. stdout carries the result only (`--json`: raw JSON; a failure with `--json` prints
- * `{"ok":false,"error":{...}}`); diagnostics go to stderr. Exit codes come from the protocol's `exitCodeFor`
+ * The CLI prints the requested result to stdout. Editor commands can also read unresolved
+ * reviews from the same tab for a short diagnostic on stderr. A failure with `--json` prints
+ * `{"ok":false,"error":{...}}`. Exit codes come from the protocol's `exitCodeFor`
  * (0 ok, 1 command failed, 2 usage, 3 cannot connect, 4 target, 5 timeout/disconnect).
  *
  * Run from the repo: `bun run ps -- <command>` (package.json script), or directly:
@@ -105,6 +107,22 @@ export async function runCli(argv: readonly string[], io: CliIo = consoleIo): Pr
     throw error;
   }
 
+  if (parsed.kind === 'mcp') {
+    try {
+      const servers = await manageMcpServers(
+        parsed.args,
+        { port: parsed.port, token, timeoutMs: parsed.timeoutMs },
+        readStdin,
+      );
+      const lines = servers.map((server) => `${server.name}  ${server.id}  ${server.url}  ${server.toolCount} tools`);
+      io.out(parsed.json ? JSON.stringify(servers, null, 2) : lines.join('\n') || 'No MCP servers registered.');
+      return EXIT_CODES.ok;
+    } catch (error) {
+      if (error instanceof ControlCallError) return report(io, parsed.json, error.error);
+      throw error;
+    }
+  }
+
   let args: unknown;
   try {
     args = await commandArgs(parsed);
@@ -140,6 +158,16 @@ export async function runCli(argv: readonly string[], io: CliIo = consoleIo): Pr
     });
     if (result.state === 'completed') {
       io.out(parsed.json ? JSON.stringify(result.data ?? null, null, 2) : formatResult(parsed.command, result.data));
+      if (result.unresolvedComments)
+        await notifyReviews(parsed, io, result.target?.browserId, async (browserId, timeoutMs) => {
+          const response = await client.command({
+            action: 'readEditorResource',
+            params: { resource: 'reviews' },
+            target: { browserId },
+            timeoutMs,
+          });
+          if (response.state === 'completed') return response.data;
+        });
       return EXIT_CODES.ok;
     }
     return report(io, parsed.json, result.error ?? controlError('internal', 'The Studio sent no error.'));
@@ -162,16 +190,49 @@ async function runHttp(parsed: ParsedCommand, token: string, args: unknown, io: 
     return EXIT_CODES.ok;
   }
   try {
-    const result = await callCommand(
+    const { result, browserId } = await callCommandWithTarget(
       { port: parsed.port, token, ...(parsed.target === undefined ? {} : { browserId: parsed.target }) },
       parsed.command,
       args,
     );
     io.out(parsed.json ? JSON.stringify(result, null, 2) : formatResult(parsed.command, result));
+    await notifyReviews(parsed, io, browserId, async (id, timeoutMs) => {
+      const response = await callCommandWithTarget(
+        { port: parsed.port, token, browserId: id, signal: AbortSignal.timeout(timeoutMs) },
+        'readEditorResource',
+        { resource: 'reviews' },
+      );
+      return response.result;
+    });
     return EXIT_CODES.ok;
   } catch (error) {
     if (error instanceof ControlCallError) return report(io, parsed.json, error.error);
     throw error;
+  }
+}
+
+// Keep the follow-up on the original tab. Older HTTP relays may omit its identity.
+async function notifyReviews(
+  parsed: ParsedCommand,
+  io: CliIo,
+  browserId: string | undefined,
+  read: (id: string, timeoutMs: number) => Promise<unknown>,
+) {
+  if (parsed.command === 'readEditorResource' && (parsed.args as { resource?: string }).resource === 'reviews') return;
+  const target = browserId ?? parsed.target;
+  if (!target) return;
+  const timeoutMs = Math.min(750, parsed.timeoutMs ?? 750);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const deadline = new Promise<undefined>((resolve) => {
+      timer = setTimeout(() => resolve(undefined), timeoutMs);
+    });
+    const summary = reviewSummary(await Promise.race([read(target, timeoutMs), deadline]));
+    if (summary) io.err(summary);
+  } catch {
+    // An unavailable reviews resource must never change the outcome of the user's command.
+  } finally {
+    clearTimeout(timer);
   }
 }
 

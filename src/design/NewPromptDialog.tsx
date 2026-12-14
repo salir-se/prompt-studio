@@ -248,7 +248,8 @@ export function NewPromptDialog({
                     </label>
                     {knownTool ? (
                       <p className="text-xs text-muted-foreground">
-                        Using the existing project tool: {knownTool.description}
+                        Using the existing project tool:{' '}
+                        {'mcp' in knownTool ? `MCP · ${knownTool.mcp.toolName}` : knownTool.description}
                       </p>
                     ) : (
                       tool.trim() && (

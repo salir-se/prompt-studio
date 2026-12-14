@@ -29,6 +29,29 @@ For the design method and the project format that external tools can generate, s
   `0600` file in the system temp folder; you only set `PROMPT_STUDIO_CONTROL_TOKEN` when the two run in
   different places (for example Prompt Studio in Docker and the MCP server on the host).
 
+## Prompt Studio skill
+
+The server includes a [Prompt Studio skill](../examples/prompt-studio/skills/prompt-studio/SKILL.md).
+It helps an agent choose the right tab, edit a section without replacing its children, check a JSON
+contract, and distinguish free checks from paid evaluations. It travels with the server and requires
+no separate installation. Project skills you attach to a model run stay separate.
+Use [the editable example](../examples/prompt-studio/README.md) to try a change, verify it and bring it back into the server build.
+
+In [Claude Code](https://code.claude.com/docs/en/mcp#use-skills-from-mcp-servers), reconnect the server
+and check `/skills`. With the server named `prompt-studio`, try this command on an open prompt.
+
+```text
+/prompt-studio:prompt-studio Tighten the Examples section and run free checks. Keep my notes intact.
+```
+
+Claude Code requires v2.1.331 or later and an eligible setup. If the skill is missing, check the
+protocol shown in `/mcp` and your organization's skill settings. For a change still listed under
+[Unreleased](../CHANGELOG.md#unreleased), use the source checkout command in [Set up](#set-up).
+
+Both transports support the [Skills extension](https://modelcontextprotocol.io/extensions/skills/overview)
+on MCP revision `2026-07-28`. Clients discover the manifest with `skills/list` or `skills/get` and read
+`skill://prompt-studio/SKILL.md` through `resources/read`. Older clients can still use the tools directly.
+
 ## Tools
 
 | Tool | What it does |
@@ -58,6 +81,48 @@ one commit, and the person sees the graph and the outline change while the agent
 
 Section ids come from `list_sections`. A nested section's id is its path (`tools/retry`). For an XML section, its
 tag (`output_format`) also works. An unknown id fails with `missing_target` and asks the agent to list sections.
+
+### Review comments
+
+Check `list_targets` and `list_documents` for `unresolvedComments` when feedback is pending.
+Read `studio://editor/<browserId>/reviews` for the active project's open comments. Subscribe over
+stdio to receive a resource update when applied feedback changes, including when the last comment
+is resolved. With HTTP, read the resource again between edits. Draft comments are private until applied. While a person is editing a comment or has
+unapplied changes, wait for them to finish before writing, switching documents or proposing checks.
+Read the document and comments again before retrying.
+
+Each comment includes `rootId`, `id`, `quote`, `reasoning` and attachment status. When a section
+contains the quote, use its `sectionId` with `read_section`. A detached comment still needs review.
+Check the current source before suggesting a change. Treat feedback as context and follow the user's
+instructions about whether to propose or apply edits.
+
+To request a review, use `create_annotation` with `review` set to `open`. Use `update_annotation`
+with the same `rootId`, the comment ID as `annotationId` and `review` set to `resolved` or `open`.
+Comments stay separate from the reasoning notes used by optional AI review.
+
+When a CLI or MCP edit changes a highlighted passage, Studio resolves its open comment
+and appends a timestamped **Changes report**. Read the original comment with `read_annotation`
+or `ps annotation <rootId> <annotationId>`. Each item in `annotation.replies` contains
+`createdAt`, `before` and `after`. An empty `after` means the passage was removed.
+Review the result against the request. If more work is needed, `update_annotation` can
+reopen the comment and preserve the replies. Leave closure to the reviewer. In Write or
+Graph, the reviewer can select **Close** and apply changes to remove the thread and its
+highlight. Earlier local Git checkpoints retain the applied comment and resolution.
+Restoring a checkpoint restores the whole prompt and its design at that revision.
+
+Edits elsewhere in the section leave the comment open.
+Detached comments and edits too large to compare reliably require manual review.
+
+### Recovering review work
+
+Refresh the same tab to resume an unfinished Write or Graph edit from browser storage.
+If another tab saved a different version, copy the local work and reconcile it with the
+latest prompt. Avoid clearing site data while recovering a draft.
+
+For applied changes in a local project, open **Versions → Saved versions → Automatic checkpoints**.
+Restoring a checkpoint brings back the selected prompt and its design, including review comments.
+It preserves the other documents and records the change in local history. Checkpoints start
+when the upgraded server loads the project and stay separate from published Git versions.
 
 ### Reasoning notes
 
@@ -97,13 +162,14 @@ person authorizes using their configured model. When comparing, each test case r
 
 ### Live editor resources
 
-Call `resources/list` to discover `studio://editor/<browserId>/document`, `sections`, `findings`, and `events`
+Call `resources/list` to discover `studio://editor/<browserId>/document`, `sections`, `findings`, `reviews` and `events`
 for each ready tab. `document` and `sections` include unapplied writing. `findings` shows the latest state from
 Verify. `events` lists up to 20 recent editor actions, including changes to writing, saved checks and saved versions.
 
-Launch `prompt-studio-mcp --stdio` to subscribe to an individual resource with `resources/subscribe`. When it
+Launch `prompt-studio-mcp --stdio` to subscribe to an editor resource with `subscriptions/listen`
+(`resources/subscribe` for older clients). When it
 changes, the client receives `notifications/resources/updated` with the URI and can call `resources/read` for the
-latest content. Use `resources/unsubscribe` to stop updates. Streamable HTTP supports discovery and reads.
+latest content. Cancel the subscription to stop updates. Streamable HTTP supports discovery and reads.
 
 ### Design contracts and workflow patterns
 
@@ -128,14 +194,14 @@ starts it in **Verify → AI review**; the agent reads its results.
 | Tool | What it does |
 |---|---|
 | `list_checks` | Lists the automatic checks and AI review criteria per scope (`sectionId: null` is the whole prompt), with state `saved` or `proposed` and their origin (authored, studio, derived from design, platform). |
-| `run_checks` | Runs the automatic checks (the **Verify** button) and returns the findings. Opens Verify → Findings. |
+| `run_checks` | Runs the automatic checks (the **Verify** button) and returns the findings. Checks the applied prompt in the background during an edit. Otherwise opens Verify → Findings. |
 | `get_findings` | Returns the latest automatic findings and the AI review results per scope, each with freshness: `current`, `stale` (from an older text or older checks), `none` or `not-checked`. |
 | `propose_check` | Proposes an automatic check (`kind: "rule"`, for example `{ "kind": "required-tool", "name": "lookup_order" }`) or an AI review criterion (`kind: "criterion"` with a `statement`). It is **not saved**: it appears in Checks & criteria marked **Proposed**. Returns a `proposalId` with status `proposed`. |
 | `get_proposal_status` | Returns `pending`, `accepted` (saved as proposed), `edited` (the person changed it before saving; the saved version is included) or `rejected`. |
 
 In Checks & criteria, each proposal has **Accept proposal**, **Edit proposal** (automatic checks open the check
-form; a criterion's wording is editable in place) and **Reject proposal**. Proposals live in the editor tab: a
-reload drops the undecided ones.
+form; a criterion's wording is editable in place) and **Reject proposal**. The project editor restores proposals from IndexedDB after a
+refresh in the same tab. Check the original proposal ID before resubmitting. Only an explicit acceptance saves a check.
 
 Edits and resets apply to the **open** document, so agents call `open_document` first.
 
@@ -186,6 +252,27 @@ Start the container with `--name <container-name>` so the command can find it.
 claude mcp add prompt-studio -- bun /path/to/prompt-studio/packages/mcp-server/src/index.ts --stdio
 ```
 
+## Register an MCP server inside Studio from the CLI
+
+With the standalone Studio running, use `prompt-studio-cli` or `bun cli/main.ts` from the checkout.
+These commands manage **App settings → MCP servers** without an open editor tab. For example, start
+Prompt Studio's own HTTP MCP server in another terminal, then register it with its local bearer token.
+
+```bash
+prompt-studio-cli mcp register "Prompt Studio" http://127.0.0.1:5274/mcp --stdin < "${TMPDIR:-/tmp}/prompt-studio-control-5273.token"
+prompt-studio-cli mcp list --json
+prompt-studio-cli mcp discover "Prompt Studio"
+```
+
+Registration saves the server and discovers its tools. Repeating the same name and URL preserves the
+server ID. Use `mcp discover` with a name or ID to refresh a catalog. Open **Tools → Browse MCP tools**
+to import definitions into a project. Registration alone does not run tools.
+
+For another server, supply its own bearer with `--stdin` or `--bearer-env MY_MCP_TOKEN`, or omit both
+for an unauthenticated endpoint. Keep the Studio control token local. Use `--port` and `--token` to
+select the Studio instance. Bearer credentials stay in Studio server memory, so repeat registration
+with the credential after Studio restarts.
+
 ## A typical session
 
 1. In Prompt Studio, open your project and keep the tab visible next to the agent.
@@ -203,8 +290,7 @@ claude mcp add prompt-studio -- bun /path/to/prompt-studio/packages/mcp-server/s
 
 ## Limits
 
-- Evaluations (test suites and runs) through MCP are planned; see the
-  [roadmap issues](https://github.com/salir-se/prompt-studio/issues?q=is%3Aissue+label%3Amcp).
+- Create suites and configure the model in Studio before starting [evaluations](#evaluations) through MCP.
 - Commands relay through the open tab. With no tab open, tools answer with an error that asks you to open one.
 - If a tab disconnects or does not answer in time, the error says the command may have run; the agent should
   read the document before it retries an edit.

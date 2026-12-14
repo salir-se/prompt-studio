@@ -6,8 +6,10 @@
  * Silent without a server token (vitest) — see ws-control-channel.ts.
  */
 
-import { useEffect, useRef } from 'react';
+import { ControlCommandError } from '@prompt-studio/control-protocol';
+import { useEffect, useMemo, useRef } from 'react';
 import { type AppCommandSurface, browserStateOf, buildAppCommands } from './app-commands';
+import { projectReviews } from './editor-resource';
 import { type ControlChannelHandle, connectWsControlChannel } from './ws-control-channel';
 
 /**
@@ -19,6 +21,8 @@ import { type ControlChannelHandle, connectWsControlChannel } from './ws-control
 export function useAppControlChannel(surface: AppCommandSurface): void {
   const commandsRef = useRef<ReturnType<typeof buildAppCommands>>({} as ReturnType<typeof buildAppCommands>);
   commandsRef.current = buildAppCommands(surface);
+  const restoring = useRef(surface.restoringDraft);
+  restoring.current = surface.restoringDraft;
   const state = browserStateOf(surface);
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -26,7 +30,30 @@ export function useAppControlChannel(surface: AppCommandSurface): void {
 
   useEffect(() => {
     const channel = connectWsControlChannel(
-      (command) => commandsRef.current[command],
+      (command) => {
+        if (!restoring.current?.()) return commandsRef.current[command];
+        // An agent can send its next command immediately after openDocument,
+        // before IndexedDB has told us whether this tab has unfinished work.
+        const { projectId, documentId } = stateRef.current;
+        return async (params) => {
+          const deadline = Date.now() + 2000;
+          while (restoring.current?.() && Date.now() < deadline) {
+            await new Promise((resolve) => setTimeout(resolve, 16));
+          }
+          if (
+            channelRef.current !== channel ||
+            restoring.current?.() ||
+            projectId !== stateRef.current.projectId ||
+            documentId !== stateRef.current.documentId
+          ) {
+            throw new ControlCommandError(
+              'not_ready',
+              'Wait for Studio to restore the draft and recheck the active document.',
+            );
+          }
+          return commandsRef.current[command](params);
+        };
+      },
       () => stateRef.current,
     );
     channelRef.current = channel;
@@ -36,10 +63,10 @@ export function useAppControlChannel(surface: AppCommandSurface): void {
     };
   }, []);
 
-  const { ready, projectId, projectName, documentId, view } = state;
+  const { ready, projectId, projectName, documentId, view, unresolvedComments } = state;
   useEffect(() => {
-    channelRef.current?.publishState({ ready, projectId, projectName, documentId, view });
-  }, [ready, projectId, projectName, documentId, view]);
+    channelRef.current?.publishState({ ready, projectId, projectName, documentId, view, unresolvedComments });
+  }, [ready, projectId, projectName, documentId, view, unresolvedComments]);
 
   const text = surface.editorDraft?.text ?? surface.loadedDocument?.text;
   const draft = surface.editorDraft?.dirty;
@@ -54,6 +81,15 @@ export function useAppControlChannel(surface: AppCommandSurface): void {
   useEffect(() => {
     channelRef.current?.publishResources(['findings']);
   }, [projectId, documentId, variant, findings, freshness, semantic]);
+
+  const { roots, loadedDocument, sections } = surface;
+  const reviews = useMemo(
+    () => JSON.stringify(projectReviews(roots, loadedDocument, sections?.tree)),
+    [roots, loadedDocument, sections?.tree],
+  );
+  useEffect(() => {
+    channelRef.current?.publishResources(['reviews']);
+  }, [projectId, reviews]);
 
   const events = surface.editorEvents;
   useEffect(() => {

@@ -19,6 +19,7 @@ export function useComposing(
   variables: readonly string[],
   workflow: string | undefined,
   onChange: (text: string) => void,
+  scope: 'document' | 'section',
 ) {
   const container = useRef<HTMLFieldSetElement>(null);
   const selection = useRef({ start: 0, end: 0 });
@@ -107,12 +108,12 @@ export function useComposing(
   }
   function keyDown(event: KeyboardEvent<HTMLFieldSetElement>) {
     if (event.nativeEvent.isComposing || composing.current || event.defaultPrevented) return;
-    if (matchesShortcut(event, 'jump')) {
+    if (scope === 'document' && matchesShortcut(event, 'jump')) {
       event.preventDefault();
       openJump();
       return;
     }
-    if (matchesShortcut(event, 'addSection') || matchesShortcut(event, 'workflow')) {
+    if (scope === 'document' && (matchesShortcut(event, 'addSection') || matchesShortcut(event, 'workflow'))) {
       event.preventDefault();
       if (matchesShortcut(event, 'addSection')) setInsertOpen(true);
       else setStepsOpen(true);
@@ -136,6 +137,7 @@ export function useComposing(
       return;
     }
     if (
+      scope === 'document' &&
       event.altKey &&
       !event.ctrlKey &&
       !event.metaKey &&

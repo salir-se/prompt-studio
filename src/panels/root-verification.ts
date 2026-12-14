@@ -226,7 +226,7 @@ export function runRootVerification(root: CatalogRoot, text: string): Verificati
     ];
     const consolidated = definition.profiles.find((profile) => profile.scope === 'consolidated');
     for (const note of root.design?.annotations ?? []) {
-      if (attached(note, text)) continue;
+      if (note.review === 'resolved' || attached(note, text)) continue;
       findings.push({
         source: 'deterministic',
         scope: 'consolidated',

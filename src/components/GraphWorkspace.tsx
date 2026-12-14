@@ -5,11 +5,13 @@ import { Button } from '@prompt-studio/ui/button';
 import type { ReactNode } from 'react';
 import type { CatalogRoot } from '../catalog/root-catalog';
 import { useMediaQuery } from '../hooks/use-media-query';
+import type { ProjectTool } from '../prompt-repo/project-definitions';
 import { Inspector } from './Inspector';
 
 export function GraphWorkspace({
   selectedNode,
   selectedRoot,
+  projectTools,
   onDesignSection,
   fileEditor,
   fileDetails,
@@ -21,6 +23,7 @@ export function GraphWorkspace({
   fileDetails?: ReactNode;
   selectedNode?: PromptGraphNode;
   selectedRoot?: CatalogRoot;
+  projectTools?: readonly ProjectTool[];
   onDesignSection?: (nodeId: string) => void;
   onCloseInspector?: () => void;
   inspectorHidden?: boolean;
@@ -86,6 +89,7 @@ export function GraphWorkspace({
                 <Inspector
                   node={selectedNode}
                   model={canvas.model}
+                  projectTools={projectTools}
                   selectedRoot={selectedRoot}
                   onEditSection={(id) => canvas.onEditNode?.(id)}
                   onDesignSection={onDesignSection}

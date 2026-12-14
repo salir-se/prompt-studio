@@ -120,7 +120,6 @@ it('authors and structures a generic prompt, preserves cancelled navigation, and
     await browserExpect(page.getByRole('treeitem', { name: /^evidence$/i })).toBeVisible();
     await browserExpect.poll(savedPrompt).toContain('<evidence>');
     await page.reload();
-    await page.getByTestId('prompt-root-document-extraction').click();
     await browserExpect(writer).toHaveValue(/<evidence>/);
     const storedDocument = await savedDocument();
     const stored = readWorkspacePrompt(storedDocument.text, storedDocument.designText);

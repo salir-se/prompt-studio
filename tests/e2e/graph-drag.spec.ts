@@ -277,3 +277,46 @@ test('#2540: connections follow facing sides during dragging and keyboard moves 
   }
   expect((await savedPrompt(page)).text).toBe(source);
 });
+
+test('the Prompt Studio skill groups all 35 tools on collapse and restores the group on refresh', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await page.getByRole('button', { name: 'Preview example' }).click();
+  await page.getByRole('button', { name: 'Import as new project' }).click();
+  await page.getByTestId('prompt-root-prompt-studio').click();
+  await page.getByRole('button', { name: 'Graph', exact: true }).click();
+
+  const tools = page.locator('.react-flow__node[data-id^="tool:"]');
+  const group = page.locator('.react-flow__node[data-id="tool-group"]');
+  const collapse = page.getByRole('button', { name: 'Collapse all sections', exact: true });
+  await expect(tools).toHaveCount(35);
+  const zoom = () =>
+    page.locator('.react-flow__viewport').evaluate((node) => new DOMMatrix(getComputedStyle(node).transform).a);
+  const expandedZoom = await zoom();
+  await collapse.click();
+  await expect.poll(zoom).toBeGreaterThan(expandedZoom);
+  await expect(page.locator('.react-flow__edge[data-id^="group:"]')).toHaveCount(8);
+  await expect(group).toHaveText('Tools (35) · Expand');
+  await expect(tools).toHaveCount(0);
+
+  await page.reload();
+  await expect(group).toHaveText('Tools (35) · Expand');
+  await expect(tools).toHaveCount(0);
+  await expect(group).toBeInViewport();
+  await group.click();
+  await expect(page.getByTestId('fragment-node').first()).toHaveAttribute('data-collapsed', 'true');
+  await expect(group).toHaveCount(0);
+  await expect(tools).toHaveCount(35);
+  await page.locator('.react-flow__node[data-id="tool:list_targets"]').click();
+  const inspector = page.getByTestId('prompt-studio-inspector');
+  await expect(inspector.getByRole('heading', { name: 'list_targets' })).toBeVisible();
+  await expect(inspector.getByText('Project definition')).toBeVisible();
+  await inspector.getByRole('button', { name: 'Back to graph' }).click();
+
+  await collapse.click();
+  await expect(group).toBeVisible();
+  await page.getByRole('button', { name: 'Expand all sections', exact: true }).click();
+  await expect(group).toHaveCount(0);
+  await expect(tools).toHaveCount(35);
+  await expect(page.locator('[data-testid="fragment-node"][data-collapsed="true"]')).toHaveCount(0);
+});

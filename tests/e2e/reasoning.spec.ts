@@ -65,6 +65,10 @@ test('reasoning notes survive project reload and stay outside prompt text', asyn
   await select('verified facts');
   await button('Attach to selection').click();
   await expect(mark).toHaveText('verified facts');
+  page.once('dialog', async (dialog) => {
+    expect(dialog.message()).toContain('unapplied notes and comments');
+    await dialog.accept();
+  });
   await button('Discard draft').click();
   await expect(mark).toHaveText('only the supplied evidence');
   await button('Edit').first().click();

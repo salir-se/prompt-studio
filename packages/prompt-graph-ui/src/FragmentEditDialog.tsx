@@ -32,19 +32,27 @@ import {
   DialogTitle,
 } from '@prompt-studio/ui/dialog';
 import { cn } from '@prompt-studio/ui/utils';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { HighlightedPromptText } from './HighlightedPromptText';
 
 export interface FragmentEditDialogProps {
   open: boolean;
   title: string;
   initialText: string;
+  /** A private recovery snapshot never replaces the applied baseline. */
+  restoredText?: string;
+  onDraftChange?: (text: string) => void;
+  saving?: boolean;
+  stale?: boolean;
   /** Failed Apply guidance; the caller keeps the dialog open so the draft can be recovered. */
   error?: string;
   /** `{{variable}}` names known to the enclosing prompt — feeds the Raw highlighter's violet/amber split. */
   knownVariables?: readonly string[];
   /** Known tool names — feeds the Raw highlighter's sky tinting. */
   toolNames?: readonly string[];
+  /** A host can supply a richer editor and stage metadata alongside the text. */
+  renderRawEditor?: (draft: string, change: (text: string) => void, modeToggle: ReactNode) => ReactNode;
+  metadataChanged?: boolean;
   onApply: (text: string) => void;
   onCancel: () => void;
 }
@@ -58,13 +66,23 @@ export function FragmentEditDialog({
   open,
   title,
   initialText,
+  restoredText,
+  onDraftChange,
+  saving,
+  stale,
   error,
   knownVariables,
   toolNames,
+  renderRawEditor,
+  metadataChanged,
   onApply,
   onCancel,
 }: FragmentEditDialogProps): React.JSX.Element {
-  const [draft, setDraft] = useState(initialText);
+  const [draft, setDraft] = useState(restoredText ?? initialText);
+  function changeDraft(next: string) {
+    setDraft(next);
+    onDraftChange?.(next);
+  }
   const [mode, setMode] = useState<EditMode>(DEFAULT_MODE);
 
   // Re-seed the draft (and reset back to Raw) on every OPEN transition — never
@@ -76,30 +94,54 @@ export function FragmentEditDialog({
   const wasOpenRef = useRef(open);
   useEffect(() => {
     if (open && !wasOpenRef.current) {
-      setDraft(initialText);
+      setDraft(restoredText ?? initialText);
       setMode(DEFAULT_MODE);
     }
     wasOpenRef.current = open;
-  }, [open, initialText]);
+  }, [open, initialText, restoredText]);
 
   const tokens = useMemo<PromptToken[]>(
     () => tokenizePromptText(draft, { variables: knownVariables ?? [], tools: toolNames ?? [] }),
     [draft, knownVariables, toolNames],
   );
 
-  const isUnchanged = draft === initialText;
+  const isUnchanged = draft === initialText && !metadataChanged;
+  const modeToggle = (
+    <div className="ml-auto flex shrink-0 justify-end">
+      <div className="inline-flex rounded-md border p-0.5">
+        {(['raw', 'rendered'] as const).map((candidate) => (
+          <Button
+            key={candidate}
+            type="button"
+            size="sm"
+            variant={mode === candidate ? 'secondary' : 'ghost'}
+            aria-pressed={mode === candidate}
+            className="h-7 px-3 text-xs"
+            onClick={() => setMode(candidate)}
+          >
+            {candidate === 'raw' ? 'Raw' : 'Rendered'}
+          </Button>
+        ))}
+      </div>
+    </div>
+  );
 
   // Escape / backdrop click / the Dialog's own close button all surface here
   // as `onOpenChange(false)` — every one of those exits is a cancel (discard
   // the draft), never an implicit apply. `open` itself stays fully controlled
   // by the caller; this component never sets it, only reports the intent.
   const handleOpenChange = (next: boolean): void => {
-    if (!next) onCancel();
+    if (!next && !saving) onCancel();
   };
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="flex h-[85vh] w-[95vw] max-w-3xl flex-col gap-3" data-testid="fragment-edit-dialog">
+      <DialogContent
+        className={cn('flex h-[85vh] w-[95vw] flex-col gap-3', renderRawEditor ? 'studio max-w-5xl' : 'max-w-3xl')}
+        aria-busy={saving}
+        inert={saving}
+        data-testid="fragment-edit-dialog"
+      >
         <DialogHeader className="shrink-0 pr-12">
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
@@ -108,35 +150,18 @@ export function FragmentEditDialog({
           </DialogDescription>
         </DialogHeader>
 
-        {/* Raw / Rendered segmented toggle — same visual vocabulary as the app's
-            Raw/Visual toggle (PromptEditor.tsx, MarkdownEditor's Visual/Raw buttons). */}
-        <div className="flex shrink-0 justify-end">
-          <div className="inline-flex rounded-md border p-0.5">
-            {(['raw', 'rendered'] as const).map((candidate) => (
-              <Button
-                key={candidate}
-                type="button"
-                size="sm"
-                variant={mode === candidate ? 'secondary' : 'ghost'}
-                aria-pressed={mode === candidate}
-                className="h-7 px-3 text-xs"
-                onClick={() => setMode(candidate)}
-              >
-                {candidate === 'raw' ? 'Raw' : 'Rendered'}
-              </Button>
-            ))}
-          </div>
-        </div>
-
+        {(mode === 'rendered' || !renderRawEditor) && modeToggle}
         {/* Editor body — the wrapper HighlightedPromptText renders via
             `containerClassName` becomes the actual flex-1 item here (it nests
             the real textarea one level deeper), matching the pattern the app's
             own full-screen prompt dialog uses so the editor scrolls internally
             instead of growing the whole dialog past its fixed height. */}
-        {mode === 'raw' ? (
+        {mode === 'raw' && renderRawEditor ? (
+          renderRawEditor(draft, changeDraft, modeToggle)
+        ) : mode === 'raw' ? (
           <HighlightedPromptText
             value={draft}
-            onChange={setDraft}
+            onChange={changeDraft}
             tokens={tokens}
             rows={EDITOR_ROWS}
             ariaLabel={`${title} markdown`}
@@ -165,7 +190,7 @@ export function FragmentEditDialog({
           <Button type="button" variant="outline" onClick={onCancel}>
             Cancel
           </Button>
-          <Button type="button" onClick={() => onApply(draft)} disabled={isUnchanged}>
+          <Button type="button" onClick={() => onApply(draft)} disabled={isUnchanged || stale || saving}>
             Apply
           </Button>
         </DialogFooter>

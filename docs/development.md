@@ -4,7 +4,11 @@
 
 ## Requirements
 
-- [Bun](https://bun.sh) 1.4.4 or newer (runtime, package manager, linter, formatter, and type checker).
+Use the [Bun canary](https://bun.com/docs/installation#canary-builds) channel for development and CI.
+The 1.5.0 canary includes the built-in linter. Run `bun upgrade --canary` in a dedicated Bun installation
+and check `bun --revision` before installing dependencies. CI and release jobs read `.bun-version`.
+The Dockerfile pins the builder and runtime canary images by digest. The published npm package still supports
+Bun 1.4.4 or newer.
 
 ```bash
 bun install

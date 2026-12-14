@@ -27,6 +27,7 @@ export interface RunSettings {
   baseUrl: string;
   connected: boolean;
   connectedProviders?: RunProvider[];
+  keyPreviews?: Partial<Record<RunProvider, { id: string; masked: string; baseUrl: string }>>;
   skills: SkillEntry[];
   skillsError?: string;
   mcpServers?: StudioMcpServer[];
