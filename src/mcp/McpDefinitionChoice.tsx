@@ -1,3 +1,4 @@
+import { useInitialLink, useLinkParam } from '../hooks/studio-links';
 import { Button } from '@prompt-studio/ui/button';
 import { useState } from 'react';
 import type { LinkedProjectTool, ProjectTool } from '../prompt-repo/project-definitions';
@@ -48,11 +49,12 @@ export function McpDefinitionSummary({ entry, catalog }: Pick<Props, 'entry' | '
 }
 
 export function McpDefinitionChoice({ entry, catalog, disabled, onLink }: Props) {
-  const [choosing, setChoosing] = useState(false);
+  const [choosing, setChoosing] = useState(useInitialLink('follow') === entry.name && !disabled);
   const linked = 'mcp' in entry;
   const alternatives = (catalog.byName.get(entry.name) ?? []).filter(
     ({ server, tool }) => !linked || server.id !== entry.mcp.serverId || tool.name !== entry.mcp.toolName,
   );
+  useLinkParam('follow', choosing && alternatives.length ? entry.name : undefined);
   if (!alternatives.length) return null;
   return choosing ? (
     <div className="order-last w-full space-y-3 rounded-lg border p-3 text-xs">

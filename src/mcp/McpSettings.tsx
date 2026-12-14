@@ -1,13 +1,30 @@
 import { Button } from '@prompt-studio/ui/button';
 import { Input } from '@prompt-studio/ui/input';
 import { Label } from '@prompt-studio/ui/label';
+import { useEffect, useRef, useState } from 'react';
+import { useInitialLink, useLinkParam } from '../hooks/studio-links';
 import { useMcpSettings } from './use-mcp-settings';
 export function McpSettings(props: {
+  active?: boolean;
   onDirtyChange: (value: boolean) => void;
   onBusyChange: (value: boolean) => void;
 }) {
+  const initialServer = useInitialLink('server');
+  const linkedServer =
+    useInitialLink('settings') === 'mcp' &&
+    initialServer &&
+    (initialServer === 'new' || /^[a-f0-9-]{36}$/i.test(initialServer))
+      ? initialServer
+      : undefined;
+  const [registering, setRegistering] = useState(linkedServer === 'new');
+  const form = useRef<HTMLFormElement>(null);
   const { servers, draft, loading, busy, error, notice, save, edit, changeDraft, retry, discover, remove, cancel } =
-    useMcpSettings(props);
+    useMcpSettings({ ...props, initialServer: linkedServer });
+  const target = draft.id || (registering ? 'new' : undefined);
+  useLinkParam('server', props.active === false ? undefined : loading ? linkedServer : target);
+  useEffect(() => {
+    if (target && !loading && props.active !== false) form.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [target, loading, props.active]);
   return (
     <section aria-label="MCP servers" className="mx-auto grid w-full max-w-2xl gap-5 p-4 sm:p-6">
       <div>
@@ -49,7 +66,15 @@ export function McpSettings(props: {
             {server.credentialAvailable ? 'Bearer available for this session' : 'No bearer saved in this session'}
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => edit(server)}>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => {
+                if (edit(server)) setRegistering(false);
+              }}
+            >
               Edit {server.name}
             </Button>
             <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void discover(server)}>
@@ -76,6 +101,10 @@ export function McpSettings(props: {
       ))}
       {!loading && (
         <form
+          ref={form}
+          onFocus={() => {
+            if (!draft.id) setRegistering(true);
+          }}
           className="grid gap-4 rounded-xl border bg-muted/20 p-4"
           onSubmit={(event) => {
             event.preventDefault();

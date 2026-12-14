@@ -1,3 +1,5 @@
+import { LinkedDetails } from '../panels/LinkedDetails';
+import { useInitialLink, useLinkParam } from '../hooks/studio-links';
 import {
   type JsonValue,
   parsePromptDesign,
@@ -42,7 +44,10 @@ export function PromptDesignPanel({
   const [savedDraft, setSavedDraft] = useState(() => pretty(withSectionDesign(design, sectionId)));
   const [schemaDrafts, setSchemaDrafts] = useState<Partial<Record<'input' | 'output', string>>>({});
   const [sample, setSample] = useState('');
-  const [sampleAxis, setSampleAxis] = useState<'input' | 'output'>('output');
+  const [sampleAxis, setSampleAxis] = useState<'input' | 'output'>(
+    useInitialLink('sampleAxis') === 'input' ? 'input' : 'output',
+  );
+  useLinkParam('sampleAxis', sampleAxis === 'input' ? 'input' : undefined);
   const [verifiedSampleAxis, setVerifiedSampleAxis] = useState<'input' | 'output' | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -322,7 +327,7 @@ export function PromptDesignPanel({
           />
         )}
 
-        <details className="rounded-md border border-border p-3">
+        <LinkedDetails param="designJson" className="rounded-md border border-border p-3">
           <summary className="cursor-pointer text-xs font-semibold">Advanced: complete versioned design</summary>
           <label className="mt-3 block text-xs font-medium">
             Prompt design JSON
@@ -337,7 +342,7 @@ export function PromptDesignPanel({
               }}
             />
           </label>
-        </details>
+        </LinkedDetails>
 
         {(scope?.input.kind === 'json' || scope?.output.kind === 'json') && (
           <section className="space-y-2 rounded-md border border-border p-3">
@@ -400,7 +405,11 @@ export function PromptDesignPanel({
           )}
         </section>
         {current && current.verificationProfiles.length > 0 && (
-          <details aria-label="Verification dependency graph" className="rounded-md border border-border p-3 text-xs">
+          <LinkedDetails
+            param="dependencies"
+            aria-label="Verification dependency graph"
+            className="rounded-md border border-border p-3 text-xs"
+          >
             <summary className="cursor-pointer font-semibold">Verification dependencies</summary>
             <div className="mt-2 space-y-1 font-mono text-[11px]">
               {current.verificationProfiles.map((profile) => (
@@ -418,7 +427,7 @@ export function PromptDesignPanel({
                 </div>
               ))}
             </div>
-          </details>
+          </LinkedDetails>
         )}
       </fieldset>
       <footer className="shrink-0 space-y-3 border-t border-border bg-card p-4">

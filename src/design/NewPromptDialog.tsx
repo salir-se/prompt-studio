@@ -1,3 +1,5 @@
+import { useLinkGuard } from '../hooks/studio-links';
+import { LinkedDetails } from '../panels/LinkedDetails';
 import { Button } from '@prompt-studio/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@prompt-studio/ui/dialog';
 import { Input } from '@prompt-studio/ui/input';
@@ -103,6 +105,20 @@ export function NewPromptDialog({
   const [schema, setSchema] = useState('{\n  "type": "object",\n  "properties": {}\n}');
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  useLinkGuard(
+    open &&
+      !!(
+        creating ||
+        id ||
+        title ||
+        tool ||
+        variable ||
+        purpose ||
+        sample ||
+        description ||
+        requestField !== 'systemPrompt'
+      ),
+  );
   const errorRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (error) errorRef.current?.focus();
@@ -227,7 +243,7 @@ export function NewPromptDialog({
                   </span>
                 </label>
               </div>
-              <details className="rounded-xl border border-border p-4">
+              <LinkedDetails param="inputs" className="rounded-xl border border-border p-4">
                 <summary className="cursor-pointer text-sm font-semibold">Inputs and tools</summary>
                 <p className="mt-2 text-xs text-muted-foreground">
                   Optional. Reuse a project definition or describe a new one.
@@ -333,8 +349,8 @@ export function NewPromptDialog({
                     )}
                   </fieldset>
                 </div>
-              </details>
-              <details className="rounded-xl border border-border p-4">
+              </LinkedDetails>
+              <LinkedDetails param="request" className="rounded-xl border border-border p-4">
                 <summary className="cursor-pointer text-sm font-medium">Advanced request settings</summary>
                 <p className="my-3 text-xs text-muted-foreground">
                   Choose where this prompt is placed in the model request. System prompt is the default.
@@ -351,7 +367,7 @@ export function NewPromptDialog({
                     <option value="userMessage">User message</option>
                   </select>
                 </label>
-              </details>
+              </LinkedDetails>
             </fieldset>
           </TimelineScrollRegion>
           {error && (

@@ -9,7 +9,7 @@ import { expect, test as base } from '@playwright/test';
 
 const longVariable = 'source_document_with_a_deliberately_long_identifier_for_label_clearance';
 const longTool = 'verify_all_source_documents_before_answering_with_a_detailed_evidence_audit';
-const source = `<mission>\nUse {{document}} and {{${longVariable}}} with ${longTool}. ${'Preserve the supplied evidence and explain missing facts. '.repeat(8)}\n<constraints>\nKeep {{document}} available for every step.\n</constraints>\n</mission>\n\n<output>\n${Array.from({ length: 40 }, (_, line) => `Check evidence ${line + 1} before producing the answer.`).join('\n')}\n</output>\n`;
+const source = `<mission>\nUse {{document}} and {{${longVariable}}} with ${longTool}. ${'Preserve the supplied evidence and explain missing facts. '.repeat(8).trimEnd()}\n<constraints>\nKeep {{document}} available for every step.\n</constraints>\n</mission>\n\n<output>\n${Array.from({ length: 40 }, (_, line) => `Check evidence ${line + 1} before producing the answer.`).join('\n')}\n</output>\n`;
 
 // Use the actual standalone runtime and built App, isolated from the user's project and keys.
 const appRoot = path.resolve(import.meta.dirname, '../../..');

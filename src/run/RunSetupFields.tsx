@@ -1,3 +1,5 @@
+import { LinkedDetails } from '../panels/LinkedDetails';
+import { useInitialLink, useLinkParam } from '../hooks/studio-links';
 import { Button } from '@prompt-studio/ui/button';
 import { useId, useState } from 'react';
 import { ToolBindingsEditor } from '../mcp/ToolBindingsEditor';
@@ -6,19 +8,23 @@ import type { RunSettings, RunSetup } from './contracts';
 
 /** Runs share application model defaults; skill choices stay local to this prompt. */
 export function RunSetupFields({
+  active = true,
   setup,
   settings,
   connected,
   onChange,
   onSettings,
 }: {
+  active?: boolean;
   setup: RunSetup;
   settings: RunSettings | null;
   connected: boolean;
   onChange: (setup: RunSetup) => void;
   onSettings: () => void;
 }) {
-  const [attachmentsOpen, setAttachmentsOpen] = useState(false);
+  const attachments = useInitialLink('attachments');
+  const [attachmentsOpen, setAttachmentsOpen] = useState(active && attachments === 'open');
+  useLinkParam('attachments', active && attachmentsOpen ? 'open' : undefined);
   const attachmentsId = useId();
   const attachedNames = setup.skills.map(
     (id) => settings?.skills.find((skill) => skill.id === id)?.name ?? `${id} (unavailable)`,
@@ -69,7 +75,7 @@ export function RunSetupFields({
           />
         </div>
       </div>
-      <details className="min-w-0 rounded-lg border p-3">
+      <LinkedDetails param="responses" active={active} className="min-w-0 rounded-lg border p-3">
         <summary className="cursor-pointer text-sm font-medium">
           Tool responses · {setup.tools?.length ?? 0} selected
         </summary>
@@ -80,7 +86,7 @@ export function RunSetupFields({
             onChange={(tools) => onChange({ ...setup, tools })}
           />
         </div>
-      </details>
+      </LinkedDetails>
     </section>
   );
 }

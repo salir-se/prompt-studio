@@ -1,3 +1,4 @@
+import { LinkedDetails } from '../panels/LinkedDetails';
 import { Recycle } from '@prompt-studio/ui/icons';
 import { TimelineScrollRegion } from '@prompt-studio/ui/timeline-scroll-region';
 import { useEffect, useRef } from 'react';
@@ -229,7 +230,7 @@ export function ProjectDefinitionsPanel(props: ProjectDefinitionsPanelProps) {
                     />
                     Required
                   </label>
-                  <details className="rounded-lg border border-border p-3">
+                  <LinkedDetails param="variableOptions" className="rounded-lg border border-border p-3">
                     <summary className="cursor-pointer text-sm">Advanced settings</summary>
                     <div className="mt-3 space-y-3">
                       <p className="text-xs leading-relaxed text-muted-foreground">
@@ -276,7 +277,7 @@ export function ProjectDefinitionsPanel(props: ProjectDefinitionsPanelProps) {
                         </select>
                       </label>
                     </div>
-                  </details>
+                  </LinkedDetails>
                 </>
               ) : (
                 <label className="block space-y-1 text-sm">

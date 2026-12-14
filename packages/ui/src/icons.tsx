@@ -15,6 +15,7 @@ export {
   GitCompareArrows,
   Highlighter,
   History,
+  Link2,
   ListOrdered,
   ListTree,
   Maximize2,

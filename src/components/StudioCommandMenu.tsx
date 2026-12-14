@@ -5,7 +5,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@prompt-studio/ui/dropdown-menu';
-import { type ReactNode, useRef } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
+import { useLinkParam } from '../hooks/studio-links';
+import { useInitialOverlay } from '../shortcuts/use-initial-overlay';
 import { ShortcutControl } from '../shortcuts/ShortcutControl';
 import { ShortcutKeys } from '../shortcuts/ShortcutKeys';
 import { ToolbarButton } from '../shortcuts/ToolbarButton';
@@ -20,10 +22,14 @@ export function StudioCommandMenu({
   icon?: ReactNode;
   commands: readonly { label: string; run: () => void; disabled?: boolean; reason?: string; shortcut?: ShortcutId }[];
 }) {
+  const overlay = useInitialOverlay();
+  const menu = label === 'More tools' ? 'more' : label.toLowerCase();
+  const [open, setOpen] = useState(overlay?.kind === 'menu' && overlay.menu === menu);
+  useLinkParam('menu', open ? menu : undefined);
   const trigger = useRef<HTMLButtonElement>(null);
   const pending = useRef<(() => void) | null>(null);
   return (
-    <DropdownMenu>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
         {icon ? (
           <ToolbarButton

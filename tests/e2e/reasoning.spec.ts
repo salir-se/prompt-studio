@@ -49,7 +49,7 @@ test('reasoning notes survive project reload and stay outside prompt text', asyn
   await button('Sample preview').click();
   await expect(page.getByTestId('final-prompt-drawer')).not.toContainText(purpose);
   await page.getByTestId('final-prompt-drawer').getByRole('button', { name: 'Close', exact: true }).click();
-  await button('Notes 2').click();
+  await expect(page.getByRole('complementary', { name: 'Reasoning notes' })).toContainText(purpose);
   await page.evaluate(() => document.documentElement.classList.add('dark'));
   await page.screenshot({ animations: 'disabled', path: test.info().outputPath('dark.png') });
   await page.setViewportSize({ width: 375, height: 667 });
@@ -78,7 +78,6 @@ test('reasoning notes survive project reload and stay outside prompt text', asyn
   await expect(page.getByText('Saved on this computer', { exact: true })).toBeVisible();
   await page.reload();
   await page.getByTestId('prompt-root-contracts').click();
-  await button('Notes 2').click();
   await expect(page.getByText('Make every claim traceable.')).toBeVisible();
   await button('Edit').first().click();
   await button('Delete note').click();

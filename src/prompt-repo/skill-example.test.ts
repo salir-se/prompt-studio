@@ -4,6 +4,7 @@ import { expect, it } from 'vitest';
 import { annotationPrinciples, attached } from '../design/annotations';
 import { workflowProblems } from '../design/design-scope';
 import { authoredPromptRootsFromHeads, promptDesignProviderKey } from '../design/prompt-design-project';
+import { formatMarkdown } from '../formatting/prompt';
 import { runRootVerification } from '../panels/root-verification';
 import { validateProjectDefinitions } from './project-definitions';
 import { skillExample } from './skill-example';
@@ -17,6 +18,10 @@ function file(path: string) {
 }
 const text = file('skills/prompt-studio/SKILL.md');
 const { design } = readWorkspacePrompt(text, file('skills/prompt-studio/SKILL.design.json'))!;
+
+it('ships the same formatted examples and note positions that Studio saves', () => {
+  expect(formatMarkdown(text, design.annotations)).toEqual({ text, notes: design.annotations, warnings: [] });
+});
 
 it('loads the skill with matching section designs, verification scopes and renderable workflows', async () => {
   const definitions = validateProjectDefinitions(JSON.parse(file('.prompt-studio/project.json')));

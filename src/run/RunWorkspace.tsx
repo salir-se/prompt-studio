@@ -1,3 +1,4 @@
+import { useInitialLink, useLinkParam, useLinkPending } from '../hooks/studio-links';
 import { Button } from '@prompt-studio/ui/button';
 import { Maximize2, Minimize2, Minus } from '@prompt-studio/ui/icons';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@prompt-studio/ui/tabs';
@@ -39,11 +40,17 @@ export function RunWorkspace({
   onDirtyChange,
   dock = false,
   hidden = false,
-  initialTab,
+  initialTab: defaultTab,
   onOpenEvaluations,
 }: RunWorkspaceProps) {
   const education = useShortcutEducation();
   const openSettings = () => education.open('settings', 'execution');
+  const linkedTab = useInitialLink('runTab');
+  const initialTab =
+    linkedTab === 'single' || linkedTab === 'suites' || linkedTab === 'compare' || linkedTab === 'settings'
+      ? linkedTab
+      : defaultTab;
+  const linkedDock = useInitialLink('dock');
   const showEvaluations = dock || !onOpenEvaluations;
   const [tab, setTab] = useState<string>(
     dock
@@ -56,12 +63,22 @@ export function RunWorkspace({
           ? 'settings'
           : 'single',
   );
-  const [expanded, setExpanded] = useState(false);
-  const [minimized, setMinimized] = useState(false);
+  const [expanded, setExpanded] = useState(dock && linkedDock === 'expanded');
+  const [minimized, setMinimized] = useState(dock && linkedDock === 'minimized');
   const [comparisonDirty, setComparisonDirty] = useState(false);
   const scope = { projectId: project.projectId, revision: project.revision, promptPath, source, projectPending };
   const run = useRunSession(scope);
   const evaluation = useEvaluationSession(scope);
+  const evaluating = !hidden && (tab === 'suites' || tab === 'compare');
+  useLinkPending(!hidden && (run.loading || (evaluating && evaluation.loading)));
+  useLinkParam('runTab', hidden ? undefined : tab);
+  useLinkParam('dock', dock && !hidden ? (minimized ? 'minimized' : expanded ? 'expanded' : undefined) : undefined);
+  useLinkParam('runId', !hidden && tab === 'single' ? run.selected?.runId : undefined);
+  useLinkParam('evaluationId', evaluating ? evaluation.selected?.id : undefined);
+  useLinkParam(
+    'suiteId',
+    evaluating ? evaluation.suites.find((item) => item.id === evaluation.suite?.id)?.id : undefined,
+  );
   const dirty = run.dirty || evaluation.dirty || comparisonDirty;
   const errorMessage =
     tab === 'suites' || tab === 'compare' ? evaluation.error || run.error : run.error || evaluation.error;
@@ -243,11 +260,13 @@ export function RunWorkspace({
                         </p>
                       ) : (
                         <EvaluationWorkspace
+                          active={!hidden && tab === 'suites'}
                           session={evaluation}
                           mcpServers={run.settings?.mcpServers}
                           setup={run.setup}
                           runSetup={
                             <RunSetupFields
+                              active={!hidden && tab === 'suites'}
                               setup={run.setup}
                               settings={run.settings}
                               connected={run.connected}
@@ -276,11 +295,13 @@ export function RunWorkspace({
                         </p>
                       ) : (
                         <EvaluationWorkspace
+                          active={!hidden && tab === 'compare'}
                           session={evaluation}
                           mcpServers={run.settings?.mcpServers}
                           setup={run.setup}
                           runSetup={
                             <RunSetupFields
+                              active={!hidden && tab === 'compare'}
                               setup={run.setup}
                               settings={run.settings}
                               connected={run.connected}

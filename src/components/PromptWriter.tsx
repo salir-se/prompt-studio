@@ -5,6 +5,7 @@ import { TimelineScrollRegion } from '@prompt-studio/ui/timeline-scroll-region';
 import { type Ref, useImperativeHandle, useRef, useState } from 'react';
 import { PromptComposer, type PromptComposerHandle } from '../composing/PromptComposer';
 import type { AnnotationProps } from '../composing/ReasoningNotes';
+import { useInitialLink, useLinkParam } from '../hooks/studio-links';
 import { ShortcutControl } from '../shortcuts/ShortcutControl';
 
 export interface PromptWriterProps extends AnnotationProps {
@@ -38,7 +39,8 @@ export function PromptWriter({
   onDiscard,
   ref,
 }: PromptWriterProps) {
-  const [preview, setPreview] = useState(false);
+  const [preview, setPreview] = useState(useInitialLink('preview') === '1');
+  useLinkParam('preview', preview ? '1' : undefined);
   const composer = useRef<PromptComposerHandle>(null);
   useImperativeHandle(ref, () => ({
     restoringAnnotation: () => composer.current?.restoringAnnotation?.() ?? false,

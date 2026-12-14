@@ -15,7 +15,8 @@ import {
   removeSectionText,
   uniqueSectionTagName,
 } from '@prompt-studio/prompts';
-import { insertSectionText, spliceSectionOwnBody } from './section-edit';
+import { formatForSave, type FormatRange } from '../formatting/prompt';
+import { insertSectionText, spliceSectionOwnBody, sectionOwnBody } from './section-edit';
 import type { DocumentEditor } from './use-document-editor';
 
 /** A section edit that landed: the new document text, and the section it created or changed. */
@@ -31,7 +32,7 @@ export function useStructureEdits({
   commitAgentEdit,
 }: {
   editor: DocumentEditor;
-  commitAgentEdit(text: string, message: string): Promise<void>;
+  commitAgentEdit(text: string, message: string, range: FormatRange): Promise<void>;
 }) {
   /** The tree section behind a canvas graph node id, or null for non-section ids. */
   function sectionFromGraphNodeId(nodeId: string): PromptTreeNode | null {
@@ -56,7 +57,14 @@ export function useStructureEdits({
     if (!editor.doc || !editor.tree || !section) return null;
     if (!SECTION_TAG_PATTERN.test(requestedName)) return null;
     const name = uniqueSectionTagName(editor.tree, requestedName);
-    const inserted = insertSectionText(editor.doc.text, editor.doc.rootId, section, position, name, body);
+    const inserted = insertSectionText(
+      editor.doc.text,
+      editor.doc.rootId,
+      section,
+      position,
+      name,
+      body && formatForSave(body).text,
+    );
     if (!inserted) return null;
     const { text } = inserted;
     applyStructureEdit(
@@ -76,7 +84,10 @@ export function useStructureEdits({
   }
 
   /** A missing section yields null. Agent callers wait for the text and review history to persist together. */
-  function removeSection(nodeId: string, commit = editor.commitUndoableEdit) {
+  function removeSection(
+    nodeId: string,
+    commit: (text: string, message: string) => Promise<void> = editor.commitUndoableEdit,
+  ) {
     const section = sectionFromGraphNodeId(nodeId);
     if (!editor.doc || !section) return null;
     return commit(removeSectionText(editor.doc.text, section), `remove ${section.title}`);
@@ -97,10 +108,14 @@ export function useStructureEdits({
     const section = sectionFromGraphNodeId(nodeId);
     if (!editor.doc || !section) return null;
     const nextText = spliceSectionOwnBody(editor.doc.text, section, body);
-    if (nextText === null) return null;
+    const range = sectionOwnBody(editor.doc.text, section);
+    if (nextText === null || !range) return null;
     return nextText === editor.doc.text
       ? Promise.resolve()
-      : commitAgentEdit(nextText, message ?? `edit ${section.title}`);
+      : commitAgentEdit(nextText, message ?? `edit ${section.title}`, {
+          start: range.start,
+          end: range.end + nextText.length - editor.doc.text.length,
+        });
   }
 
   return {

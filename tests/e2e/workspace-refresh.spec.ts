@@ -115,6 +115,8 @@ test('recent projects retain one-click access to the five latest visits after re
   await expect(page.getByRole('textbox', { name: 'Prompt markdown' })).toHaveValue(ORDER_STATUS_SOURCE);
   await showProjects.click();
   await recent.getByText('Second').click();
+  // Wait for the switch to finish. The recent-project button itself also says Second.
+  await expect(recent).toBeHidden();
   await expect(page.getByText('Second', { exact: true })).toBeVisible();
   await page.reload();
   await showProjects.click();
@@ -158,7 +160,8 @@ test('automatic checkpoints restore the prompt and its review comments after ref
   });
   await page.reload();
   await expect(editor).toHaveValue(/Return a compact answer/);
-  const previous = await history();
+  await expect(page.getByRole('radio', { name: 'Automatic checkpoints' })).toBeChecked();
+  const previous = page.getByRole('button', { name: 'Restore checkpoint' });
   await expect(previous).toHaveCount(5);
   page.once('dialog', (dialog) => dialog.accept());
   await previous.nth(3).click();

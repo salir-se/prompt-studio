@@ -1,3 +1,4 @@
+import { LinkedDetails } from '../panels/LinkedDetails';
 import { Button } from '@prompt-studio/ui/button';
 import { Input } from '@prompt-studio/ui/input';
 import { Label } from '@prompt-studio/ui/label';
@@ -12,6 +13,7 @@ import type { PromptCandidate, RunSetup } from './contracts';
 import type { EvaluationSession } from './use-evaluation-session';
 
 export function EvaluationWorkspace({
+  active = true,
   session,
   setup,
   source,
@@ -23,6 +25,7 @@ export function EvaluationWorkspace({
   onBeforeEvaluate,
   mcpServers,
 }: {
+  active?: boolean;
   session: EvaluationSession;
   setup: RunSetup;
   mcpServers?: StudioMcpServer[];
@@ -132,7 +135,14 @@ export function EvaluationWorkspace({
                 : 'Build a suite once, then run every case against the current prompt.'}
             </p>
           </div>
-          <SuiteEditor session={session} source={source} servers={mcpServers} defaultTools={setup.tools} />
+          <SuiteEditor
+            key={session.suite?.id}
+            active={active}
+            session={session}
+            source={source}
+            servers={mcpServers}
+            defaultTools={setup.tools}
+          />
           <div className="space-y-2">
             <h4 className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
               Current execution setup
@@ -175,7 +185,7 @@ export function EvaluationWorkspace({
                   Choose two different versions. Create a Git tag below if this is your first saved version.
                 </p>
               )}
-              <details>
+              <LinkedDetails param="tag" active={active}>
                 <summary className="cursor-pointer text-sm">Save a Git version tag</summary>
                 <div className="mt-3 grid gap-3">
                   <Label className="grid gap-1 text-sm">
@@ -206,7 +216,7 @@ export function EvaluationWorkspace({
                     </p>
                   )}
                 </div>
-              </details>
+              </LinkedDetails>
             </fieldset>
           )}
           {compare && (
@@ -273,6 +283,7 @@ export function EvaluationWorkspace({
           </Label>
           {session.selected ? (
             <EvaluationResults
+              active={active}
               evaluation={session.selected}
               busy={session.busy}
               onCancel={() => void session.cancel(session.selected!.id)}

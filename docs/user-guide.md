@@ -2,6 +2,34 @@
 
 [Back to README](../README.md)
 
+## Open a view by link
+
+Use **Copy link** in the project toolbar or the mobile **File** menu. For an open dialog, copy the address bar.
+Open the link on the same Studio server. Back and Forward revisit earlier views. Finish or discard an unsaved edit
+before navigating. If the link targets another project, Studio asks before switching the shared server to it.
+
+For a shortcut, replace the part of the address beginning with `#`. Shortcuts use the active project and the
+document already open in this tab. Include `/doc/<id>` to target a specific document from a fresh tab.
+
+| Destination | Short link |
+| --- | --- |
+| New prompt or add existing | `#/new`, `#/adopt` |
+| Project, versions or sharing | `#/project`, `#/versions`, `#/share` |
+| App, model or MCP settings | `#/settings`, `#/models`, `#/mcp` |
+| Tools or variables | `#/tools`, `#/variables` |
+| Write, graph or design | `#/write`, `#/graph`, `#/design` |
+| Notes, final prompt or history | `#/notes`, `#/final-prompt`, `#/history` |
+| Findings, checks or AI review | `#/verify`, `#/checks`, `#/verify/ai` |
+| Run, test suites or comparison | `#/run`, `#/tests`, `#/evaluate/compare` |
+| Help or keyboard shortcuts | `#/help`, `#/shortcuts` |
+| Inspect or edit the Output section | `#/doc/order-status/graph/output`, `#/doc/order-status/edit/output` |
+| Check a specific document | `#/doc/order-status/verify/checks` |
+
+Replace `order-status` and `output` with the document and section IDs from your project. Copied links include
+the project ID and can include a selected note, saved test, run, tool or file. They open the current saved content.
+Unsaved text, credentials, file uploads and destructive confirmations stay out of links. Opening a link never
+submits a form, starts a paid run or grants access to the project.
+
 ## Project workflow
 
 1. Launch `prompt-studio`. The project entry offers **Create project**, **Open project**, and recent projects. Create a project, then choose **New prompt**
@@ -51,6 +79,18 @@
 6. When ready to share, choose **Share**, connect GitHub, supply a **New branch** and **Pull request title**, and choose
    **Publish branch and open PR**. A project created locally first needs an existing GitHub repository URL.
    Review the returned PR link. Publishing is explicit; editing and saving never send work to GitHub by themselves.
+
+## Formatting on Apply
+
+Studio cleans up heading spacing, trailing spaces and repeated blank lines when you apply Markdown edits.
+Write applies formatting to the document. Editing a section in Graph, the CLI or MCP limits formatting to that body.
+Undo restores the previous text and highlights together. Typing, opening a project and editing only a note leave the source alone.
+
+Label fenced examples with `json`, `jsonc`, `yaml`, `yml`, `js`, `javascript`, `ts` or `typescript`.
+Studio uses two spaces per indentation level and expands compact JSON objects and arrays, including standalone JSON lines.
+Keep literal one-line examples in inline code or a `text` fence. Skill front matter and unsupported fenced languages stay intact.
+If a code example fails validation, Studio keeps its source and shows a warning. Formatting also stops if a highlight
+cannot be moved safely. Use **Verify** on the saved prompt to check the instructions and examples.
 
 ## Follow an agent across refreshes
 

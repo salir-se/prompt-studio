@@ -162,7 +162,7 @@ test('applied review comments notify subscribed agents and CLI callers until res
   await page.reload();
   await expect(editor).toHaveValue(ORDER_STATUS_SOURCE);
   expect(await agent.cli('reviews')).toEqual(queue);
-  await page.getByRole('button', { name: 'Notes 1', exact: true }).click();
+  await expect(page.getByRole('article')).toContainText(feedback);
   await page.getByRole('article').getByRole('button', { name: 'Close', exact: true }).click();
   await apply.click();
   await expect.poll(read).toEqual({ comments: [] });

@@ -1,3 +1,4 @@
+import { useInitialLink, useLinkParam } from '../hooks/studio-links';
 import { Button } from '@prompt-studio/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@prompt-studio/ui/dialog';
 import { useState } from 'react';
@@ -13,8 +14,8 @@ export interface FollowBatchProps {
 }
 
 export function FollowMcpBatch({ conflicts, catalog, disabled, error, onFollow }: FollowBatchProps) {
-  const [open, setOpen] = useState(false);
-  const [selection, setSelection] = useState(new Map<string, string>());
+  const [open, setOpen] = useState(useInitialLink('followBatch') === 'open' && !disabled);
+  useLinkParam('followBatch', open ? 'open' : undefined);
   const rows = conflicts.map(({ name }) => ({
     name,
     sources: (catalog.byName.get(name) ?? []).map(({ server, tool }) => ({
@@ -24,11 +25,12 @@ export function FollowMcpBatch({ conflicts, catalog, disabled, error, onFollow }
       tool,
     })),
   }));
-  function selectUnique(previous = new Map<string, string>()) {
+  function uniqueSelection(previous = new Map<string, string>()) {
     const next = new Map(previous);
     for (const { name, sources } of rows) if (sources.length === 1) next.set(name, sources[0].key);
-    setSelection(next);
+    return next;
   }
+  const [selection, setSelection] = useState(() => (open ? uniqueSelection() : new Map<string, string>()));
   function change(name: string, key: string) {
     const next = new Map(selection);
     if (key) next.set(name, key);
@@ -44,7 +46,7 @@ export function FollowMcpBatch({ conflicts, catalog, disabled, error, onFollow }
       open={open}
       onOpenChange={(next) => {
         if (disabled) return;
-        if (next) selectUnique();
+        if (next) setSelection(uniqueSelection());
         setOpen(next);
       }}
     >
@@ -64,7 +66,13 @@ export function FollowMcpBatch({ conflicts, catalog, disabled, error, onFollow }
             {links.length} of {rows.length} selected
           </span>
           {rows.some((row) => row.sources.length === 1) && (
-            <Button type="button" size="sm" variant="outline" disabled={locked} onClick={() => selectUnique(selection)}>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={locked}
+              onClick={() => setSelection(uniqueSelection(selection))}
+            >
               Select all
             </Button>
           )}

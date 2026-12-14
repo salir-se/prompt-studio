@@ -35,7 +35,13 @@ Give each section one job. Use the existing heading or tag style and keep condit
 To add a sibling after an existing `tools` section, call `insert_section` with its exact ID.
 
 ```json
-{"rootId":"order-status","sectionId":"tools","position":"after","tag":"examples","body":"Where is order 1042? → Look up 1042 and use the returned status. Where is my order? → Ask for the ID without calling a tool."}
+{
+  "rootId": "order-status",
+  "sectionId": "tools",
+  "position": "after",
+  "tag": "examples",
+  "body": "Where is order 1042? → Look up 1042 and use the returned status. Where is my order? → Ask for the ID without calling a tool."
+}
 ```
 
 Set `position` to `firstChild` for a nested tag. Start the tag with a letter and use only letters, digits and underscores. Re-list sections and read back the inserted ID. `move_section` moves one sibling step. Both moving and `remove_section` affect the entire subtree.
@@ -92,13 +98,61 @@ For a Studio-created or adopted prompt, inspect `get_design` at the intended sco
 For example, this `set_design` output contract supports a known order and a clarification request. Test the conditional requirement for a question separately. Keep the instructions and contract in agreement.
 
 ```json
-{"rootId":"order-status","output":{"kind":"json","description":"Order status or request for an ID.","jsonSchema":{"type":"object","required":["order_id","status"],"properties":{"order_id":{"type":["string","null"]},"status":{"enum":["shipped","pending","unknown","needs_id"]},"question":{"type":"string"}},"additionalProperties":false},"examples":[{"order_id":"1042","status":"shipped"},{"order_id":null,"status":"needs_id","question":"What is your order ID?"}]}}
+{
+  "rootId": "order-status",
+  "output": {
+    "kind": "json",
+    "description": "Order status or request for an ID.",
+    "jsonSchema": {
+      "type": "object",
+      "required": [
+        "order_id",
+        "status"
+      ],
+      "properties": {
+        "order_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "enum": [
+            "shipped",
+            "pending",
+            "unknown",
+            "needs_id"
+          ]
+        },
+        "question": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "examples": [
+      {
+        "order_id": "1042",
+        "status": "shipped"
+      },
+      {
+        "order_id": null,
+        "status": "needs_id",
+        "question": "What is your order ID?"
+      }
+    ]
+  }
+}
 ```
 
 Record **why** an instruction exists, what breaks if it changes and how to detect that failure. Keep the decision visible to reviewers without adding it to the rendered prompt. Inspect `list_annotations` or `read_annotation` first. For an applied passage reading “Reply with JSON.”, use `create_annotation` like this.
 
 ```json
-{"rootId":"order-status","quote":"Reply with JSON.","reasoning":"The order widget parses one JSON object. Extra prose breaks parsing. Check a valid response and reject one with a prose prefix."}
+{
+  "rootId": "order-status",
+  "quote": "Reply with JSON.",
+  "reasoning": "The order widget parses one JSON object. Extra prose breaks parsing. Check a valid response and reject one with a prose prefix."
+}
 ```
 
 Use an exact quote from applied Markdown. Disambiguate repeated text with a zero-based UTF-16 `start`. Keep the returned ID. After editing, check that the note is attached and still accurate. Use `update_annotation` to revise the reasoning or reattach a detached note to a verified quote. `delete_annotation` removes the note and preserves the passage.
@@ -114,7 +168,17 @@ For each important requirement, identify a failure that should be caught. Read `
 If the Tools section lacks coverage, send this `propose_check` request.
 
 ```json
-{"rootId":"order-status","sectionId":"tools","kind":"rule","rule":{"kind":"required-tool","name":"lookup_order","severity":"error","enforcement":"edit"}}
+{
+  "rootId": "order-status",
+  "sectionId": "tools",
+  "kind": "rule",
+  "rule": {
+    "kind": "required-tool",
+    "name": "lookup_order",
+    "severity": "error",
+    "enforcement": "edit"
+  }
+}
 ```
 
 The user decides in Verify. Track the returned `proposalId` with `get_proposal_status`. Pending and rejected proposals provide no saved coverage. For an accepted or edited proposal, read back the saved rule and rerun checks. After a reload, check the same tab and project before proposing again.

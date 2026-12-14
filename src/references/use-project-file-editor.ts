@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { moveAnnotations } from '../design/annotations';
+import { formatForSave } from '../formatting/prompt';
 import { promptDesignProviderKey, serializePromptDesign } from '../design/prompt-design-project';
 import type { DocumentEditor } from '../hooks/use-document-editor';
 import type { HistoryBoot } from '../hooks/use-history-boot';
@@ -112,9 +114,17 @@ export function useProjectFileEditor(
     setSaving(true);
     setError(undefined);
     setSaved(false);
-    const raw = draft;
     try {
-      const updated = native ? workspaceFileForDesign(native.design, draft, native.configuration) : undefined;
+      const notes = moveAnnotations(native?.design.annotations ?? [], baseline, draft);
+      const { text: raw, notes: formattedNotes } =
+        native || /\.(?:md|markdown)$/i.test(file.path) ? formatForSave(draft, notes) : { text: draft, notes };
+      const updated = native
+        ? workspaceFileForDesign(
+            native.design.annotations ? { ...native.design, annotations: formattedNotes } : native.design,
+            raw,
+            native.configuration,
+          )
+        : undefined;
       await workspace.draft({
         files: [{ path: file.path, text: raw, expectedHash: file.hash }],
         ...(updated ? { documents: [{ path: promptDesignPath(file.path), text: updated.designText! }] } : {}),
@@ -124,6 +134,7 @@ export function useProjectFileEditor(
         (v) => v.toString(16).padStart(2, '0'),
       ).join('');
       if (generation === request.current) {
+        setDraft(raw);
         setFile({ ...file, text: raw, hash });
         setSaved(true);
       }
@@ -133,7 +144,7 @@ export function useProjectFileEditor(
         await provider.commit({
           projectId: activeProjectId,
           rootKey: document.id,
-          text: draft,
+          text: raw,
           message: `Edit ${file.path}`,
         });
         const design = updated ? readWorkspacePrompt(raw, updated.designText)?.design : undefined;

@@ -177,6 +177,7 @@ export function ReasoningNotes({
   text,
   notes,
   unresolved,
+  selectedId,
   closeThread,
   selection,
   close,
@@ -187,6 +188,7 @@ export function ReasoningNotes({
   text: string;
   notes: readonly PromptAnnotation[];
   unresolved: number;
+  selectedId?: string;
   closeThread?: CloseThread;
   selection: boolean;
   close: () => void;
@@ -194,6 +196,10 @@ export function ReasoningNotes({
   jump: (note: AttachedAnnotation) => void;
   reattach: (note: PromptAnnotation) => void;
 }) {
+  const selected = useRef<HTMLElement>(null);
+  useEffect(() => {
+    selected.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [selectedId]);
   return (
     <aside
       aria-label="Reasoning notes"
@@ -221,7 +227,13 @@ export function ReasoningNotes({
         {[...notes]
           .sort((a, b) => (a.start ?? -1) - (b.start ?? -1))
           .map((note) => (
-            <article key={note.id} className="space-y-2 py-3" data-highlight-color={note.color}>
+            <article
+              key={note.id}
+              ref={note.id === selectedId ? selected : undefined}
+              aria-current={note.id === selectedId ? true : undefined}
+              className="space-y-2 py-3"
+              data-highlight-color={note.color}
+            >
               <div className="flex items-center justify-between text-xs">
                 {attached(note, text) ? (
                   <button

@@ -16,6 +16,7 @@ import { type ReactNode, type Ref, useEffect, useImperativeHandle, useMemo, useS
 import { sameAnnotations, validReplies } from '../design/annotations';
 import { matchesShortcut } from '../shortcuts/shortcuts';
 import { ShortcutControl } from '../shortcuts/ShortcutControl';
+import { useInitialLink, useLinkParam, useLinkGuard } from '../hooks/studio-links';
 import { useWritingPosition } from '../hooks/use-writing-position';
 import { ToolbarButton } from '../shortcuts/ToolbarButton';
 import { useShortcutEducation } from '../shortcuts/shortcut-context';
@@ -47,10 +48,41 @@ function validNote(note: PromptAnnotation | undefined) {
   );
 }
 
+function newAnnotation(text: string, range: { start: number; quote: string }, comment: boolean): AnnotationDraft {
+  return {
+    source: text,
+    note: {
+      ...range,
+      id: crypto.randomUUID(),
+      color: comment ? 'sky' : 'amber',
+      reasoning: '',
+      ...(comment && { review: 'open' }),
+    },
+  };
+}
+
+/** A link supplies coordinates only. Never accept quoted text or a review body from a URL. */
+function linkedAnnotation(
+  text: string,
+  compose?: string,
+  note?: PromptAnnotation,
+  selection?: string,
+): AnnotationDraft | undefined {
+  if (compose === 'edit' && note) return { source: text, original: note, note };
+  if (compose !== 'comment' && compose !== 'annotate') return;
+  const match = /^(\d+)-(\d+)$/.exec(selection ?? '');
+  if (!match) return;
+  const start = Number(match[1]);
+  const end = Number(match[2]);
+  if (start >= end || end > text.length) return;
+  const quote = text.slice(start, end);
+  if (quote.trim()) return newAnnotation(text, { start, quote }, compose === 'comment');
+}
+
 /** The open dialog is private until Save. Keep it separate from changes already staged for Apply. */
-function useAnnotationDraft(sessionKey?: string) {
+function useAnnotationDraft(sessionKey?: string, initial?: AnnotationDraft) {
   const key = sessionKey && 'annotation:' + sessionKey;
-  const [state, setState] = useState<{ key?: string; draft?: AnnotationDraft }>();
+  const [state, setState] = useState<{ key?: string; draft?: AnnotationDraft }>(key ? {} : { draft: initial });
   const restoring = !!key && state?.key !== key;
   useEffect(() => {
     if (!key || !restoring) return;
@@ -61,12 +93,13 @@ function useAnnotationDraft(sessionKey?: string) {
         typeof draft?.source === 'string' &&
         validNote(draft.note) &&
         (!draft.original || (validNote(draft.original) && draft.original.id === draft.note.id));
-      setState({ key, draft: valid ? draft : undefined });
+      // A private draft always wins, even when a link points at a different note.
+      setState({ key, draft: valid ? draft : initial });
     });
     return () => {
       cancelled = true;
     };
-  }, [key, restoring]);
+  }, [key, restoring, initial]);
   return {
     restoring,
     draft: state?.key === key ? state?.draft : undefined,
@@ -114,8 +147,31 @@ export function PromptComposer({
   ref?: Ref<PromptComposerHandle>;
 }) {
   const { lineNumbers, setLineNumbers } = useShortcutEducation();
-  const composer = useComposing(text, variables, workflow, onChange, sectionEditor ? 'section' : 'document');
-  const { draft, restoring, setDraft } = useAnnotationDraft(onAnnotationsChange ? annotationSessionKey : undefined);
+  const compose = useInitialLink('compose');
+  const linkedId = useInitialLink('note');
+  const linkedSelection = useInitialLink('selection');
+  const [seed] = useState(() =>
+    onAnnotationsChange
+      ? linkedAnnotation(
+          text,
+          compose,
+          annotations.find((note) => note.id === linkedId),
+          linkedSelection,
+        )
+      : undefined,
+  );
+  const composer = useComposing(
+    text,
+    variables,
+    workflow,
+    onChange,
+    sectionEditor ? 'section' : 'document',
+    sectionEditor ? undefined : compose,
+  );
+  const { draft, restoring, setDraft } = useAnnotationDraft(
+    onAnnotationsChange ? annotationSessionKey : undefined,
+    seed,
+  );
   const current = draft && annotations.find((item) => item.id === draft.note.id);
   const conflict =
     draft &&
@@ -135,7 +191,33 @@ export function PromptComposer({
     section.title.toLowerCase().includes(composer.query.toLowerCase()),
   );
   const [name, setName] = useState('');
-  const [notesOpen, setNotesOpen] = useState(false);
+  const [selectedId, setSelectedId] = useState(linkedId);
+  const [notesOpen, setNotesOpen] = useState(useInitialLink('notes') === '1' || !!linkedId);
+  const noteId = notesOpen ? annotations.find((note) => note.id === selectedId)?.id : undefined;
+  const dialog = restoring ? seed : draft;
+  const mode = dialog?.original
+    ? 'edit'
+    : dialog
+      ? dialog.note.review
+        ? 'comment'
+        : 'annotate'
+      : composer.jumpOpen
+        ? 'jump'
+        : composer.insertOpen
+          ? 'insert'
+          : composer.stepsOpen
+            ? 'workflow'
+            : undefined;
+  useLinkParam('compose', mode);
+  useLinkParam('notes', notesOpen ? '1' : undefined);
+  useLinkParam('note', dialog?.original?.id ?? noteId);
+  const range = dialog && !dialog.original ? dialog.note : undefined;
+  useLinkParam(
+    'selection',
+    range && range.start !== null ? `${range.start}-${range.start + range.quote.length}` : undefined,
+  );
+  const dirtyNote = draft?.original ? !sameAnnotations([draft.original], [draft.note]) : !!draft?.note.reasoning;
+  useLinkGuard((composer.insertOpen && !!name) || dirtyNote);
   const unresolved = annotations.filter((note) => note.review === 'open').length;
   const notesLabel = annotations.length ? `Notes ${annotations.length}` : 'Notes';
   const [selected, setSelected] = useState(false);
@@ -162,16 +244,7 @@ export function PromptComposer({
   function annotate(comment = false) {
     const range = selection();
     if (!range || restoring) return;
-    setDraft({
-      source: text,
-      note: {
-        ...range,
-        id: crypto.randomUUID(),
-        color: comment ? 'sky' : 'amber',
-        reasoning: '',
-        ...(comment && { review: 'open' }),
-      },
-    });
+    setDraft(newAnnotation(text, range, comment));
   }
   function saveNote(note: PromptAnnotation) {
     const existing = annotations.some((item) => item.id === note.id);
@@ -179,6 +252,7 @@ export function PromptComposer({
       existing ? annotations.map((item) => (item.id === note.id ? note : item)) : [...annotations, note],
     );
     setDraft(undefined);
+    setSelectedId(note.id);
     setNotesOpen(true);
   }
   function removeNote(note: PromptAnnotation) {
@@ -482,6 +556,7 @@ export function PromptComposer({
           <ReasoningNotes
             text={text}
             notes={annotations}
+            selectedId={noteId}
             unresolved={unresolved}
             closeThread={onAnnotationsChange && removeNote}
             selection={selected}
@@ -490,6 +565,7 @@ export function PromptComposer({
               onAnnotationsChange && !restoring ? (note) => setDraft({ source: text, original: note, note }) : undefined
             }
             jump={(note) => {
+              setSelectedId(note.id);
               const field = composer.editor();
               if (!field) return;
               if (window.matchMedia('(max-width: 767px)').matches) setNotesOpen(false);

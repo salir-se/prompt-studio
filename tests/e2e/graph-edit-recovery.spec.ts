@@ -24,7 +24,7 @@ test('a graph edit survives refresh with an unfinished comment, then with the st
   await page.getByRole('button', { name: 'Save comment' }).click();
   await page.reload();
   await expect(field).toHaveValue(body);
-  await dialog.getByRole('button', { name: 'Notes 1' }).click();
+  await expect(page).toHaveURL(/notes=1/);
   await expect(dialog.getByText(feedback)).toBeVisible();
   expect(await agent.call('read_document', { rootId })).toBe(ORDER_STATUS_SOURCE);
   expect(await agent.cli('reviews')).toEqual({ comments: [] });
@@ -53,7 +53,8 @@ test('a newer revision in another tab cannot erase a recovered graph draft or be
   await field.fill(body);
   const other = await page.context().newPage();
   await other.goto(page.url());
-  await other.getByTestId('prompt-root-order-status').click();
+  await other.getByTestId('fragment-edit-dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
+  await other.getByRole('button', { name: 'Write', exact: true }).click();
   const otherEditor = other.getByRole('textbox', { name: 'Prompt markdown' });
   await expect(otherEditor).toHaveValue(ORDER_STATUS_SOURCE);
   await otherEditor.fill(ORDER_STATUS_SOURCE.replace('Reply with JSON.', 'Saved elsewhere.'));

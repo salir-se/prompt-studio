@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRef } from 'react';
 import { expect, it, vi } from 'vitest';
+import { StudioLinks } from '../hooks/studio-links';
 import { PromptComposer, type PromptComposerHandle } from './PromptComposer';
 
 const sessions = new Map<string, unknown>();
@@ -27,18 +28,20 @@ async function open(key: string, annotations: PromptAnnotation[] = [], text = so
   const change = vi.fn();
   const writer = createRef<PromptComposerHandle>();
   const { unmount } = render(
-    <PromptComposer
-      ref={writer}
-      sessionKey={section ? undefined : key}
-      annotationSessionKey={section ? key : undefined}
-      sectionEditor={section ? { ariaLabel: 'Output markdown', modeToggle: null } : undefined}
-      text={text}
-      variables={[]}
-      tools={[]}
-      annotations={annotations}
-      onChange={vi.fn()}
-      onAnnotationsChange={change}
-    />,
+    <StudioLinks>
+      <PromptComposer
+        ref={writer}
+        sessionKey={section ? undefined : key}
+        annotationSessionKey={section ? key : undefined}
+        sectionEditor={section ? { ariaLabel: 'Output markdown', modeToggle: null } : undefined}
+        text={text}
+        variables={[]}
+        tools={[]}
+        annotations={annotations}
+        onChange={vi.fn()}
+        onAnnotationsChange={change}
+      />
+    </StudioLinks>,
   );
   await waitFor(() => expect(writer.current?.restoringAnnotation?.()).toBe(false));
   return { change, unmount, writer };
@@ -144,4 +147,18 @@ it('retains the agent reply when a section comment edit is resumed after refresh
   const restored = await open(key, [review], source, true);
   await user.click(screen.getByRole('button', { name: 'Save comment' }));
   expect(restored.change).toHaveBeenCalledExactlyOnceWith([{ ...review, reasoning: 'Use metric. Confirm precision.' }]);
+});
+
+it('keeps a private draft when the link requests a new comment on a different range', async () => {
+  const key = 'tab/project/linked';
+  sessions.set('annotation:' + key, { source, note });
+  history.replaceState(null, '', '#studio?compose=comment&selection=0-6');
+  try {
+    const restored = await open(key);
+    expect(screen.getByRole('textbox', { name: 'Reasoning' })).toHaveValue(note.reasoning);
+    expect(restored.change).not.toHaveBeenCalled();
+    expect(sessions.get('annotation:' + key)).toEqual({ source, note });
+  } finally {
+    history.replaceState(null, '', location.pathname);
+  }
 });

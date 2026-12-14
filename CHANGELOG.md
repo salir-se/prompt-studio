@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Format applied Markdown and expand compact JSON, YAML, JavaScript and TypeScript examples in the editor and agent workflows.
+
+- Copy links to documents, sections, notes, panels and dialogs. Type shortcuts such as `#/mcp` and `#/checks` or navigate with Back and Forward.
+
 - Request changes on highlighted passages in Write or Graph. Agents see open comments through the CLI and MCP. Review before-and-after replies and close finished threads.
 - Right-click in either editor to use clipboard actions, annotate text or add a review comment.
 - Recover drafts after refresh and restore applied prompts, designs and comments from local Git checkpoints.

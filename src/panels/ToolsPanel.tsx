@@ -1,3 +1,4 @@
+import { useInitialLink, useLinkParam } from '../hooks/studio-links';
 import { ToolDefinitionNode } from '@prompt-studio/prompt-graph-ui';
 import { TimelineScrollRegion } from '@prompt-studio/ui/timeline-scroll-region';
 import { useState } from 'react';
@@ -17,7 +18,8 @@ export interface ToolsPanelProps {
 export function ToolsPanel({ onClose, usedToolNames }: ToolsPanelProps): React.JSX.Element {
   const directory = buildToolDirectory();
   const [query, setQuery] = useState('');
-  const [usedOnly, setUsedOnly] = useState(false);
+  const [usedOnly, setUsedOnly] = useState(useInitialLink('filter') === 'used');
+  useLinkParam('filter', usedOnly ? 'used' : undefined);
   const search = query.trim().toLowerCase();
   const visible = directory.filter(
     (entry) =>

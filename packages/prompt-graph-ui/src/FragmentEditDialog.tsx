@@ -53,6 +53,9 @@ export interface FragmentEditDialogProps {
   /** A host can supply a richer editor and stage metadata alongside the text. */
   renderRawEditor?: (draft: string, change: (text: string) => void, modeToggle: ReactNode) => ReactNode;
   metadataChanged?: boolean;
+  /** Optional host-managed tab for linking to a rendered preview. */
+  mode?: EditMode;
+  onModeChange?: (mode: EditMode) => void;
   onApply: (text: string) => void;
   onCancel: () => void;
 }
@@ -75,6 +78,8 @@ export function FragmentEditDialog({
   toolNames,
   renderRawEditor,
   metadataChanged,
+  mode: linkedMode,
+  onModeChange,
   onApply,
   onCancel,
 }: FragmentEditDialogProps): React.JSX.Element {
@@ -83,7 +88,8 @@ export function FragmentEditDialog({
     setDraft(next);
     onDraftChange?.(next);
   }
-  const [mode, setMode] = useState<EditMode>(DEFAULT_MODE);
+  const [localMode, setMode] = useState<EditMode>(DEFAULT_MODE);
+  const mode = linkedMode ?? localMode;
 
   // Re-seed the draft (and reset back to Raw) on every OPEN transition — never
   // on an `initialText` change while closed, and never on a re-render while
@@ -117,7 +123,7 @@ export function FragmentEditDialog({
             variant={mode === candidate ? 'secondary' : 'ghost'}
             aria-pressed={mode === candidate}
             className="h-7 px-3 text-xs"
-            onClick={() => setMode(candidate)}
+            onClick={() => (onModeChange ?? setMode)(candidate)}
           >
             {candidate === 'raw' ? 'Raw' : 'Rendered'}
           </Button>

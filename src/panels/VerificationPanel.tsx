@@ -1,3 +1,4 @@
+import { LinkedDetails } from '../panels/LinkedDetails';
 import type { SectionVerificationCoverage } from '@prompt-studio/prompt-graph-ui';
 import type { PromptDesign, PromptVerificationFinding } from '@prompt-studio/prompts';
 import { Badge } from '@prompt-studio/ui/badge';
@@ -34,7 +35,7 @@ export interface VerificationPanelProps {
   text?: string;
   onClose: () => void;
   onRecheck?: (text?: string, design?: PromptDesign) => void;
-  onSaveText?: (text: string) => Promise<void>;
+  onSaveText?: (text: string) => Promise<void | string>;
   onSaveDesign?: (design: PromptDesign) => Promise<void>;
   onDirtyChange?: (dirty: boolean) => void;
   target?: VerificationTarget;
@@ -72,8 +73,8 @@ export function VerificationPanel({
   proposals,
   onResolveProposal,
 }: VerificationPanelProps) {
-  const [scope, setScope] = useState(WHOLE_PROMPT);
-  const [tab, setTab] = useState('findings');
+  const [scope, setScope] = useState(requestedTarget?.scope ?? WHOLE_PROMPT);
+  const [tab, setTab] = useState<string>(requestedTarget?.tab ?? 'findings');
   function selectTab(value: string) {
     if (value !== 'checks' && value !== 'findings' && value !== 'ai') return;
     setTab(value);
@@ -243,14 +244,18 @@ export function VerificationPanel({
             {reviewLabels[review.status]}.
           </p>
           {result && (
-            <details className="text-xs text-muted-foreground">
+            <LinkedDetails param="resultDetails" className="text-xs text-muted-foreground">
               <summary className="cursor-pointer">Result details</summary>
               <span data-testid="verification-node-state">{result.state}</span>
-            </details>
+            </LinkedDetails>
           )}
         </section>
         {root.design && (
-          <details aria-label="Verification harness" className="mb-4 rounded-lg border border-border p-3">
+          <LinkedDetails
+            param="coverage"
+            aria-label="Verification harness"
+            className="mb-4 rounded-lg border border-border p-3"
+          >
             <summary className="cursor-pointer text-sm font-medium">Coverage &amp; requirements</summary>
             <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
@@ -288,7 +293,7 @@ export function VerificationPanel({
                 )}
               </div>
             </div>
-          </details>
+          </LinkedDetails>
         )}
         <div className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
           <div className="min-w-0">
@@ -317,6 +322,7 @@ export function VerificationPanel({
             </TabsContent>
             <TabsContent value="checks" forceMount className="pt-3 data-[state=inactive]:hidden">
               <VerificationChecksEditor
+                activeTab={tab === 'checks'}
                 profiles={result?.profiles ?? root.verification?.profiles ?? []}
                 design={root.design}
                 presetContext={{

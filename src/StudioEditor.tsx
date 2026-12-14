@@ -19,6 +19,9 @@ import { useAppControlChannel } from './control/use-app-control-channel';
 import type { EditorEvent } from './control/editor-resource';
 import { agentAnnotations } from './design/agent-reviews';
 import { openCommentsBySection } from './design/annotations';
+import type { FormatRange } from './formatting/prompt';
+import { linkedSession, useEditorLink } from './hooks/editor-links';
+import { useLinkReady, useLinkGuard, useLinkParam, useLinkPending } from './hooks/studio-links';
 import { useInitialSession, useRememberSession, type WorkspaceSession } from './hooks/workspace-session';
 import { useBanners } from './hooks/use-banners';
 import { useCommitSignal } from './hooks/use-commit-signal';
@@ -52,12 +55,14 @@ export interface AppProps {
   snapshotStore?: SnapshotStore;
 }
 
-type StudioProps = AppProps & { workspace: WorkspaceProjectController };
+type StudioProps = AppProps & { workspace: WorkspaceProjectController; entry?: URLSearchParams };
 
 export function StudioEditor(props: StudioProps) {
   const { key, session, loading } = useInitialSession(props.workspace.project);
   if (loading) return <p role="status">Restoring your workspace…</p>;
-  return <Editor {...props} sessionKey={key} initial={session ?? undefined} />;
+  return (
+    <Editor {...props} sessionKey={key} initial={linkedSession(props.entry, session, !!props.workspace.project)} />
+  );
 }
 
 function Editor({
@@ -66,6 +71,7 @@ function Editor({
   workspace,
   sessionKey,
   initial,
+  entry,
 }: StudioProps & { sessionKey?: string; initial?: WorkspaceSession }): React.JSX.Element {
   const { project } = workspace;
   const [initialWorkspace] = useState(project ?? undefined);
@@ -81,7 +87,13 @@ function Editor({
     initial?.projectSection ?? 'project',
   );
 
-  const boot = useHistoryBoot({ historyProviderKind, snapshotStore, setErrorMessage, workspace: initialWorkspace });
+  const boot = useHistoryBoot({
+    historyProviderKind,
+    snapshotStore,
+    setErrorMessage,
+    workspace: initialWorkspace,
+    configuration: !project ? entry?.get('configuration') || undefined : undefined,
+  });
   const { manifest, allRoots, history } = boot;
   const signal = useCommitSignal();
   const editor = useDocumentEditor({
@@ -120,7 +132,7 @@ function Editor({
     document: doc,
     annotations: selectedRoot?.design?.annotations,
     onApply(text, message, notes) {
-      const saved = editor.commitUndoableEdit(text, message, notes);
+      const saved = editor.commitUndoableEdit(text, message, notes, 'document');
       recordEditorEvent('document.applied');
       return saved;
     },
@@ -131,12 +143,12 @@ function Editor({
   const panels = usePanelState(writing, referenceEditor);
   const { activePanel, openPanel, closePanel } = panels;
 
-  function commitAgentEdit(text: string, message: string) {
+  function commitAgentEdit(text: string, message: string, format?: FormatRange | 'document') {
     requireIdleEditor();
     if (!doc || savingAnnotations.current || workspace.error)
       throw new ControlCommandError('command_failed', 'Finish saving the project before editing.');
     const notes = agentAnnotations(selectedRoot?.design?.annotations ?? [], doc.text, text);
-    return editor.commitUndoableEdit(text, message, notes);
+    return editor.commitUndoableEdit(text, message, notes, format);
   }
   const structure = useStructureEdits({ editor, commitAgentEdit });
   const registry = useVariablesRegistry({ boot, editor, projectDefinitions: project?.definitions });
@@ -164,18 +176,41 @@ function Editor({
       return;
     }
     const root = allRoots.find((candidate) => candidate.id === initial.documentId);
-    if (root) {
+    const variant = root?.variants?.find((item) => item.symbol === entry?.get('variant'));
+    if (root && (root.loadability === 'constant' || variant)) {
       registry.rebuildForRoot(root.id, history.activeProjectId);
-      if (initial.checked || initial.panel === 'verify') editor.openVerifiedDocument(root);
-      else editor.loadDocument(root);
+      if (!variant && (initial.checked || initial.panel === 'verify')) editor.openVerifiedDocument(root);
+      else editor.loadDocument(root, variant);
       selection.selectNode(initial.node);
-      if (initial.panel && (initial.panel !== 'design' || root.design)) openPanel(initial.panel);
-    } else if (!initial.documentId && (initial.panel === 'tools' || initial.panel === 'variables')) {
+      if (
+        initial.panel &&
+        (initial.panel !== 'design' || root.design) &&
+        ((initial.panel !== 'run' && initial.panel !== 'evaluate') || project)
+      )
+        openPanel(initial.panel);
+    } else if (initial.documentId) {
+      setErrorMessage('The linked document or variant is unavailable in this project.');
+    } else if (initial.panel && ['tools', 'variables', 'help', 'prompts'].includes(initial.panel)) {
       openPanel(initial.panel);
     }
     if (!explorer.drawer && !initial.explorer) explorer.close();
-    setRestoring(root ? 'draft' : null);
-  }, [initial, restoring, writing.restoring, history, allRoots, registry, editor, selection, openPanel, explorer]);
+    if (explorer.drawer && entry?.get('explorer') === 'open' && !explorer.open) explorer.toggle();
+    setRestoring('draft');
+  }, [
+    initial,
+    restoring,
+    writing.restoring,
+    history,
+    allRoots,
+    registry,
+    editor,
+    selection,
+    openPanel,
+    explorer,
+    entry,
+    project,
+    setErrorMessage,
+  ]);
 
   useRememberSession(history && !restoring ? sessionKey : undefined, {
     documentId: doc?.rootId,
@@ -315,7 +350,7 @@ function Editor({
       const variant = root?.variants?.find((candidate) => candidate.symbol === variantSymbol);
       return root !== undefined && variant !== undefined && handleSelectVariant(root, variant);
     },
-    replaceLoadedText: commitAgentEdit,
+    replaceLoadedText: (text, message) => commitAgentEdit(text, message, 'document'),
     resetLoadedToShipped: () => {
       requireIdleEditor();
       editor.resetToShipped();
@@ -401,6 +436,66 @@ function Editor({
         `Saved "${root.title}" with ${input.design.sectionDesigns.length} native sections. Review verification findings.`,
       );
     },
+  });
+  // Dialog callbacks need the loaded document and its current tree. Never pass a
+  // link to an action dispatcher or invoke an export, save, model run or tool.
+  const linkApplied = useRef(false);
+  useLayoutEffect(() => {
+    if (linkApplied.current || !entry || !history || restoring || writing.restoring) return;
+    linkApplied.current = true;
+    if (initial?.graphEdit || writing.dirty || (initial?.documentId && !doc)) return;
+    const dialog = entry.get('dialog');
+    const edit = entry.get('edit');
+    const file = entry.get('file');
+    if (dialog === 'new') setNewPromptOpen(true);
+    else if (dialog === 'adopt' || (dialog === 'adapt' && doc)) adoption.open(dialog === 'adapt');
+    else if (dialog === 'export' && doc && !project) transfer.openExport();
+    else if (edit && doc) selection.beginEditNode(edit);
+    else if (file && doc && project?.files?.includes(file)) void referenceEditor.open(file);
+    if (doc?.variantSymbol && activePanel === 'verify') editor.runVerification();
+  }, [
+    entry,
+    history,
+    restoring,
+    writing.restoring,
+    initial,
+    writing.dirty,
+    doc,
+    adoption,
+    project,
+    transfer,
+    selection,
+    referenceEditor,
+    activePanel,
+    editor,
+  ]);
+  useLinkParam('configuration', project ? undefined : history?.activeProjectId);
+  useLinkPending(referenceEditor.loading);
+  useLinkReady((!!history || (!!project && !initial)) && !restoring);
+  useLinkGuard(panels.hasUnsavedChanges || selection.saving || referenceEditor.saving || selection.editDirty);
+  useEditorLink({
+    documentId: doc?.rootId,
+    variant: doc?.variantSymbol,
+    view,
+    node: selection.selectedGraphNode?.id,
+    panel: activePanel,
+    projectSection,
+    designSection: designSectionId,
+    verification: verificationWorkspace.target,
+    edit: selection.editingNodeId,
+    file: referenceEditor.file?.path,
+    explorer: explorer.drawer ? (explorer.open ? 'open' : undefined) : explorer.open ? undefined : 'closed',
+    dialog: newPromptOpen
+      ? 'new'
+      : adoption.initial !== undefined
+        ? adoption.initial
+          ? 'adapt'
+          : 'adopt'
+        : transfer.exportGate
+          ? 'export'
+          : selection.editingNodeId
+            ? 'edit'
+            : undefined,
   });
   usePromptSaveShortcut(
     view === 'write' &&

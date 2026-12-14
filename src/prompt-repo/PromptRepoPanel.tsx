@@ -1,3 +1,5 @@
+import { LinkedDetails } from '../panels/LinkedDetails';
+import { useInitialLink, useLinkParam, useLinkGuard } from '../hooks/studio-links';
 import { Button } from '@prompt-studio/ui/button';
 import { Input } from '@prompt-studio/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@prompt-studio/ui/tabs';
@@ -49,11 +51,30 @@ export function PromptRepoPanel({
   const [working, setBusy] = useState(false);
   const busy = working || workspace?.busy === true;
   const [pr, setPr] = useState('');
-  const [historyPath, setHistoryPath] = useState('');
-  const [automatic, setAutomatic] = useState(false);
+  const linkedVersions = useInitialLink('versions');
+  const linkedDocument = useInitialLink('versionDocument');
+  const [showVersions, setShowVersions] = useState(linkedVersions === 'automatic' || linkedVersions === 'named');
+  const [automatic, setAutomatic] = useState(linkedVersions === 'automatic');
+  const showingHistory = (section ?? tab) === 'versions' && showVersions;
+  const [historyPath, setHistoryPath] = useState(() =>
+    showingHistory ? (workspace?.project?.documents.find((doc) => doc.id === linkedDocument)?.path ?? '') : '',
+  );
+  useLinkParam('versions', showingHistory ? (automatic ? 'automatic' : 'named') : undefined);
+  useLinkParam(
+    'versionDocument',
+    showingHistory ? workspace?.project?.documents.find((doc) => doc.path === historyPath)?.id : undefined,
+  );
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [versions, setVersions] = useState<readonly { commit: string; message: string }[]>([]);
   const [imported, setImported] = useState<ProjectArchive | null>(null);
+  useLinkGuard(
+    busy ||
+      !!(imported || location || sourceBranch || remote) ||
+      name !== 'My prompts' ||
+      branch !== 'prompt-studio/changes' ||
+      title !== 'Update prompts' ||
+      message !== 'Update prompts',
+  );
   const [recent, setRecent] = useState<readonly RecentProject[]>([]);
   const projectId = workspace?.project?.projectId;
   useEffect(() => {
@@ -69,9 +90,11 @@ export function PromptRepoPanel({
     };
   }, [workspace?.enabled, projectId]);
   const revision = workspace?.project?.revision;
-  useEffect(() => {
-    if (projectId) setHistoryPath('');
-  }, [projectId]);
+  const [historyProject, setHistoryProject] = useState(projectId);
+  if (historyProject !== projectId) {
+    setHistoryProject(projectId);
+    setHistoryPath('');
+  }
   useEffect(() => {
     setVersions([]);
     setHistoryLoaded(false);
@@ -180,12 +203,12 @@ export function PromptRepoPanel({
                   {recent.slice(0, recentLimit).map(projectButton)}
                 </section>
                 {recent.length > recentLimit && (
-                  <details>
+                  <LinkedDetails param="otherProjects">
                     <summary className="cursor-pointer text-sm font-medium">
                       Other saved projects ({recent.length - recentLimit})
                     </summary>
                     <div className="mt-2 grid gap-1">{recent.slice(recentLimit).map(projectButton)}</div>
-                  </details>
+                  </LinkedDetails>
                 )}
               </div>
             )}
@@ -267,12 +290,12 @@ export function PromptRepoPanel({
                 </Button>
               </form>
             </div>
-            <details>
+            <LinkedDetails param="githubAccess">
               <summary className="cursor-pointer text-sm font-medium">GitHub access for private repositories</summary>
               <div className="pt-3">
                 <GithubConnection />
               </div>
-            </details>
+            </LinkedDetails>
             <label htmlFor="project-import" className="grid gap-2">
               Import project archive (JSON)
               <Input
@@ -357,7 +380,7 @@ export function PromptRepoPanel({
                     Save version
                   </Button>
                 </form>
-                <details>
+                <details open={showVersions} onToggle={(event) => setShowVersions(event.currentTarget.open)}>
                   <summary className="cursor-pointer font-medium">Saved versions</summary>
                   <fieldset className="mt-4 flex flex-wrap gap-3 text-sm">
                     <legend className="mb-2 font-semibold">Restore a prompt</legend>
@@ -441,7 +464,7 @@ export function PromptRepoPanel({
                   Connect GitHub and publish a new branch for review. Local saving never shares your work.
                 </p>
                 <GithubConnection />
-                <details open>
+                <LinkedDetails param="publishBranch" initiallyOpen>
                   <summary className="cursor-pointer font-medium">Publish a branch and open a pull request</summary>
                   <form
                     className="mt-3 grid gap-2"
@@ -508,7 +531,7 @@ export function PromptRepoPanel({
                       Publish branch and open PR
                     </Button>
                   </form>
-                </details>
+                </LinkedDetails>
               </TabsContent>
               <Button
                 variant="outline"

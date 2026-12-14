@@ -10,6 +10,7 @@
 import { writeSession } from '@prompt-studio/prompt-graph-ui';
 import type { PromptAnnotation } from '@prompt-studio/prompts';
 import { useMemo, useState } from 'react';
+import type { FormatRange } from '../formatting/prompt';
 import { sameAnnotations } from '../design/annotations';
 import { mergeSectionNotes, sectionNotes, sectionEditBody, spliceSectionBody } from './section-edit';
 import { graphEditKey } from './workspace-session';
@@ -42,6 +43,9 @@ export function useNodeSelection({
   const [selectedNodeId, setSelectedNodeId] = useState<string | undefined>(undefined);
   const [editingTarget, setEditingTarget] = useState(initialEdit);
   const [error, setError] = useState<string>();
+  const [editDirty, setEditDirty] = useState(
+    !!initialEdit && (initialEdit.draftText !== undefined || initialEdit.draftNotes !== undefined),
+  );
   const [saving, setSaving] = useState(false);
   const key = sessionKey && editingTarget ? graphEditKey(sessionKey, editingTarget.source.rootId) : undefined;
   const stale = Boolean(
@@ -104,6 +108,7 @@ export function useNodeSelection({
   }
 
   function stageEdit(draftText: string, draftNotes?: readonly PromptAnnotation[]): void {
+    setEditDirty(true);
     // The dialog owns the live values. Persist directly without rerendering the entire graph on every keystroke.
     if (key && editingTarget) void writeSession(key, { ...editingTarget, draftText, draftNotes });
   }
@@ -111,6 +116,7 @@ export function useNodeSelection({
   function cancelEdit(): void {
     if (key) void writeSession(key, undefined);
     setEditingTarget(undefined);
+    setEditDirty(false);
     setError(undefined);
   }
 
@@ -119,10 +125,15 @@ export function useNodeSelection({
     setError(message);
   }
 
-  async function commit(text: string, message: string, notes?: readonly PromptAnnotation[]) {
+  async function commit(
+    text: string,
+    message: string,
+    notes?: readonly PromptAnnotation[],
+    format: FormatRange | 'document' = 'document',
+  ) {
     setSaving(true);
     try {
-      await editor.commitUndoableEdit(text, message, notes);
+      await editor.commitUndoableEdit(text, message, notes, format);
       cancelEdit();
     } catch {
       fail('Could not save your changes. Your draft is still here. Copy it before closing this editor.');
@@ -146,7 +157,10 @@ export function useNodeSelection({
     const nextText = newBody === body.text ? editor.doc.text : spliceSectionBody(editor.doc.text, section, newBody);
     if (nextText === null) return fail(staleMessage);
     const notes = localNotes && mergeSectionNotes(editingTarget.notes, body, localNotes, editor.doc.text, nextText);
-    void commit(nextText, `edit ${section.title}`, notes);
+    void commit(nextText, `edit ${section.title}`, notes, {
+      start: body.start,
+      end: body.end + nextText.length - editor.doc.text.length,
+    });
   }
 
   function applyRootEdit(newText: string): void {
@@ -159,6 +173,7 @@ export function useNodeSelection({
   function resetSelection(): void {
     setSelectedNodeId(undefined);
     setEditingTarget(undefined);
+    setEditDirty(false);
   }
 
   /** The node is gone from the next parse — drop any selection/edit state that pointed at it. */
@@ -171,6 +186,7 @@ export function useNodeSelection({
     selectedNodeId,
     selectNode: setSelectedNodeId,
     editingNodeId,
+    editDirty: !!editingTarget && editDirty,
     editingSection,
     editingSectionText,
     editingSectionNotes,

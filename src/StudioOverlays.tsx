@@ -1,5 +1,4 @@
-import { SectionEditDialog } from './composing/SectionEditDialog';
-import { FragmentEditDialog } from '@prompt-studio/prompt-graph-ui';
+import { LinkedEditDialog, SectionEditDialog } from './composing/SectionEditDialog';
 import type { PromptDesign } from '@prompt-studio/prompts';
 import { AdoptPromptDialog } from './adoption/AdoptPromptDialog';
 import type { PromptAdoption } from './adoption/use-prompt-adoption';
@@ -314,7 +313,7 @@ export function StudioOverlays({
           tags, and variables re-derive from the parse on Apply (ADR-202 §3). Same dialog component
           as a section edit, so Raw keeps the token highlighting and Rendered stays available. */}
       {selection.editingRoot && doc && (
-        <FragmentEditDialog
+        <LinkedEditDialog
           open
           title={`${selectedRoot?.title ?? doc.rootId} — full prompt markdown`}
           initialText={selection.editingRootText}

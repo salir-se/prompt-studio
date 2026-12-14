@@ -1,3 +1,4 @@
+import { useInitialLink, useLinkParam, useLinkPending } from '../hooks/studio-links';
 import { Button } from '@prompt-studio/ui/button';
 import { Input } from '@prompt-studio/ui/input';
 import { Label } from '@prompt-studio/ui/label';
@@ -18,7 +19,9 @@ interface ImportProps {
 
 export function McpToolImport({ catalog, projectTools, onChoose, disabled, batch }: ImportProps) {
   const education = useShortcutEducation();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(useInitialLink('mcpBrowser') === 'open');
+  useLinkParam('mcpBrowser', open ? 'open' : undefined);
+  useLinkPending(catalog.loading);
   const [query, setQuery] = useState('');
   const { servers, byName, loading, error, refresh } = catalog;
   const projectNames = new Set(projectTools.map((tool) => tool.name));

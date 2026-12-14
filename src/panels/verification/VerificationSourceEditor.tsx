@@ -11,7 +11,7 @@ export function VerificationSourceEditor({
 }: {
   text: string;
   target?: { start: number; end: number; version: number; heading: string };
-  onSave?: (text: string) => Promise<void>;
+  onSave?: (text: string) => Promise<void | string>;
   onRecheck?: (text: string) => void;
   onDirtyChange: (dirty: boolean) => void;
 }) {
@@ -35,10 +35,10 @@ export function VerificationSourceEditor({
     setSaving(true);
     setError(null);
     try {
-      await onSave(value);
+      const applied = await onSave(value);
       setDraft(null);
       setSaved(true);
-      onRecheck?.(value);
+      onRecheck?.(applied ?? value);
       field.current?.focus();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
