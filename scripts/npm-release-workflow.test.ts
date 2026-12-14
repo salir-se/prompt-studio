@@ -5,13 +5,17 @@ import path from 'node:path';
 import { expect, it } from 'vitest';
 
 const root = path.resolve(import.meta.dirname, '..');
-const workflow = JSON.parse(
-  execFileSync(
-    'bun',
-    ['--eval', 'console.log(JSON.stringify(Bun.YAML.parse(await Bun.file(".github/workflows/release.yml").text())))'],
-    { cwd: root, encoding: 'utf8' },
-  ),
-);
+function readWorkflow(name: 'ci' | 'release') {
+  return JSON.parse(
+    execFileSync(
+      'bun',
+      ['--eval', `console.log(JSON.stringify(Bun.YAML.parse(await Bun.file(".github/workflows/${name}.yml").text())))`],
+      { cwd: root, encoding: 'utf8' },
+    ),
+  );
+}
+
+const workflow = readWorkflow('release');
 
 it('allows verified npm publication independently of Docker with short-lived OIDC authentication', () => {
   const job = workflow.jobs.npm;
@@ -46,4 +50,39 @@ it.each([
     encoding: 'utf8',
   });
   expect(result.status === 0, result.stderr).toBe(valid);
+});
+
+it('publishes the tested PR tarball only when the smoke test succeeds', () => {
+  const ci = readWorkflow('ci');
+  const job = ci.jobs.preview;
+  expect(job.if).toBe("github.event_name == 'pull_request'");
+  expect(job.needs).toBe('check');
+  expect(job.permissions ?? ci.permissions).toEqual({ contents: 'read' });
+  const run = (status: number) =>
+    spawnSync(
+      'bash',
+      [
+        '-e',
+        '-c',
+        `
+      bun() {
+        echo "$*"
+        if [[ "$2" == smoke:npm-package ]]; then return ${status}; fi
+      }
+      ${job.steps.at(-1).run}
+    `,
+      ],
+      { cwd: root, env: { ...process.env, VERSION: '0.0.0-preview.abc123' }, encoding: 'utf8' },
+    );
+  const failed = run(1);
+  expect(failed.status).toBe(1);
+  expect(failed.stdout).not.toContain('pkg-pr-new');
+  const passed = run(0);
+  expect(passed.status).toBe(0);
+  const tarball = './.output/prompt-studio-npm/package/salir-prompt-studio-0.0.0-preview.abc123.tgz';
+  expect(passed.stdout.trim().split('\n')).toEqual([
+    `run smoke:npm-package -- ${tarball}`,
+    expect.stringMatching(/^run pkg-pr-new publish /),
+  ]);
+  expect(passed.stdout.trim().endsWith(tarball)).toBe(true);
 });

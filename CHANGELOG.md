@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Try a pull request before merging with a [Bun package preview](docs/publishing.md#pull-request-previews) from pkg.pr.new.
+
 ## [1.4.0] - 2026-12-14
 
 ### Added

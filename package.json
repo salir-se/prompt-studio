@@ -71,6 +71,7 @@
     "happy-dom": "^20.8.9",
     "kokoro-js": "^1.2.1",
     "path-browserify": "^1.0.1",
+    "pkg-pr-new": "0.0.95",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "readable-stream": "^4.7.0",
