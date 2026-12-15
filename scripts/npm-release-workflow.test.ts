@@ -86,3 +86,22 @@ it('publishes the tested PR tarball only when the smoke test succeeds', () => {
   ]);
   expect(passed.stdout.trim().endsWith(tarball)).toBe(true);
 });
+
+it('isolates GHCR pushes and limits manual recovery to the selected registry', () => {
+  const { ghcr, dockerhub, publish, npm } = workflow.jobs;
+  expect(workflow.on.workflow_dispatch.inputs.target).toMatchObject({ default: 'npm', options: ['npm', 'ghcr'] });
+  expect(ghcr.if).toBe("${{ github.event_name == 'push' || inputs.target == 'ghcr' }}");
+  expect(npm.if).toBe("${{ github.event_name == 'push' || inputs.target == 'npm' }}");
+  expect(dockerhub.if).toBe(publish.if);
+  expect(ghcr.permissions).toEqual({ contents: 'read', packages: 'write' });
+  expect(ghcr.steps[0].run).toContain('releases/latest');
+  expect(ghcr.steps[1].with.ref).toBe(workflow.jobs.verify.with.ref);
+  expect(JSON.stringify(ghcr)).not.toContain('DOCKERHUB_TOKEN');
+  for (const [job, image] of [
+    [ghcr, 'ghcr.io/salir-se/prompt-studio'],
+    [dockerhub, 'docker.io/salirse/prompt-studio'],
+  ]) {
+    expect(job.needs).toBe('verify');
+    expect(job.steps.at(-1).with.tags.trim().split('\n')).toEqual([image + ':${{ env.VERSION }}', image + ':latest']);
+  }
+});

@@ -65,8 +65,7 @@ direct granular-token publishing; it does not say all token publication already 
    ```
 
 3. Follow the [Release workflow](https://github.com/salir-se/prompt-studio/actions/workflows/release.yml).
-   Verification runs against the tag. After it passes, the npm and binary/container jobs run independently.
-   A GHCR or Docker failure does not block npm publication.
+   Verification runs against the tag. After it passes, the npm, GitHub Release, GHCR and Docker Hub jobs run independently.
 4. Verify each channel below before announcing the release. A GitHub Release appearing does not prove that
    the subsequent container push or the independent npm job succeeded.
 
@@ -84,6 +83,24 @@ Docker Hub requires GitHub secrets `DOCKERHUB_USERNAME=salirse` and `DOCKERHUB_T
 Without both secrets the workflow targets GHCR only. GHCR uses the job's `GITHUB_TOKEN` with `packages: write`;
 the existing container package must also grant this repository access. See [maintainer secrets](development.md#maintainer-secrets)
 for the encrypted local credential store.
+
+## Recover GitHub Container Registry publication
+
+If login succeeds but the push fails with `permission_denied: read_package`, open the
+[container package settings](https://github.com/orgs/salir-se/packages/container/prompt-studio/settings)
+as a package administrator. Under **Manage Actions access**, add `salir-se/prompt-studio` and select
+**Write**. [GitHub documents the package-level grant](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility).
+Package visibility is separate. Leave it unchanged when repairing a push.
+
+To rebuild and push only the latest stable GitHub release to GHCR, run
+
+```bash
+gh workflow run release.yml --ref main -f tag=v1.4.0 -f target=ghcr
+```
+
+Replace the example tag with the current release. The workflow verifies the tag, checks it against
+GitHub's latest release and publishes both the version and `latest` to GHCR. It skips Docker Hub,
+npm and the GitHub Release assets. For a failed standalone GHCR job, **Re-run failed jobs** also works.
 
 ## Recover npm publication for an existing tag
 
