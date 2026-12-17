@@ -390,4 +390,4 @@ For a standalone reference to these principles and the file format other tools c
   that exists only in `.prompt-studio/project.json` cannot be mocked until a server that provides it is registered.
 - A real MCP call can change external data. Use real mode only with a server you trust, and prefer mocks in suites.
 - Judge verdicts come from another model. They are advisory and stay separate from check results.
-- Test suites, results and run history stay on your computer. They are not part of project exports or pull requests.
+- Results and run history stay local. You can [share selected suite definitions](../user-guide.md#share-selected-suites-through-git) through Git.

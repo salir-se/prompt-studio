@@ -171,8 +171,22 @@ creating one does not push to the source repository. Existing local/remote repos
 
 Run a comparison with the same suite, model, skills and current file context for both prompt versions. Optionally
 supply a judge model and rubric. Per-case outputs, deterministic check results and advisory judge verdicts remain
-separate and reviewable. Download an evaluation as JSON when needed. Suites/results stay on this computer and are
-excluded from project exports and GitHub publication. Skills and project files supply text context; scripts and Mermaid workflows are not executed. MCP tools run only through explicitly selected real/mock bindings.
+separate and reviewable. Download an evaluation as JSON when needed. Saved suites stay local by default. Results and run history stay on this computer. Skills and project files supply text context; scripts and Mermaid workflows are not executed. MCP tools run only through explicitly selected real/mock bindings.
+
+### Share selected suites through Git
+
+1. Save a suite in **Evaluations → Test suites**. Open **Share suites through Git** and choose **Preview export**.
+2. Check the JSON for sensitive information, including free text. Studio blocks redacted and server-only inputs.
+   The file omits tool overrides, provider settings, responses and run history.
+3. Choose **Add to project**. For an existing file, review the project copy before choosing **Replace project copy**.
+   Repeat for each suite you want to share.
+4. Save a Git version in **Project**. The reviewed files travel with the project in exports and pull requests.
+5. In another copy, open the same prompt and choose **Preview import**. Review a suite, then choose **Import suite**.
+   Studio keeps the IDs and refuses to overwrite an existing local suite. No model or provider is required.
+
+The `prompt-studio-suite@1` file contains a single suite. For `prompts/hello.md` it lives under
+`.prompt-studio/suites/prompts/hello/`. The filename is the SHA-256 digest of the JSON-encoded suite ID plus `.json`.
+A later local edit stays private until you export again. Review tool settings before running imported cases.
 
 ## Add a verification harness
 

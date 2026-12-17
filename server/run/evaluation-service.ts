@@ -4,6 +4,7 @@ import { judgeVerdict, scoreCase } from './eval-scoring';
 import { createEvalStore, digest, type StoredEvaluation, type StoredSuite } from './eval-store';
 import { cancelRequest, evaluationId, evaluationRequest, suiteRequest, uniqueIds, validated } from './eval-validation';
 import { assertPromptPath, taggedVersions } from './eval-versions';
+import { projectSuites } from './project-suites';
 import { isProcessAlive } from './process-owner';
 import type { RunEngine, RunWorld } from './run-engine';
 
@@ -257,6 +258,8 @@ export function createEvaluationService({ engine, directory }: { engine: RunEngi
       url: URL,
       body: unknown,
     ): Promise<{ status: number; body: unknown } | undefined> {
+      if (operation === '/project-suites' && method === 'POST')
+        return response(200, await projectSuites(engine, store, body));
       const isList = ['/suites', '/versions', '/evaluations'].includes(operation);
       const match = /^\/evaluations\/([^/]+)(\/cancel)?$/.exec(operation);
       if (!isList && !match) return undefined;

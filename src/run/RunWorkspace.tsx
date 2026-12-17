@@ -12,11 +12,13 @@ import { useShortcutEducation } from '../shortcuts/shortcut-context';
 import { EvaluationWorkspace } from './EvaluationWorkspace';
 import { PROVIDER_LABELS } from './RunFields';
 import { RunSetupFields } from './RunSetupFields';
+import { SuiteTransfer, type SaveSuiteFile } from './SuiteTransfer';
 import { SingleRun } from './SingleRun';
 import { useEvaluationSession } from './use-evaluation-session';
 import { useRunSession } from './use-run-session';
 
 export interface RunWorkspaceProps {
+  saveSuiteFile?: SaveSuiteFile;
   project: Pick<WorkspaceProject, 'projectId' | 'revision'>;
   promptPath: string;
   source: string;
@@ -31,6 +33,7 @@ export interface RunWorkspaceProps {
 }
 
 export function RunWorkspace({
+  saveSuiteFile,
   project,
   promptPath,
   source,
@@ -260,6 +263,11 @@ export function RunWorkspace({
                         </p>
                       ) : (
                         <EvaluationWorkspace
+                          suiteTransfer={
+                            saveSuiteFile && (
+                              <SuiteTransfer scope={scope} session={evaluation} saveFile={saveSuiteFile} />
+                            )
+                          }
                           active={!hidden && tab === 'suites'}
                           session={evaluation}
                           mcpServers={run.settings?.mcpServers}
