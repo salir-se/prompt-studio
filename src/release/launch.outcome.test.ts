@@ -112,6 +112,18 @@ describe('prompt-studio with no arguments', () => {
 
       // Fresh browser: real automatic history provider.
       await browserPage.goto(origin);
+      // A missing asset can return the SPA HTML with status 200. Decode both tab icons in Chromium.
+      const icons = browserPage.locator('link[rel="icon"]');
+      await browserExpect(icons).toHaveCount(2);
+      for (const icon of await icons.all()) {
+        const size = await icon.evaluate(async (link: HTMLLinkElement) => {
+          const image = new Image();
+          image.src = link.href;
+          await image.decode();
+          return image.naturalWidth;
+        });
+        expect(size).toBeGreaterThanOrEqual(16);
+      }
       const create = browserPage.getByRole('button', { name: 'New prompt', exact: true });
       await browserExpect(create).toBeEnabled({ timeout: 15000 });
       await browserExpect(browserPage.getByText('History running in fallback mode:', { exact: false })).toHaveCount(0);
