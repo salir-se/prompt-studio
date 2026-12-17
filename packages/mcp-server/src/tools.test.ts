@@ -45,6 +45,7 @@ describe('TOOLS table', () => {
       'get_findings',
       'propose_check',
       'get_proposal_status',
+      'save_suite',
       'list_suites',
       'run_suite',
       'get_evaluation_results',

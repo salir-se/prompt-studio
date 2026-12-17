@@ -11,7 +11,7 @@ If you have the exported JSON, use **Import project archive (JSON)** instead.
 
 ## Inspect the MCP tools
 
-Open **Tools** to inspect the descriptions and input schemas for all 35 tools advertised by Prompt Studio.
+Open **Tools** to inspect the descriptions and input schemas for all 36 tools advertised by Prompt Studio.
 The example includes the definitions. To connect a live server, start the HTTP server using the
 [MCP setup guide](../../docs/mcp.md#set-up). You can then
 [register and discover tools with the CLI](../../docs/mcp.md#register-an-mcp-server-inside-studio-from-the-cli).

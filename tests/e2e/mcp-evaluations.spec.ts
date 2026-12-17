@@ -104,3 +104,43 @@ test('MCP runs and compares saved suites with explicit consent and shares the re
     model.close();
   }
 });
+
+test('CLI and MCP save and update cases in the open editor without a provider', async ({ page, agent }) => {
+  const rootId = 'order-status';
+  await agent.call('open_document', { rootId });
+  await page.keyboard.press('Alt+5');
+  const panel = page.getByRole('tabpanel', { name: 'Test suites' });
+  const selector = panel.getByLabel('Saved test suite');
+  await expect(selector).toBeVisible();
+  const example = {
+    id: 'greeting',
+    name: 'Greeting',
+    inputs: { customer_message: 'Hi' },
+    userMessage: 'Hi',
+    expected: 'Hello',
+    checks: { contains: ['Hello'] },
+  };
+  const params = { rootId, suiteId: 'first', name: 'Regression', cases: [example] };
+  const saved = await agent.cli<{ revision: number }>('call', 'saveSuite', '--params', JSON.stringify(params));
+  await expect(selector).toHaveValue('first');
+  expect(await agent.json('list_suites', { rootId })).toMatchObject([{ id: 'first', cases: [{ id: 'greeting' }] }]);
+  const expected = panel.getByLabel(/Expected answer or guidance/);
+  await expect(expected).toHaveValue('Hello');
+  const update = { ...params, revision: saved.revision, cases: [{ ...example, expected: 'Welcome' }] };
+  await agent.call('save_suite', update);
+  await expect(expected).toHaveValue('Welcome');
+  await expect(agent.call('save_suite', { ...params, revision: saved.revision + 1 })).rejects.toThrow(
+    /project changed/i,
+  );
+  await expect(agent.call('save_suite', { ...params, rootId: 'other' })).rejects.toThrow(/open the project prompt/i);
+  await expect(agent.call('save_suite', { ...params, cases: [example, example] })).rejects.toThrow(/unique/i);
+  await expect(
+    agent.cli('call', 'saveSuite', '--params', JSON.stringify({ ...params, cases: Array(21).fill(example) })),
+  ).rejects.toMatchObject({ stdout: expect.stringContaining('at most 20') });
+  await expect(expected).toHaveValue('Welcome');
+  if (!(await expected.isVisible())) await panel.getByText('Edit suite · 1 test').click();
+  await expected.fill('Unsaved edit');
+  await agent.call('save_suite', { ...params, suiteId: 'second' });
+  await expect(expected).toHaveValue('Unsaved edit');
+  expect(await agent.cli('call', 'listSuites', '--params', JSON.stringify({ rootId }))).toHaveLength(2);
+});

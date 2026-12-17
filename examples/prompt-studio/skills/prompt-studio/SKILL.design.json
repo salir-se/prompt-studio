@@ -41,6 +41,7 @@
       "get_findings",
       "propose_check",
       "get_proposal_status",
+      "save_suite",
       "list_suites",
       "run_suite",
       "get_evaluation_results",
@@ -401,7 +402,7 @@
       {
         "id": "70ac527e-2308-41d4-9db0-5b1970c92820",
         "quote": "Only with authorization for model costs",
-        "start": 14318,
+        "start": 14447,
         "color": "amber",
         "reasoning": "Comparisons run each case twice. Checking saved results first avoids a second charge when a run is already queued."
       },

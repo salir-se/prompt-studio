@@ -153,6 +153,7 @@ appears in the editor's **Evaluations** panel and uses the saved Run profile's s
 | Tool | What it does |
 |---|---|
 | `list_suites` | Lists the open prompt's saved suites and case IDs. |
+| `save_suite` | Creates or replaces a local suite without a model call. Pass the same arguments as [saveSuite](remote-control.md#save-a-suite). |
 | `run_suite` | Starts a saved `suiteId` against the current prompt or its unapplied draft. Requires `allowPaidRun: true`. |
 | `get_evaluation_results` | Reads the run by its `evaluationId`, including its status and per-case check results. |
 | `compare_versions` | Runs the same saved `suiteId` on `baselineTag` and `candidateTag`. Omit `candidateTag` to compare with the current draft. Requires `allowPaidRun: true`. |
@@ -290,7 +291,7 @@ with the credential after Studio restarts.
 
 ## Limits
 
-- Create suites and configure the model in Studio before starting [evaluations](#evaluations) through MCP.
+- Save suites in Studio or with `save_suite`. Configure a model before starting [evaluations](#evaluations) through MCP.
 - Commands relay through the open tab. With no tab open, tools answer with an error that asks you to open one.
 - If a tab disconnects or does not answer in time, the error says the command may have run; the agent should
   read the document before it retries an edit.

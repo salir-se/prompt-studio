@@ -289,6 +289,43 @@ export const COMMAND_CATALOG: readonly CommandDescriptor[] = [
       properties: { proposalId: { type: 'string', minLength: 1, description: 'From proposeCheck.' } },
     },
   ),
+  command(
+    'saveSuite',
+    'Create or replace a local test suite without running a model.',
+    'project',
+    onDocument(['suiteId', 'name', 'cases'], {
+      suiteId: { type: 'string', minLength: 1, description: 'Stable ID. Reuse it to replace all cases.' },
+      name: { type: 'string', minLength: 1 },
+      revision: { type: 'integer', minimum: 0, description: 'Expected project revision from listSuites.' },
+      cases: {
+        type: 'array',
+        minItems: 1,
+        maxItems: 20,
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['id', 'name', 'inputs', 'userMessage', 'checks'],
+          properties: {
+            id: { type: 'string', minLength: 1 },
+            name: { type: 'string', minLength: 1 },
+            inputs: { type: 'object', additionalProperties: { type: 'string' } },
+            userMessage: { type: 'string' },
+            expected: { type: 'string' },
+            checks: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                contains: { type: 'array', items: { type: 'string' } },
+                notContains: { type: 'array', items: { type: 'string' } },
+                equals: { type: 'string' },
+                json: { type: 'boolean' },
+              },
+            },
+          },
+        },
+      },
+    }),
+  ),
   command('listSuites', 'List saved test suites for the open prompt.', 'none', documentParams),
   command(
     'runSuite',
@@ -326,7 +363,9 @@ interface SchemaNode {
   readonly minimum?: number;
   readonly required?: readonly string[];
   readonly properties?: Readonly<Record<string, SchemaNode>>;
-  readonly additionalProperties?: boolean;
+  readonly additionalProperties?: boolean | SchemaNode;
+  readonly minItems?: number;
+  readonly maxItems?: number;
   readonly items?: SchemaNode;
 }
 
@@ -348,6 +387,10 @@ function checkValue(schema: SchemaNode, value: unknown, at: string, command: str
       break;
     case 'array':
       if (!Array.isArray(value)) return `${at} must be an array.`;
+      if (schema.minItems !== undefined && value.length < schema.minItems)
+        return `${at} must have at least ${schema.minItems} items.`;
+      if (schema.maxItems !== undefined && value.length > schema.maxItems)
+        return `${at} must have at most ${schema.maxItems} items.`;
       if (schema.items !== undefined) {
         for (const [index, item] of value.entries()) {
           const problem = checkValue(schema.items, item, `${at}[${index}]`, command);
@@ -362,7 +405,12 @@ function checkValue(schema: SchemaNode, value: unknown, at: string, command: str
         if (!(key in record)) return `${at}.${key} is required.`;
       }
       for (const [key, entry] of Object.entries(record)) {
-        const property = schema.properties?.[key];
+        const property =
+          schema.properties && Object.hasOwn(schema.properties, key)
+            ? schema.properties[key]
+            : typeof schema.additionalProperties === 'object'
+              ? schema.additionalProperties
+              : undefined;
         if (property === undefined) {
           if (schema.additionalProperties === false) return `${at}.${key} is not a parameter of ${command}.`;
           continue;
@@ -381,8 +429,7 @@ function checkValue(schema: SchemaNode, value: unknown, at: string, command: str
 
 /**
  * Validates params against the small JSON Schema subset the catalog uses (type string / integer / number /
- * boolean / object / array, enum, minLength, minimum, required, properties, items, additionalProperties:
- * false). Returns an error message naming the first problem, or null when valid.
+ * boolean / object / array, enum, minLength, minimum, required, properties, items, minItems, maxItems, additionalProperties). Returns an error message naming the first problem, or null when valid.
  */
 export function validateParams(descriptor: CommandDescriptor, params: unknown): string | null {
   const value = params === undefined ? {} : params;
