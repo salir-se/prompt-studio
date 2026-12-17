@@ -18,7 +18,7 @@ import type { PromptComposerHandle } from './composing/PromptComposer';
 import { useAppControlChannel } from './control/use-app-control-channel';
 import type { EditorEvent } from './control/editor-resource';
 import { agentAnnotations } from './design/agent-reviews';
-import { openCommentsBySection } from './design/annotations';
+import { indexSectionAnnotations } from './design/annotations';
 import type { FormatRange } from './formatting/prompt';
 import { linkedSession, useEditorLink } from './hooks/editor-links';
 import { useLinkReady, useLinkGuard, useLinkParam, useLinkPending } from './hooks/studio-links';
@@ -109,8 +109,8 @@ function Editor({
       : undefined,
   });
   const { doc, selectedRoot, tree, model } = editor;
-  const commentCounts = useMemo(
-    () => openCommentsBySection(tree, selectedRoot?.design?.annotations),
+  const { notesBySection, commentCounts } = useMemo(
+    () => indexSectionAnnotations(tree, selectedRoot?.design?.annotations),
     [tree, selectedRoot?.design?.annotations],
   );
   const documentSessionKey =
@@ -731,6 +731,7 @@ function Editor({
                   selection.selectNode(id);
                 }}
                 onEditNode={selection.beginEditNode}
+                notesBySection={notesBySection}
                 openCommentsBySection={commentCounts}
                 verificationByNodeId={attributedVerification?.verificationByNodeId}
                 coverageByNodeId={verificationWorkspace.coverage?.byNodeId}

@@ -1,6 +1,6 @@
 import { FocusScope } from '@radix-ui/react-focus-scope';
 import { PromptGraphCanvas, type PromptGraphCanvasProps } from '@prompt-studio/prompt-graph-ui';
-import type { PromptGraphNode } from '@prompt-studio/prompts';
+import type { PromptAnnotation, PromptGraphNode } from '@prompt-studio/prompts';
 import { Button } from '@prompt-studio/ui/button';
 import type { ReactNode } from 'react';
 import type { CatalogRoot } from '../catalog/root-catalog';
@@ -9,6 +9,7 @@ import type { ProjectTool } from '../prompt-repo/project-definitions';
 import { Inspector } from './Inspector';
 
 export function GraphWorkspace({
+  notesBySection,
   selectedNode,
   selectedRoot,
   projectTools,
@@ -21,6 +22,7 @@ export function GraphWorkspace({
 }: PromptGraphCanvasProps & {
   fileEditor?: ReactNode;
   fileDetails?: ReactNode;
+  notesBySection?: ReadonlyMap<string, readonly PromptAnnotation[]>;
   selectedNode?: PromptGraphNode;
   selectedRoot?: CatalogRoot;
   projectTools?: readonly ProjectTool[];
@@ -87,6 +89,9 @@ export function GraphWorkspace({
             {fileEditor ?? (
               <>
                 <Inspector
+                  notes={
+                    selectedNode?.data.kind === 'section' ? notesBySection?.get(selectedNode.data.node.id) : undefined
+                  }
                   node={selectedNode}
                   model={canvas.model}
                   projectTools={projectTools}

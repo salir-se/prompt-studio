@@ -32,16 +32,22 @@ export function describeAnnotation(note: PromptAnnotation, text: string, tree?: 
   };
 }
 
-/** Count each attached review once, in the deepest section containing its entire quote. */
-export function openCommentsBySection(tree: PromptTree | null, notes: readonly PromptAnnotation[] = []) {
-  const counts = new Map<string, number>();
-  if (!tree) return counts;
-  for (const note of notes) {
-    if (note.review !== 'open') continue;
-    const { sectionId } = describeAnnotation(note, tree.text, tree);
-    if (sectionId) counts.set(sectionId, (counts.get(sectionId) ?? 0) + 1);
+/** Previews and open-comment badges share the same innermost section for each attached quote. */
+export function indexSectionAnnotations(tree: PromptTree | null, notes: readonly PromptAnnotation[] = []) {
+  const notesBySection = new Map<string, PromptAnnotation[]>();
+  const commentCounts = new Map<string, number>();
+  if (tree) {
+    for (const note of notes) {
+      const { sectionId } = describeAnnotation(note, tree.text, tree);
+      if (!sectionId) continue;
+      const group = notesBySection.get(sectionId);
+      if (group) group.push(note);
+      else notesBySection.set(sectionId, [note]);
+      if (note.review === 'open') commentCounts.set(sectionId, (commentCounts.get(sectionId) ?? 0) + 1);
+    }
+    for (const group of notesBySection.values()) group.sort((a, b) => a.start! - b.start!);
   }
-  return counts;
+  return { notesBySection, commentCounts };
 }
 
 export function validReplies(value: unknown): boolean {

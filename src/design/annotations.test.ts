@@ -13,7 +13,7 @@ import { readWorkspacePrompt, workspaceFileForDesign } from '../prompt-repo/work
 import {
   annotationPrinciples,
   moveAnnotations,
-  openCommentsBySection,
+  indexSectionAnnotations,
   sameAnnotations,
   validNotes,
   validReplies,
@@ -132,20 +132,31 @@ it('counts only attached open comments in the innermost matching section', () =>
   const parent = tree.children[0];
   const child = parent.children[0];
   const open = { ...note, start: text.lastIndexOf(note.quote), review: 'open' as const };
-  expect(
-    openCommentsBySection(tree, [
-      open,
-      { ...open, id: 'second' },
-      { ...open, id: 'parent', start: text.indexOf(note.quote) },
-      { ...open, id: 'closed', review: 'resolved' },
-      { ...open, id: 'missing', start: null },
-      { ...open, id: 'stale', start: 0 },
-      { ...note, start: open.start },
-    ]),
-  ).toEqual(
+  const { notesBySection, commentCounts } = indexSectionAnnotations(tree, [
+    open,
+    { ...open, id: 'second' },
+    { ...open, id: 'parent', start: text.indexOf(note.quote) },
+    { ...open, id: 'closed', review: 'resolved' },
+    { ...open, id: 'missing', start: null },
+    { ...open, id: 'stale', start: 0 },
+    { ...note, id: 'reasoning', start: open.start },
+  ]);
+  expect(notesBySection.get(parent.id)?.map((item) => item.id)).toEqual(['parent']);
+  expect(notesBySection.get(child.id)?.map((item) => item.id)).toEqual(['source', 'second', 'closed', 'reasoning']);
+  expect(commentCounts).toEqual(
     new Map([
       [child.id, 2],
       [parent.id, 1],
     ]),
   );
+});
+
+it('orders previews by source position without changing the saved note order', () => {
+  const text = '# Sources\nCite sources and link to evidence.';
+  const tree = parsePromptTree({ key: 'example', text, toolNames: [] });
+  const later = { ...note, id: 'later', quote: 'evidence', start: text.indexOf('evidence') };
+  const earlier = { ...note, start: text.indexOf(note.quote) };
+  const notes = [later, earlier];
+  expect(indexSectionAnnotations(tree, notes).notesBySection.get(tree.children[0].id)).toEqual([earlier, later]);
+  expect(notes).toEqual([later, earlier]);
 });

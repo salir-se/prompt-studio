@@ -148,7 +148,7 @@ function ReviewReplies({ replies }: Pick<PromptAnnotation, 'replies'>) {
 
 type CloseThread = (note: PromptAnnotation) => void;
 
-function ReviewStatus({ note, closeThread }: { note: PromptAnnotation; closeThread?: CloseThread }) {
+export function ReviewStatus({ note, closeThread }: { note: PromptAnnotation; closeThread?: CloseThread }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-1">
       <strong
