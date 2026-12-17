@@ -91,6 +91,19 @@ file intact. **Add entry point** starts a separate sequence. Each file can appea
 keeps your document draft and Graph selection. Click a prompt or skill to open it.
 The graph describes the author's plan. It does not record runs, load files or change model input.
 
+Choose **Suggest from Claude Code files** to draft a sequence from Markdown files in the
+current project. The helper uses root Claude instructions or falls back to AGENTS files.
+It reads rule frontmatter to separate startup rules from rules that apply to matching files.
+It suggests branches for nested Claude instructions, skills, commands, output styles and subagents.
+If the project has only on-demand files, choose a first step before adding suggestions.
+
+Review the order and triggers. **Undo suggestions** restores the previous draft before further edits.
+You can also remove individual suggested branches. Only **Save sequence** writes the plan.
+The helper assumes project-root defaults. It skips imports, personal and managed settings, hooks,
+plugins and MCP configuration. Actual behavior depends on your
+[Claude Code instructions](https://code.claude.com/docs/en/memory) and
+[enabled features](https://code.claude.com/docs/en/features-overview).
+
 To share a plan, commit the `contextGraph` in `.prompt-studio/project.json` with the project.
 Edit custom triggers, branching order and session rules in that file. The dialog displays these
 relationships and protects custom ordering from accidental edits.

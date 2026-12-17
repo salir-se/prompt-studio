@@ -12,7 +12,8 @@ import {
   replaceSequence,
 } from '../prompt-repo/context-graph';
 import type { ContextGraph, ProjectDefinitions } from '../prompt-repo/project-definitions';
-import type { WorkspaceProject } from '../prompt-repo/prompt-repo-client';
+import { claudeCandidates, claudeSource, suggestClaudeGraph } from '../prompt-repo/claude-context';
+import { studioJson, type WorkspaceProject } from '../prompt-repo/prompt-repo-client';
 
 const labels = {
   ordered: 'Then',
@@ -25,15 +26,20 @@ const labels = {
 
 type Edge = ContextGraph['edges'][number];
 function Relationship({ edge }: { edge: Edge }) {
+  const suggested = edge.source === claudeSource;
   const session = edge.session ?? (edge.kind === 'delegated' ? 'fresh' : 'same');
   return (
     <div className="space-y-0.5 text-xs [overflow-wrap:anywhere]">
       <strong>
-        {labels[edge.kind]} ·{' '}
+        {suggested && edge.kind === 'conditional' ? 'On demand' : labels[edge.kind]} ·{' '}
         {edge.kind === 'host-only' ? 'Outside model' : session === 'fresh' ? 'New session' : 'Same session'}
       </strong>
       <p>{edge.trigger}</p>
-      <p className="text-muted-foreground">Source · {edge.source ?? '.prompt-studio/project.json'}</p>
+      {suggested ? (
+        <span className="sr-only">{claudeSource}</span>
+      ) : (
+        <p className="text-muted-foreground">Source · {edge.source ?? '.prompt-studio/project.json'}</p>
+      )}
     </div>
   );
 }
@@ -55,6 +61,9 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
   const [initial] = useState(current);
   const [graph, setGraph] = useState(initial);
   const [saving, setSaving] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
+  const [beforeSuggestions, setBeforeSuggestions] = useState<ContextGraph>();
+  const busy = saving || suggesting;
   const [error, setError] = useState('');
   const dirty = JSON.stringify(graph) !== JSON.stringify(initial);
 
@@ -69,13 +78,44 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
   const sequences = loadingSequences(graph);
   const used = new Set([...graph.entryPoints, ...graph.edges.flatMap((edge) => [edge.from, edge.to])]);
   const available = files.filter((item) => !used.has(item.id));
-  const title = (id: string) => roots.get(id)?.title ?? paths.get(id)?.split('/').pop() ?? id;
+  const candidates = claudeCandidates(files, used);
+  const title = (id: string) => {
+    const path = paths.get(id)?.split('/');
+    return roots.get(id)?.title ?? (path?.at(-1) === 'SKILL.md' ? path.at(-2) : path?.at(-1)) ?? id;
+  };
+  async function suggest(steps: string[]) {
+    setSuggesting(true);
+    setError('');
+    try {
+      const proposed = await suggestClaudeGraph(graph, steps, candidates, async (path) => {
+        const query = new URLSearchParams({ projectId: project.projectId, revision: String(project.revision), path });
+        const file = await studioJson<{ text: string }>('/__studio/prompt-repo/file?' + query);
+        return file.text;
+      });
+      setBeforeSuggestions(graph);
+      setGraph(proposed);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not suggest a sequence.');
+    } finally {
+      setSuggesting(false);
+    }
+  }
+  function helper(steps: string[]) {
+    if (!candidates.length || beforeSuggestions) return null;
+    if (!steps.length && !candidates.some((item) => item.kind === 'startup' || item.kind === 'rule')) return null;
+    return (
+      <Button variant="outline" type="button" disabled={busy} onClick={() => void suggest(steps)}>
+        {suggesting ? 'Checking rules…' : 'Suggest from Claude Code files'}
+      </Button>
+    );
+  }
   function change(previous: string[], steps: string[]) {
+    setBeforeSuggestions(undefined);
     setGraph(replaceSequence(graph, previous, steps));
     setError('');
   }
   async function save() {
-    if (!dirty || saving) return;
+    if (!dirty || busy) return;
     if (JSON.stringify(initial) !== JSON.stringify(current)) {
       setError('The project graph changed. Reopen it before saving.');
       return;
@@ -99,7 +139,7 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
       <select
         value=""
         aria-label={label}
-        disabled={!available.length || saving}
+        disabled={!available.length || busy}
         className="max-w-full cursor-pointer rounded-lg border border-dashed border-current/40 bg-card px-3 py-2 text-sm font-medium disabled:opacity-60"
         onChange={(event) => change(steps, [...steps, event.target.value])}
       >
@@ -121,7 +161,7 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
         type="button"
         className="min-w-0 flex-1 text-left enabled:hover:underline disabled:cursor-default"
         aria-current={selectedId === id ? 'page' : undefined}
-        disabled={!root || saving || root.loadability === 'inline' || root.loadability === 'external'}
+        disabled={!root || busy || root.loadability === 'inline' || root.loadability === 'external'}
         onClick={() => {
           if (root && close()) onSelect(root);
         }}
@@ -161,11 +201,27 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
           </div>
           <div className="flex max-w-full flex-wrap gap-2">
             {sequences.length > 0 && available.length > 0 && picker([], 'Add entry point')}
-            <Button type="button" disabled={!dirty || saving || !!issues.length} onClick={() => void save()}>
+            <Button type="button" disabled={!dirty || busy || !!issues.length} onClick={() => void save()}>
               {saving ? 'Saving…' : 'Save sequence'}
             </Button>
           </div>
         </header>
+        {beforeSuggestions && (
+          <div className="flex items-center justify-between gap-2 border-b bg-card px-5 py-2 text-xs" role="status">
+            Review the suggested Claude Code sequence and triggers before saving.
+            <button
+              type="button"
+              className="shrink-0 underline"
+              disabled={busy}
+              onClick={() => {
+                setGraph(beforeSuggestions);
+                setBeforeSuggestions(undefined);
+              }}
+            >
+              Undo suggestions
+            </button>
+          </div>
+        )}
         {error && (
           <p role="alert" className="p-3 text-sm text-destructive">
             {error}
@@ -194,6 +250,7 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
                   : 'Add a prompt, skill or Markdown file to get started'}
               </h3>
               {available.length > 0 && picker([], 'Add first step')}
+              {helper([])}
             </div>
           )}
           <div className="mx-auto flex w-fit max-w-full flex-wrap items-start justify-center gap-8">
@@ -212,7 +269,11 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
                   aria-label={'Sequence from ' + title(steps[0])}
                 >
                   <div className="mx-auto mb-2 w-fit rounded-full border bg-card px-3 py-1 text-[11px] font-medium">
-                    {isEntry ? 'Entry point' : 'Branch'}
+                    {isEntry
+                      ? beforeSuggestions && !initial.entryPoints.length
+                        ? 'Startup'
+                        : 'Entry point'
+                      : 'Branch'}
                   </div>
                   {isEntry && !editable && (
                     <p className="mb-2 text-center text-xs text-muted-foreground">
@@ -260,7 +321,7 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
                                       key={delta}
                                       aria-label={label}
                                       title={label}
-                                      disabled={saving || !steps[index + delta]}
+                                      disabled={busy || !steps[index + delta]}
                                       onClick={() => move(index, delta)}
                                       className="size-9 rounded hover:bg-muted sm:size-7 disabled:opacity-25"
                                     >
@@ -273,7 +334,7 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
                                     type="button"
                                     aria-label={'Remove ' + title(id) + ' from sequence'}
                                     title="Remove from sequence"
-                                    disabled={saving}
+                                    disabled={busy}
                                     onClick={() =>
                                       change(
                                         steps,
@@ -296,7 +357,23 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
                                   key={i}
                                 >
                                   <div className="grid gap-2 rounded-lg border border-dashed bg-card p-3">
-                                    <Relationship edge={edge} />
+                                    <div className="flex justify-between gap-2">
+                                      <Relationship edge={edge} />
+                                      {edge.source === claudeSource && !outgoing.has(edge.to) && (
+                                        <button
+                                          type="button"
+                                          className="grid size-7 shrink-0 place-items-center rounded hover:bg-muted"
+                                          aria-label={'Remove ' + title(edge.to) + ' branch'}
+                                          disabled={busy}
+                                          onClick={() => {
+                                            setBeforeSuggestions(undefined);
+                                            setGraph({ ...graph, edges: graph.edges.filter((item) => item !== edge) });
+                                          }}
+                                        >
+                                          <X className="size-4" />
+                                        </button>
+                                      )}
+                                    </div>
                                     {file(edge.to)}
                                   </div>
                                 </li>
@@ -311,6 +388,7 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
                     <div className="flex flex-col items-center">
                       <span aria-hidden="true" className="h-6 border-l border-foreground/50" />
                       {picker(steps, 'Add step')}
+                      <div className="mt-2">{helper(steps)}</div>
                     </div>
                   )}
                 </section>
