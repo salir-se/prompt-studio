@@ -306,6 +306,20 @@ For a document assembled from other files, add an optional `documentSources` ent
 Use project-relative paths with forward slashes. These paths are searchable references.
 Studio does not run the scripts or insert their contents into the prompt.
 
+For sources in another Git checkout, use a logical prefix such as `runtime/policies/base.md`.
+Open **Files on disk → Local checkout → Source folders**. Enter the absolute path to the
+checkout for `runtime/` and select **Map folder**. Studio looks for `policies/base.md` there.
+You can update or remove the mapping in the same menu.
+
+Mappings apply to source references across this saved project on this computer. They take
+precedence over matching paths in the review project. Prompt and design paths stay in the
+review checkout. **Not mapped** means the reference has no local match or mapping.
+**Unavailable** means Studio could not verify the file. Check for a missing checkout, missing
+file or symbolic link. Only verified paths have a copy button.
+
+The mapping controls require a direct local connection to Studio and a local project checkout.
+Studio stores the folders with local recovery data and excludes them from Git, exports and model input.
+
 Prompt documents use `prompts/<id>.md`; skills use `skills/<name>/SKILL.md`. Markdown is the clean prompt, ready to copy into an agent.
 Designs and configuration live beside it in `prompts/<id>.design.json` or
 `skills/<name>/SKILL.design.json`. Opening an older project moves its embedded metadata into these separate

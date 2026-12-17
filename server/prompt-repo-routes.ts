@@ -15,7 +15,7 @@ import {
   readProjectFile,
 } from '../src/prompt-repo/project-files';
 import { workspaceFiles } from '../src/prompt-repo/workspace-document';
-import { localSourcePaths } from './source-paths';
+import { canUseLocalPaths, localSourcePaths, setSourceRoot } from './source-paths';
 import { publishGithubProject } from './github-publish';
 import { createProjectTag, parseProjectTag } from './project-tags';
 
@@ -51,6 +51,14 @@ const publishBody = type({
   branch: 'string',
   title: 'string',
   'body?': 'string',
+});
+const mappingBody = type({
+  '+': 'reject',
+  projectId: 'string',
+  revision: 'number.integer >= 0',
+  id: 'string > 0',
+  prefix: 'string > 0',
+  root: 'string > 0 | null',
 });
 const nameBody = type({ '+': 'reject', name: 'string > 0' });
 const resumeBody = type({ '+': 'reject', projectId: 'string' });
@@ -164,7 +172,8 @@ export function createPromptRepoHandler(options: {
             const requested = checkIdentity({ projectId, revision: Number(revision) }, true);
             if (operation === '/source-paths') {
               const paths = await localSourcePaths(requested, url.searchParams.get('id'), req, options.bindHost);
-              sendJson(res, 200, { ok: true, paths });
+              const roots = canUseLocalPaths(requested, req, options.bindHost) ? requested.localSourceRoots : undefined;
+              sendJson(res, 200, { ok: true, paths, roots });
               return;
             }
             sendJson(
@@ -190,6 +199,25 @@ export function createPromptRepoHandler(options: {
           return;
         }
         const raw = await readJson(req);
+        if (operation === '/source-root') {
+          const body = mappingBody(raw);
+          if (body instanceof type.errors) throw new Error('Choose a source prefix and checkout.');
+          const active = checkIdentity(body, true);
+          if (!canUseLocalPaths(active, req, options.bindHost)) {
+            sendJson(res, 403, {
+              ok: false,
+              error: 'Source folders require a local checkout and a direct connection.',
+            });
+            return;
+          }
+          const repo = active.copy();
+          await setSourceRoot(repo, body.id, body.prefix, body.root);
+          await store.adopt(repo);
+          syncRuntime();
+          const paths = await localSourcePaths(repo, body.id, req, options.bindHost);
+          sendJson(res, 200, { ok: true, paths, roots: repo.localSourceRoots });
+          return;
+        }
         if (operation === '/new') {
           const body = nameBody(raw);
           if (body instanceof type.errors) throw new Error('Enter a project name.');

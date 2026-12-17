@@ -10,7 +10,7 @@
  */
 import { createWorkspacePrompt, workspaceFileForDesign } from '../src/prompt-repo/workspace-document';
 import { execFile } from 'node:child_process';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -75,6 +75,82 @@ afterEach(async () => {
 });
 
 describe('prompt repository outcome', () => {
+  it('keeps source mappings in local project recovery only and never follows an escaped or missing target', async () => {
+    const review = path.join(root, 'review');
+    const runtime = path.join(await realpath(root), 'runtime');
+    const source = 'runtime/shared.md';
+    await mkdir(path.join(review, 'prompts'), { recursive: true });
+    await mkdir(path.join(review, '.prompt-studio'));
+    await mkdir(path.join(review, 'runtime'));
+    await writeFile(path.join(review, 'prompts/task.md'), 'Review');
+    await writeFile(path.join(review, source), 'Local control');
+    await writeFile(
+      path.join(review, '.prompt-studio/project.json'),
+      JSON.stringify({
+        format: 'prompt-studio-project@1',
+        name: 'Review',
+        variables: [],
+        tools: [],
+        documentSources: { task: [source, 'runtime/missing.md', 'runtime/link.md', 'runtime/folder/task.md'] },
+      }),
+    );
+    await git(['init', '-q'], review);
+    await git(['add', '.'], review);
+    await git(['commit', '-qm', 'Initial'], review);
+    await mkdir(runtime);
+    await git(['init', '-q'], runtime);
+    const target = path.join(runtime, 'shared.md');
+    await writeFile(target, 'Sibling');
+    await symlink(path.join(review, source), path.join(runtime, 'link.md'));
+    await symlink(path.join(review, 'prompts'), path.join(runtime, 'folder'), 'junction');
+    const post = (operation: string, body: unknown) =>
+      studio('/__studio/prompt-repo/' + operation, { method: 'POST', body: JSON.stringify(body) });
+    const project = await (await post('open', { path: review })).json();
+    const identity = { projectId: project.projectId, revision: project.revision, id: 'task' };
+    const query = new URLSearchParams({ ...identity, revision: String(identity.revision) });
+    const headers = { [STUDIO_TOKEN_HEADER]: TOKEN, 'sec-fetch-site': 'same-origin' };
+    const read = async (extra = {}) =>
+      (
+        await fetch(baseUrl + '/__studio/prompt-repo/source-paths?' + query, { headers: { ...headers, ...extra } })
+      ).json();
+    const map = (override = {}, extra = {}) =>
+      fetch(baseUrl + '/__studio/prompt-repo/source-root', {
+        method: 'POST',
+        headers: { ...headers, ...extra },
+        body: JSON.stringify({ ...identity, prefix: 'runtime', root: runtime, ...override }),
+      });
+
+    expect((await read()).paths[source]).toBe(await realpath(path.join(review, source)));
+    expect((await map({}, { 'x-forwarded-host': 'localhost' })).status).toBe(403);
+    expect((await map({}, { 'sec-fetch-site': 'cross-site' })).status).toBe(403);
+    expect((await map({ revision: identity.revision + 1 })).status).toBe(409);
+    expect((await map({ prefix: 'other' })).status).toBe(400);
+    expect((await map({ root: '../runtime' })).status).toBe(400);
+    expect((await map({ root })).status).toBe(400);
+    expect((await map()).status).toBe(200);
+    expect(await read({ forwarded: 'for=localhost' })).toEqual({ ok: true, paths: {} });
+
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await startServer();
+    const result = await read();
+    expect(result.roots).toEqual({ runtime });
+    expect(result.paths).toEqual({
+      'prompts/task.md': await realpath(path.join(review, 'prompts/task.md')),
+      [source]: target,
+    });
+    expect(await (await studio('/__studio/prompt-repo')).json()).toEqual(project);
+
+    await rm(runtime, { recursive: true });
+    expect((await read()).paths[source]).toBeUndefined();
+    await symlink(review, runtime, 'junction');
+    expect((await read()).paths[source]).toBeUndefined();
+    expect((await map()).status).toBe(400);
+    expect((await map({ root: null })).status).toBe(200);
+    expect((await read()).paths[source]).toBe(await realpath(path.join(review, source)));
+    await post('new', { name: 'Another' });
+    expect((await map()).status).toBe(409);
+  });
+
   it('recovers local checkpoints after restart and restores only the chosen prompt at the current revision', async () => {
     const post = (operation: string, body: unknown) =>
       studio(`/__studio/prompt-repo/${operation}`, { method: 'POST', body: JSON.stringify(body) });
