@@ -12,6 +12,7 @@ import { useState } from 'react';
 import type { CatalogRoot, CatalogVariant, RootLoadability } from '../catalog/root-catalog';
 import type { WorkspaceProject } from '../prompt-repo/prompt-repo-client';
 import { documentPaths } from '../prompt-repo/document-paths';
+import { ContextExplorer } from './ContextExplorer';
 import { cn } from './ui-classes';
 
 const STATUS_DOT_CLASSES: Record<CatalogRoot['status'], string> = {
@@ -125,6 +126,15 @@ export function Sidebar({
             className="h-9 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm"
           />
         </div>
+        {project?.definitions.contextGraph && (
+          <ContextExplorer
+            graph={project.definitions.contextGraph}
+            catalog={catalog}
+            documents={project.documents}
+            selectedId={selectedRootId}
+            onSelect={onSelectRoot}
+          />
+        )}
         <div className="flex flex-col gap-4 p-3">
           {matching.length === 0 && catalog.length > 0 && (
             <div className="space-y-2 rounded-lg bg-muted/50 p-3 text-sm">

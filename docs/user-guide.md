@@ -80,6 +80,32 @@ submits a form, starts a paid run or grants access to the project.
    **Publish branch and open PR**. A project created locally first needs an existing GitHub repository URL.
    Review the returned PR link. Publishing is explicit; editing and saving never send work to GitHub by themselves.
 
+## Trace how a project loads documents
+
+Add an optional `contextGraph` to `.prompt-studio/project.json` and commit it with the project.
+Expand **Explorer → Context graph** to follow the declared connections. Each document button
+opens the existing file. Expanding the graph keeps the current draft and Graph selection.
+The graph describes the author's plan. It does not record runs, load files or change model input.
+
+```json
+{
+  "entryPoints": ["system", "wake"],
+  "edges": [
+    { "from": "system", "to": "wake", "kind": "ordered", "trigger": "After startup" },
+    { "from": "wake", "to": "discover", "kind": "conditional", "trigger": "Research requested", "path": "skills/discover/SKILL.md" },
+    { "from": "wake", "to": "reviewer", "kind": "delegated", "trigger": "Review requested", "source": "Request router" },
+    { "from": "reviewer", "to": "wake", "kind": "wake", "trigger": "Review complete" }
+  ]
+}
+```
+
+Use document IDs for entry points and edge endpoints. Only `ordered` edges enforce precedence.
+Use `peer` for related documents without an order and `host-only` for host processing outside the model.
+Delegation defaults to a fresh session. Other model edges default to the same session.
+Set `session` to `same` or `fresh` to override. The optional `source` names the origin of the relationship.
+The optional `path` records the expected target file. Explorer warns about stale paths, missing documents
+and cycles of ordered edges. A return via `wake` can form a loop.
+
 ## Formatting on Apply
 
 Studio cleans up heading spacing, trailing spaces and repeated blank lines when you apply Markdown edits.

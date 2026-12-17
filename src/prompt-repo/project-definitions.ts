@@ -12,6 +12,23 @@ const sourceFile = type('string > 0').narrow(
 );
 const documentSources = type({ '[string]': sourceFile.array() });
 
+const documentId = type(/^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/);
+const contextGraph = type({
+  '+': 'reject',
+  entryPoints: documentId.array().atLeastLength(1),
+  edges: type({
+    '+': 'reject',
+    from: documentId,
+    to: documentId,
+    kind: "'ordered' | 'conditional' | 'delegated' | 'peer' | 'wake' | 'host-only'",
+    trigger: 'string > 0',
+    'source?': 'string > 0',
+    'path?': sourceFile,
+    'session?': "'same' | 'fresh'",
+  }).array(),
+});
+export type ContextGraph = typeof contextGraph.infer;
+
 export type ProjectVariable = PromptDesign['variables'][number];
 export type ProjectTool = LocalProjectTool | LinkedProjectTool;
 export interface LinkedProjectTool {
@@ -29,6 +46,7 @@ export interface DocumentGroup {
   readonly documentIds: readonly string[];
 }
 export interface ProjectDefinitions {
+  readonly contextGraph?: ContextGraph;
   readonly documentSources?: Readonly<Record<string, readonly string[]>>;
   readonly format: 'prompt-studio-project@1';
   readonly name: string;
@@ -58,6 +76,7 @@ const linkedTool = type({
   '+': 'reject',
 });
 const project = type({
+  'contextGraph?': contextGraph,
   'documentSources?': documentSources,
   format: "'prompt-studio-project@1'",
   name: 'string > 0',
@@ -66,7 +85,7 @@ const project = type({
     '+': 'reject',
     label: 'string > 0',
     'description?': 'string',
-    documentIds: type(/^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/).array(),
+    documentIds: documentId.array(),
   }).array(),
   tools: tool.or(linkedTool).array(),
   '+': 'reject',
