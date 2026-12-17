@@ -1,8 +1,9 @@
-import { isContextMarkdown, type ContextGraph } from './project-definitions';
+import { isContextMarkdown, isHostEffect, type FileEffect, type ContextGraph } from './project-definitions';
 import type { PromptDocument } from './prompt-repo-client';
 
 export function contextMap(graph: ContextGraph, documents: readonly Pick<PromptDocument, 'id' | 'path'>[]) {
   const paths = new Map(documents.map((doc) => [doc.id, doc.path]));
+  for (const [id, effect] of Object.entries(graph.effects ?? {})) paths.set(id, effect.path);
   const issues = new Set<string>();
   const entries = new Set(graph.entryPoints);
   const outgoing = new Map<string, ContextGraph['edges']>();
@@ -109,5 +110,23 @@ export function replaceSequence(graph: ContextGraph, previous: string[], steps: 
     const from = steps[i - 1];
     edges.push(existing ? { ...existing, from } : { kind: 'ordered', trigger: 'Load next', from, to });
   }
-  return { entryPoints, edges };
+  const next: ContextGraph = { entryPoints, edges };
+  if (graph.effects) {
+    const retained = new Set([...entryPoints, ...edges.flatMap((edge) => [edge.from, edge.to])]);
+    const effects = Object.fromEntries(Object.entries(graph.effects).filter(([id]) => retained.has(id)));
+    if (Object.keys(effects).length) next.effects = effects;
+  }
+  return next;
+}
+
+export function effectScope(effect: FileEffect) {
+  if (effect.disabled) return 'Disabled';
+  if (isHostEffect(effect.kind)) return 'Host';
+  return effect.agent ? 'Delegated' : 'Parent';
+}
+
+export function saveEffect(graph: ContextGraph, steps: string[], effect: FileEffect, id?: string): ContextGraph {
+  const key = id ?? 'effect:' + crypto.randomUUID();
+  const next = id ? graph : replaceSequence(graph, steps, [...steps, key]);
+  return { ...next, effects: { ...next.effects, [key]: effect } };
 }

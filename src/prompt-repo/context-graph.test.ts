@@ -1,6 +1,14 @@
 // @module-tag pure
 import { expect, it } from 'vitest';
-import { canEditSequence, contextFiles, contextMap, loadingSequences, replaceSequence } from './context-graph';
+import {
+  saveEffect,
+  effectScope,
+  canEditSequence,
+  contextFiles,
+  contextMap,
+  loadingSequences,
+  replaceSequence,
+} from './context-graph';
 import { emptyProjectDefinitions, validateProjectDefinitions, type ContextGraph } from './project-definitions';
 
 const documents = ['a', 'b', 'c'].map((id) => ({ id, path: 'prompts/' + id + '.md' }));
@@ -86,4 +94,55 @@ it('retains return paths and protects authored order, forks and converging branc
     const complex = { entryPoints: ['a'], edges };
     expect(canEditSequence(complex, loadingSequences(complex)[0])).toBe(false);
   }
+});
+
+it('separates effects of one file across profiles and preserves them through ordering, edits and removal', () => {
+  const base = { path: 'skills/answer/SKILL.md', kind: 'discovery' as const, profile: 'Review', trigger: 'Startup' };
+  const initial = { entryPoints: ['a'], edges: [] };
+  const discover = saveEffect(initial, ['a'], base);
+  const chain = loadingSequences(discover)[0];
+  const both = saveEffect(discover, chain, { ...base, kind: 'full-text', agent: 'Reviewer', trigger: 'Preload' });
+  const [a, first, second] = loadingSequences(both)[0];
+  expect(first).not.toBe(second);
+  expect(contextMap(both, documents).issues).toEqual([]);
+  expect(effectScope(both.effects![first])).toBe('Host');
+  expect(effectScope(both.effects![second])).toBe('Delegated');
+  const reordered = replaceSequence(both, [a, first, second], [first, a, second]);
+  const edited = saveEffect(reordered, [], { ...base, kind: 'metadata', observedRun: 'trace-21' }, second);
+  expect(effectScope(edited.effects![second])).toBe('Parent');
+  expect(effectScope({ ...edited.effects![second], disabled: true })).toBe('Disabled');
+  expect(validateProjectDefinitions({ ...emptyProjectDefinitions('Test'), contextGraph: edited }).contextGraph).toEqual(
+    edited,
+  );
+  const removed = replaceSequence(edited, [first, a, second], [a, first]);
+  expect(removed).toEqual(discover);
+  expect(replaceSequence(removed, chain, [a])).toEqual(initial);
+});
+
+it('rejects private or unsafe effect paths, orphaned steps and ambiguous or executable data', () => {
+  const base = { path: 'hooks/start.sh', kind: 'execution', profile: 'Local', trigger: 'SessionStart' };
+  const project = (effects: unknown) =>
+    validateProjectDefinitions({
+      ...emptyProjectDefinitions('Test'),
+      contextGraph: { entryPoints: ['effect:hook'], edges: [], effects },
+    });
+  expect(project({ 'effect:hook': base }).contextGraph).toBeDefined();
+  for (const invalid of [
+    { agent: 'Editor' },
+    { output: 'text' },
+    { kind: 'output' },
+    { profile: ' ' },
+    { trigger: '' },
+    { command: 'launch' },
+    { content: 'secret' },
+    { path: '../private' },
+    { path: '/private' },
+    { path: 'C:/project' },
+    { path: '.git/config' },
+    { path: '.prompt-studio/internal' },
+  ]) {
+    expect(() => project({ 'effect:hook': { ...base, ...invalid } })).toThrow();
+  }
+  expect(() => project(undefined)).toThrow();
+  expect(() => project({ 'effect:hook': base, extra: base })).toThrow();
 });

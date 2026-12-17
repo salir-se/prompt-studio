@@ -4,6 +4,8 @@ import { Workflow, X } from '@prompt-studio/ui/icons';
 import { useState } from 'react';
 import type { CatalogRoot } from '../catalog/root-catalog';
 import {
+  effectScope,
+  saveEffect,
   canEditSequence,
   isSimpleLink,
   contextFiles,
@@ -11,6 +13,7 @@ import {
   loadingSequences,
   replaceSequence,
 } from '../prompt-repo/context-graph';
+import { EffectCard, EffectDialog, useVerifiedSources } from './ContextEffects';
 import type { ContextGraph, ProjectDefinitions } from '../prompt-repo/project-definitions';
 import { claudeCandidates, claudeSource, suggestClaudeGraph } from '../prompt-repo/claude-context';
 import { studioJson, type WorkspaceProject } from '../prompt-repo/prompt-repo-client';
@@ -60,6 +63,8 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
   const current = project.definitions.contextGraph ?? emptyGraph;
   const [initial] = useState(current);
   const [graph, setGraph] = useState(initial);
+  const [editing, setEditing] = useState<{ steps: string[]; id?: string }>();
+  const [scope, setScope] = useState('All');
   const [saving, setSaving] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
   const [beforeSuggestions, setBeforeSuggestions] = useState<ContextGraph>();
@@ -77,9 +82,19 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
   const { entries, paths, outgoing, issues } = contextMap(graph, files);
   const sequences = loadingSequences(graph);
   const used = new Set([...graph.entryPoints, ...graph.edges.flatMap((edge) => [edge.from, edge.to])]);
+  const localFiles = new Set([...(project.files ?? []), ...project.documents.map((doc) => doc.path)]);
+  const effects = graph.effects ?? {};
+  const effectPaths = new Set(Object.values(effects).map((effect) => effect.path));
+  const verified = useVerifiedSources(project, effectPaths);
+  const effectIds = [...new Set([...sequences.flat(), ...used])].filter((id) => Object.hasOwn(effects, id));
+  const filtered = effectIds.filter((id) => effectScope(effects[id]) === scope);
   const available = files.filter((item) => !used.has(item.id));
-  const candidates = claudeCandidates(files, used);
+  const candidates = claudeCandidates(
+    files.filter((file) => !effectPaths.has(file.path)),
+    used,
+  );
   const title = (id: string) => {
+    if (Object.hasOwn(effects, id)) return effects[id].path + ' · ' + effects[id].kind + ' · ' + effects[id].trigger;
     const path = paths.get(id)?.split('/');
     return roots.get(id)?.title ?? (path?.at(-1) === 'SKILL.md' ? path.at(-2) : path?.at(-1)) ?? id;
   };
@@ -139,13 +154,17 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
       <select
         value=""
         aria-label={label}
-        disabled={!available.length || busy}
+        disabled={busy}
         className="max-w-full cursor-pointer rounded-lg border border-dashed border-current/40 bg-card px-3 py-2 text-sm font-medium disabled:opacity-60"
-        onChange={(event) => change(steps, [...steps, event.target.value])}
+        onChange={(event) => {
+          if (event.target.value === ':effect') setEditing({ steps });
+          else change(steps, [...steps, event.target.value]);
+        }}
       >
         <option value="" disabled>
-          {available.length ? '+ ' + label : 'All files added'}
+          {'+ ' + label}
         </option>
+        <option value=":effect">File effect…</option>
         {available.map(({ id, path }) => (
           <option key={id} value={id}>
             {title(id)} · {path}
@@ -155,6 +174,23 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
     );
   }
   function file(id: string) {
+    if (Object.hasOwn(effects, id)) {
+      const effect = effects[id];
+      return (
+        <EffectCard
+          effect={effect}
+          availability={
+            verified.has(effect.path)
+              ? 'Verified in checkout'
+              : localFiles.has(effect.path)
+                ? 'In local copy'
+                : undefined
+          }
+          disabled={busy}
+          onEdit={() => setEditing({ steps: [], id })}
+        />
+      );
+    }
     const root = roots.get(id);
     return (
       <button
@@ -200,12 +236,53 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
             </DialogDescription>
           </div>
           <div className="flex max-w-full flex-wrap gap-2">
-            {sequences.length > 0 && available.length > 0 && picker([], 'Add entry point')}
+            {scope === 'All' && sequences.length > 0 && picker([], 'Add entry point')}
             <Button type="button" disabled={!dirty || busy || !!issues.length} onClick={() => void save()}>
               {saving ? 'Saving…' : 'Save sequence'}
             </Button>
           </div>
         </header>
+        {editing && (
+          <EffectDialog
+            project={project}
+            initial={editing.id ? effects[editing.id] : undefined}
+            onClose={() => setEditing(undefined)}
+            onSave={(effect) => {
+              setBeforeSuggestions(undefined);
+              setGraph(saveEffect(graph, editing.steps, effect, editing.id));
+              setEditing(undefined);
+              setScope('All');
+              setError('');
+            }}
+          />
+        )}
+        {effectIds.length > 0 && (
+          <div
+            className="flex flex-wrap items-center gap-1 border-b bg-card px-4 py-2 text-xs"
+            role="group"
+            aria-label="Filter file effects"
+          >
+            <span className="mr-2 text-muted-foreground">File effects</span>
+            {['All', 'Host', 'Parent', 'Delegated', 'Disabled'].map((label) => {
+              const count =
+                label === 'All'
+                  ? effectIds.length
+                  : effectIds.filter((id) => effectScope(effects[id]) === label).length;
+              return (
+                <button
+                  type="button"
+                  className="rounded-full border px-2.5 py-1 hover:bg-muted aria-pressed:bg-primary aria-pressed:text-primary-foreground disabled:opacity-50"
+                  key={label}
+                  disabled={!count}
+                  aria-pressed={scope === label}
+                  onClick={() => setScope(label)}
+                >
+                  {label} · {count}
+                </button>
+              );
+            })}
+          </div>
+        )}
         {beforeSuggestions && (
           <div className="flex items-center justify-between gap-2 border-b bg-card px-5 py-2 text-xs" role="status">
             Review the suggested Claude Code sequence and triggers before saving.
@@ -214,6 +291,7 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
               className="shrink-0 underline"
               disabled={busy}
               onClick={() => {
+                setScope('All');
                 setGraph(beforeSuggestions);
                 setBeforeSuggestions(undefined);
               }}
@@ -241,20 +319,25 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
             backgroundSize: '16px 16px',
           }}
         >
+          {scope !== 'All' && (
+            <ol aria-label={scope + ' file effects'} className="mx-auto grid max-w-sm gap-3">
+              {filtered.map((id) => (
+                <li key={id} className="flex rounded-xl border bg-card p-4 shadow-sm">
+                  {file(id)}
+                </li>
+              ))}
+            </ol>
+          )}
           {!sequences.length && (
             <div className="flex min-h-full flex-col items-center justify-center gap-4 text-center">
               <Workflow className="size-9 text-muted-foreground" />
-              <h3 className="font-semibold">
-                {available.length
-                  ? 'Choose the first instruction to load'
-                  : 'Add a prompt, skill or Markdown file to get started'}
-              </h3>
-              {available.length > 0 && picker([], 'Add first step')}
+              <h3 className="font-semibold">Choose the first step</h3>
+              {picker([], 'Add first step')}
               {helper([])}
             </div>
           )}
           <div className="mx-auto flex w-fit max-w-full flex-wrap items-start justify-center gap-8">
-            {sequences.map((steps) => {
+            {(scope === 'All' ? sequences : []).map((steps) => {
               const isEntry = entries.has(steps[0]);
               const editable = canEditSequence(graph, steps);
               const move = (index: number, delta: number) => {
@@ -367,7 +450,10 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
                                           disabled={busy}
                                           onClick={() => {
                                             setBeforeSuggestions(undefined);
-                                            setGraph({ ...graph, edges: graph.edges.filter((item) => item !== edge) });
+                                            setGraph({
+                                              ...graph,
+                                              edges: graph.edges.filter((item) => item !== edge),
+                                            });
                                           }}
                                         >
                                           <X className="size-4" />
@@ -384,7 +470,7 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
                       );
                     })}
                   </ol>
-                  {editable && available.length > 0 && (
+                  {editable && (
                     <div className="flex flex-col items-center">
                       <span aria-hidden="true" className="h-6 border-l border-foreground/50" />
                       {picker(steps, 'Add step')}

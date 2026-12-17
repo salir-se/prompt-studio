@@ -128,6 +128,33 @@ Set `session` to `same` or `fresh` to override. The optional `source` names the 
 The optional `path` records the expected target file. Explorer warns about stale paths, missing documents
 and cycles of ordered edges. A return via `wake` can form a loop.
 
+### Record how a file affects context
+
+In the context graph choose **Add step → File effect…**, or start a sequence with **Add first step → File effect…**.
+Select an indexed file or declared source, or enter a project-relative path for a generated file.
+Choose a profile and trigger. You can add the same path several times and reorder its effects.
+Select a card to edit it, then **Save sequence** to keep the plan.
+
+| Effect | What the step represents |
+|---|---|
+| Configuration, discovery or execution | Host work. It contributes no model text. |
+| Metadata in context | A description or other selected metadata reaches the target context. |
+| Full text in context | The file body reaches the parent or the named delegated agent. |
+| Returned output | Only the named result field reaches the selected context. Enter the field name and omit its value. |
+
+For a hook, add **Execution** at SessionStart and **Returned output** for the selected field.
+For a skill, separate startup discovery, the description in the parent and the full body on invocation.
+Choose **Delegated agent** for a preload in another context. Mark a memory index **Disabled** when
+a profile skips it. The filters count explicit effects separately from the documents in Explorer.
+Disabled steps contribute no model text.
+
+**Declared only** means the plan names a file. **In local copy** means Studio indexed it.
+**Verified in checkout** means Studio verified a declared source path on this computer.
+Enter an **Observed run ID** only when you have separate evidence. Studio displays your reference
+without collecting a trace. File effects never execute code, read file contents or change model
+input. Labels and relative paths are saved in `contextGraph.effects` and may be shared through Git.
+Keep credentials, configuration contents and raw results out of those fields.
+
 ## Formatting on Apply
 
 Studio cleans up heading spacing, trailing spaces and repeated blank lines when you apply Markdown edits.

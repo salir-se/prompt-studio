@@ -125,6 +125,18 @@ test('map source prefixes only for a local project, copy paths, and remove mappi
         name: 'Review',
         variables: [],
         tools: [],
+        contextGraph: {
+          entryPoints: ['effect:hook'],
+          edges: [],
+          effects: {
+            'effect:hook': {
+              kind: 'execution',
+              path: 'runtime/bin/start.sh',
+              trigger: 'SessionStart',
+              profile: 'Local',
+            },
+          },
+        },
         documentSources: {
           system: ['runtime/policies/base.md', 'runtime/bin/start.sh', 'guides/start.md', 'runtime/missing.md'],
         },
@@ -175,6 +187,11 @@ test('map source prefixes only for a local project, copy paths, and remove mappi
     await page.getByRole('button', { name: 'Map guides folder' }).click();
     await expect(page.getByRole('button', { name: 'Copy Source 3 path' })).toBeVisible();
     await page.getByText('Source folders', { exact: true }).click();
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Context graph' }).click();
+    const modal = page.getByRole('dialog', { name: 'Context graph' });
+    await expect(modal).toContainText('Verified in checkout');
+    await expect(modal).not.toContainText(runtime);
     await page.reload();
     await open();
     for (const [index, source] of ['runtime/policies/base.md', 'runtime/bin/start.sh', 'guides/start.md'].entries()) {
@@ -196,6 +213,11 @@ test('map source prefixes only for a local project, copy paths, and remove mappi
     await page.getByText('Source folders', { exact: true }).click();
     await page.getByRole('button', { name: 'Remove mapping for runtime' }).click();
     await expect(page.getByRole('button', { name: 'Copy Source 1 path' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Context graph' }).click();
+    await expect(page.getByRole('dialog', { name: 'Context graph' })).toContainText('Declared only');
+    await page.keyboard.press('Escape');
+    await open();
     await expect(page.getByRole('button', { name: 'Copy Source 3 path' })).toBeVisible();
   } finally {
     await rm(dir, { recursive: true, force: true });
