@@ -39,6 +39,7 @@ export interface CatalogRoot {
   id: string;
   /** Human title derived from the id (e.g. 'Scout', 'Critic Outbound (agent loop)'). */
   title: string;
+  documentGroup?: { label: string; description?: string };
   group?: StudioManifestDocument['group'];
   loadability: RootLoadability;
   status: 'live' | 'callable' | 'evaluation';

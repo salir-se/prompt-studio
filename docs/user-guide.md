@@ -228,6 +228,31 @@ Each local tool stores `name`, `description` and `inputSchema`. A linked tool st
 `mcp.toolName`. The ID refers to a server registered in Studio. On another machine you may need to relink it.
 Secret and server-only variables cannot include sample values.
 
+### Set Explorer order in Git
+
+Add an optional `documentGroups` array to `.prompt-studio/project.json`. Keep your existing name, variables and tools.
+For example, this project puts a skill between two prompts.
+
+```json
+{
+  "format": "prompt-studio-project@1",
+  "name": "Assistant",
+  "variables": [],
+  "tools": [],
+  "documentGroups": [
+    { "label": "Startup", "description": "Load these first", "documentIds": ["system", "discover"] },
+    { "label": "Response", "documentIds": ["answer"] }
+  ]
+}
+```
+
+Use the filename stem for a prompt and the folder name for a skill. Give each group a unique label and list each ID once.
+Commit the file and reopen the project. Explorer, CLI `listDocuments` and MCP `list_documents` follow the same order.
+Search hides empty groups. Missing IDs are skipped. Unlisted documents remain available below the groups.
+These labels and descriptions stay outside the prompt text. Omit the array to keep the default layout.
+
+### Local recovery
+
 The server keeps repository contents and Git objects in memory. Its atomic local recovery file is
 `~/Salir Prompt Studio/repositories/projects.json`; the installed starter folder is
 `~/Salir Prompt Studio/repository`. Browser recovery journals retain failed applied edits by project identity.

@@ -12,10 +12,16 @@ export interface LocalProjectTool {
   readonly description: string;
   readonly inputSchema: Record<string, unknown>;
 }
+export interface DocumentGroup {
+  readonly label: string;
+  readonly description?: string;
+  readonly documentIds: readonly string[];
+}
 export interface ProjectDefinitions {
   readonly format: 'prompt-studio-project@1';
   readonly name: string;
   readonly variables: readonly ProjectVariable[];
+  readonly documentGroups?: readonly DocumentGroup[];
   readonly tools: readonly ProjectTool[];
 }
 const variable = type({
@@ -43,6 +49,12 @@ const project = type({
   format: "'prompt-studio-project@1'",
   name: 'string > 0',
   variables: variable.array(),
+  'documentGroups?': type({
+    '+': 'reject',
+    label: 'string > 0',
+    'description?': 'string',
+    documentIds: type(/^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/).array(),
+  }).array(),
   tools: tool.or(linkedTool).array(),
   '+': 'reject',
 });
@@ -54,6 +66,17 @@ export function validateProjectDefinitions(input: unknown): ProjectDefinitions {
   const parsed = project(input);
   if (parsed instanceof type.errors)
     throw new Error('Invalid project definitions. Check required fields, names, and tool schemas.');
+  const labels = new Set<string>();
+  const assigned = new Set<string>();
+  for (const group of parsed.documentGroups ?? []) {
+    const label = group.label.trim();
+    if (!label || labels.has(label)) throw new Error('Choose a unique, nonempty label for each document group.');
+    labels.add(label);
+    for (const id of group.documentIds) {
+      if (assigned.has(id)) throw new Error(`Duplicate document ID in groups: ${id}`);
+      assigned.add(id);
+    }
+  }
   for (const [kind, entries] of [
     ['variable', parsed.variables],
     ['tool', parsed.tools],

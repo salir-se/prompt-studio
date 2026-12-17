@@ -103,9 +103,16 @@ export function buildAppCommands(surface: AppCommandSurface): Record<string, Con
     ...buildEvaluationCommands(surface.evaluation),
     readEditorResource: (raw) => readEditorResource(surface, raw, verification?.getFindings),
     listDocuments: () =>
-      surface.roots.map(({ id, title, loadability, toolNames, design }) => {
+      surface.roots.map(({ id, title, loadability, toolNames, design, group, documentGroup }) => {
         const unresolvedComments = reviewCount(design?.annotations);
-        return { id, title, loadability, toolNames, ...(unresolvedComments > 0 && { unresolvedComments }) };
+        return {
+          id,
+          title,
+          loadability,
+          toolNames,
+          ...(documentGroup && { documentGroup, group: group ?? 'prompts' }),
+          ...(unresolvedComments > 0 && { unresolvedComments }),
+        };
       }),
 
     openDocument: (args) => {
