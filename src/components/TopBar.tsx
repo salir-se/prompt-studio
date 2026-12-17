@@ -33,6 +33,7 @@ import { StudioMark } from './StudioMark';
 import { cn } from './ui-classes';
 
 export interface TopBarProps {
+  paths?: React.ReactNode;
   selectedRoot: CatalogRoot | undefined;
   view?: 'write' | 'graph';
   explorerOpen?: boolean;
@@ -218,6 +219,7 @@ export function TopBar(props: TopBarProps): React.JSX.Element {
           <h1 className="min-w-0 truncate text-base font-semibold tracking-tight" title={props.selectedRoot?.title}>
             {props.selectedRoot?.title ?? 'No prompt selected'}
           </h1>
+          {props.paths}
           {props.isDirty && (
             <Badge
               variant="outline"

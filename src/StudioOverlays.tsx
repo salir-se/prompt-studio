@@ -2,6 +2,7 @@ import { LinkedEditDialog, SectionEditDialog } from './composing/SectionEditDial
 import type { PromptDesign } from '@prompt-studio/prompts';
 import { AdoptPromptDialog } from './adoption/AdoptPromptDialog';
 import type { PromptAdoption } from './adoption/use-prompt-adoption';
+import { DocumentPaths } from './components/DocumentPaths';
 import { StudioPanelFocus } from './components/StudioPanelFocus';
 import { NewPromptDialog, type NewPromptInput } from './design/NewPromptDialog';
 import type { EditorEvent } from './control/editor-resource';
@@ -172,6 +173,15 @@ export function StudioOverlays({
       )}
       {activePanel === 'design' && doc && selectedRoot?.design && (
         <PromptDesignPanel
+          paths={
+            workspace.project && (
+              <DocumentPaths
+                key={`${workspace.project.projectId}/${doc.rootId}`}
+                project={workspace.project}
+                id={doc.rootId}
+              />
+            )
+          }
           design={selectedRoot.design}
           text={doc.text}
           sectionId={designSectionId}

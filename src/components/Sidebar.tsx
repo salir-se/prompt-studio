@@ -10,6 +10,8 @@ import { Input } from '@prompt-studio/ui/input';
 import { TimelineScrollRegion } from '@prompt-studio/ui/timeline-scroll-region';
 import { useState } from 'react';
 import type { CatalogRoot, CatalogVariant, RootLoadability } from '../catalog/root-catalog';
+import type { WorkspaceProject } from '../prompt-repo/prompt-repo-client';
+import { documentPaths } from '../prompt-repo/document-paths';
 import { cn } from './ui-classes';
 
 const STATUS_DOT_CLASSES: Record<CatalogRoot['status'], string> = {
@@ -25,13 +27,20 @@ export function unreadableReason(loadability: Extract<RootLoadability, 'inline' 
     : 'Defined in an external module the studio cannot read as prompt text.';
 }
 
-function RootRowContent({ root }: { root: CatalogRoot }): React.JSX.Element {
+function RootRowContent({ root, path }: { root: CatalogRoot; path?: string }): React.JSX.Element {
   return (
     <>
       <span className="flex min-w-0 items-center gap-2">
         <span aria-hidden="true" className={cn('h-2 w-2 shrink-0 rounded-full', STATUS_DOT_CLASSES[root.status])} />
-        <span className="truncate" title={root.title}>
-          {root.title}
+        <span className="min-w-0">
+          <span className="block truncate" title={root.title}>
+            {root.title}
+          </span>
+          {path && (
+            <span className="block truncate font-mono text-[11px] opacity-80" title={path}>
+              {path}
+            </span>
+          )}
         </span>
       </span>
       <span className="shrink-0 text-xs">
@@ -42,6 +51,7 @@ function RootRowContent({ root }: { root: CatalogRoot }): React.JSX.Element {
 }
 
 export interface SidebarProps {
+  project?: WorkspaceProject | null;
   catalog: readonly CatalogRoot[];
   selectedRootId: string | null;
   selectedVariantSymbol: string | undefined;
@@ -54,6 +64,7 @@ export interface SidebarProps {
 }
 
 export function Sidebar({
+  project,
   catalog,
   selectedRootId,
   selectedVariantSymbol,
@@ -64,8 +75,10 @@ export function Sidebar({
   outline,
 }: SidebarProps): React.JSX.Element {
   const [query, setQuery] = useState('');
+  const paths = new Map(project?.documents.map((doc) => [doc.id, documentPaths(project, doc)]));
+  const search = query.trim().replaceAll('\\', '/').toLowerCase();
   const matching = catalog.filter((root) =>
-    `${root.title} ${root.id}`.toLowerCase().includes(query.trim().toLowerCase()),
+    [root.title, root.id, ...(paths.get(root.id) ?? [])].some((value) => value.toLowerCase().includes(search)),
   );
   const prompts = matching.filter((root) => root.group !== 'skills');
   const groups: Array<{ label: string; roots: CatalogRoot[] }> = [
@@ -149,7 +162,7 @@ export function Sidebar({
                                   : 'hover:bg-muted',
                             )}
                           >
-                            <RootRowContent root={root} />
+                            <RootRowContent root={root} path={paths.get(root.id)?.[0]} />
                           </button>
                           {root.loadability === 'resolver-variants' && isSelected && (
                             <div
