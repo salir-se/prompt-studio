@@ -144,6 +144,10 @@ Hover over a highlight for a preview. Open **Notes** to read the full reasoning,
 edit its note or delete it. If the highlighted text changes, **Verify** flags the detached note.
 Select the replacement text and choose **Attach to selection** in **Notes**.
 
+In **Graph**, select a section to preview its saved notes and review comments in reading order.
+Each note appears in the deepest section containing its entire highlight. Choose **Edit section → Notes**
+to read long notes and replies or make changes. The badge on the graph counts only open comments.
+
 Notes travel with the project's design JSON, including exports and shared versions. They stay out of
 the prompt Markdown, final prompt and normal runs. When you request a whole-prompt AI review, the
 configured reviewer receives attached reasoning notes as criteria. Detached notes stay out of the review.

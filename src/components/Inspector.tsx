@@ -5,7 +5,8 @@
  * prop-driven: App.tsx owns the model and the edit-dialog state.
  */
 
-import type { PromptGraphModel, PromptGraphNode } from '@prompt-studio/prompts';
+import type { PromptAnnotation, PromptGraphModel, PromptGraphNode } from '@prompt-studio/prompts';
+import { ReviewStatus } from '../composing/ReasoningNotes';
 import { ToolDetails } from '../mcp/ToolDetails';
 import type { ProjectTool } from '../prompt-repo/project-definitions';
 import type { CatalogRoot } from '../catalog/root-catalog';
@@ -36,7 +37,28 @@ function ChipRow({ label, values }: { label: string; values: readonly string[] }
   );
 }
 
+function SectionNotes({ notes }: { notes: readonly PromptAnnotation[] }) {
+  return (
+    <section aria-label="Section notes" className="min-w-0 border-t pt-4">
+      <h3 className="flex items-center gap-2 text-sm font-semibold">
+        Notes{' '}
+        <span className="rounded-full bg-muted px-2 text-xs font-medium text-muted-foreground">{notes.length}</span>
+      </h3>
+      <ol className="mt-3 space-y-4">
+        {notes.map((note) => (
+          <li key={note.id} data-highlight-color={note.color} className="space-y-1.5">
+            {note.review && <ReviewStatus note={note} />}
+            <blockquote className="studio-note-quote line-clamp-2">{note.quote}</blockquote>
+            <p className="line-clamp-3 text-sm leading-relaxed whitespace-pre-wrap">{note.reasoning}</p>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 export interface InspectorProps {
+  notes?: readonly PromptAnnotation[];
   node: PromptGraphNode | undefined;
   model: PromptGraphModel;
   selectedRoot: CatalogRoot | undefined;
@@ -46,6 +68,7 @@ export interface InspectorProps {
 }
 
 export function Inspector({
+  notes,
   node,
   model,
   selectedRoot,
@@ -90,6 +113,7 @@ export function Inspector({
             </button>
           )}
         </div>
+        {notes && notes.length > 0 && <SectionNotes key={section.id} notes={notes} />}
         <details className="rounded-lg border p-3 text-xs text-muted-foreground">
           <summary className="cursor-pointer">Source details</summary>
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs text-muted-foreground">

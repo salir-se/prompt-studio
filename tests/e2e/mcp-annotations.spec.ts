@@ -185,6 +185,8 @@ test('graph section notes and review comments use document offsets and commit on
   const count = output.getByTestId('fragment-node-comment-count');
   await output.click({ position: { x: 8, y: 8 } });
   await expect(page.getByTestId('fragment-node-comment-count')).toHaveCount(0);
+  const previews = page.getByRole('region', { name: 'Section notes' });
+  await expect(previews).toHaveCount(0);
   const edit = page.getByTestId('prompt-studio-inspector').getByRole('button', { name: 'Edit section' });
   await edit.click();
   const dialog = page.getByTestId('fragment-edit-dialog');
@@ -243,6 +245,13 @@ test('graph section notes and review comments use document offsets and commit on
     ]),
   );
 
+  await expect(previews.getByRole('listitem')).toHaveCount(2);
+  await expect(previews.getByText(quote)).toBeVisible();
+  await expect(previews.getByText(reasoning)).toBeVisible();
+  await expect(previews.getByText('Open comment')).toBeVisible();
+  await expect(previews.getByText(feedback)).toBeVisible();
+  await expect(previews).not.toContainText(unrelated.annotation.reasoning);
+
   // Two notes on Output and one on Tools, but only one open review comment.
   await expect(page.getByTestId('fragment-node-comment-count')).toHaveCount(1);
   await expect(count).toBeVisible();
@@ -288,6 +297,12 @@ test('graph section notes and review comments use document offsets and commit on
   await expect(dialog).toBeHidden();
   await expect(card).toBeVisible();
   await expect(count).toHaveCount(0);
+  await expect(previews.getByRole('listitem')).toHaveCount(1);
+  await expect(previews).not.toContainText(feedback);
+  await page.getByRole('button', { name: 'Back to graph' }).click();
+  await page.locator('.react-flow__node[data-id="section:tools"]').click({ position: { x: 8, y: 8 } });
+  await expect(previews).toContainText(unrelated.annotation.reasoning);
+  await expect(previews).not.toContainText(reasoning);
   expect((await list()).annotations).toEqual([
     unrelated.annotation,
     expect.objectContaining({ reasoning, quote, attached: true }),
