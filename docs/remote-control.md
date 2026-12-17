@@ -81,7 +81,7 @@ The catalog holds these commands. Every one runs in a tab, through the same func
 | Reasoning notes and review comments on the open prompt | `listAnnotations`, `readAnnotation`, `createAnnotation`, `updateAnnotation`, `deleteAnnotation` |
 | Design of the open prompt | `getDesign`, `setDesign` (`input`, `workflow`, `output`), `verifySample` (`sample`, `contract`), `listWorkflowPatterns`, `applyWorkflowPattern` (`patternId`) |
 | Verification of the open prompt | `listChecks`, `runChecks`, `getFindings`, `proposeCheck` (`kind`: `rule` or `criterion`), `getProposalStatus` (`proposalId`) |
-| Evaluations of the open project prompt | `listSuites`, `runSuite` (`suiteId`, `allowPaidRun: true`), `getEvaluationResults` (`evaluationId`), `compareVersions` (`suiteId`, `baselineTag`, optional `candidateTag`, `allowPaidRun: true`) |
+| Evaluations of the open project prompt | `listSuites`, [`saveSuite`](#save-a-suite), `runSuite` (`suiteId`, `allowPaidRun: true`), `getEvaluationResults` (`evaluationId`), `compareVersions` (`suiteId`, `baselineTag`, optional `candidateTag`, `allowPaidRun: true`) |
 | Live editor resources | `readEditorResource` (`resource`: `document`, `sections`, `findings`, `reviews` or `events`) |
 
 Annotation commands use the open document's `rootId` and optional `variantSymbol`. Create with `quote`,
@@ -215,3 +215,16 @@ gateway with a scripted tab, or unit tests. Requirement summaries are Prompt Stu
 | `committed` and `rendered` completion levels | Not yet implemented |
 | Gateway-executed commands (no tab needed) | Not yet implemented |
 | Idempotent replay of a finished `commandId` | Not yet implemented (only in-flight duplicates are refused) |
+
+## Save a suite
+
+Open the prompt first. This example saves a local suite without a provider or a model call.
+
+```sh
+bun run ps call saveSuite --params '{"rootId":"hello","suiteId":"greeting","name":"Greetings","cases":[{"id":"one","name":"Friendly","inputs":{},"userMessage":"Hi","expected":"Hello","checks":{"contains":["Hello"]}}]}'
+```
+
+Use the same JSON with MCP `save_suite`. Send 1–20 cases with unique IDs. Checks support
+`contains`, `notContains`, `equals` and `json`. Reusing a suite ID replaces its full case list and keeps earlier versions.
+Studio retains local tool overrides for matching case IDs.
+Pass the optional project `revision` from `listSuites` to reject a save after a project edit.

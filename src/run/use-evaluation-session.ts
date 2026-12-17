@@ -2,7 +2,7 @@ import { useInitialLink } from '../hooks/studio-links';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { studioJson } from '../prompt-repo/prompt-repo-client';
 import type { EvalCase, EvalSuite, Evaluation, PromptCandidate, RunSetup } from './contracts';
-import { EVALUATION_STARTED, runError, runPost, runQuery, startEvaluation } from './run-client';
+import { SUITE_SAVED, EVALUATION_STARTED, runError, runPost, runQuery, startEvaluation } from './run-client';
 import type { RunScope } from './use-run-session';
 
 export function newEvalCase(): EvalCase {
@@ -81,8 +81,26 @@ export function useEvaluationSession(scope: RunScope) {
       setEvaluations((previous) => [evaluation, ...previous.filter((entry) => entry.id !== evaluation.id)]);
       setSelectedId(evaluation.id);
     };
+    const receiveSuite = (event: Event) => {
+      const { detail } = event as CustomEvent<{ projectId: string; suite: EvalSuite }>;
+      const next = detail.suite;
+      if (detail.projectId !== projectId || next.promptPath !== promptPath) return;
+      setSuites((previous) => [next, ...previous.filter((item) => item.id !== next.id)]);
+      const current = suiteState.current;
+      if (!pending.current && JSON.stringify(current.suite) === JSON.stringify(current.savedSuite)) {
+        setSuite(next);
+        setSavedSuite(next);
+      } else if (current.suite?.id === next.id) {
+        setSavedSuite(next);
+        setError('An agent saved this suite. Discard your edits to load its version or save to replace it.');
+      }
+    };
+    window.addEventListener(SUITE_SAVED, receiveSuite);
     window.addEventListener(EVALUATION_STARTED, receive);
-    return () => window.removeEventListener(EVALUATION_STARTED, receive);
+    return () => {
+      window.removeEventListener(EVALUATION_STARTED, receive);
+      window.removeEventListener(SUITE_SAVED, receiveSuite);
+    };
   }, [projectId, promptPath]);
   const runningIds = evaluations
     .filter(

@@ -39,6 +39,7 @@ export async function startEvaluation(
   return evaluation;
 }
 
+export const SUITE_SAVED = 'studio:suite-saved';
 export const EVALUATION_STARTED = 'studio:evaluation-started';
 
 export function announceEvaluation(evaluation: Evaluation): void {

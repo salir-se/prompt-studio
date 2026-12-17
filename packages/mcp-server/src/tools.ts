@@ -396,6 +396,38 @@ export const TOOLS: readonly ToolDefinition[] = [
     toArgs: (input) => input,
   },
   {
+    name: 'save_suite',
+    title: 'Save a test suite',
+    description:
+      'Create or replace all cases in a local suite for the open prompt. Reuse stable suite and case IDs for updates. No model calls.',
+    inputSchema: {
+      ...documentArgs,
+      suiteId: z.string().min(1).max(200),
+      name: z.string().min(1).max(200),
+      revision: z.number().int().nonnegative().optional().describe('Expected project revision from list_suites.'),
+      cases: z
+        .array(
+          z.strictObject({
+            id: z.string().min(1).max(200),
+            name: z.string().min(1).max(200),
+            inputs: z.record(z.string(), z.string()),
+            userMessage: z.string(),
+            expected: z.string().optional(),
+            checks: z.strictObject({
+              contains: z.array(z.string().min(1)).optional(),
+              notContains: z.array(z.string().min(1)).optional(),
+              equals: z.string().optional(),
+              json: z.boolean().optional(),
+            }),
+          }),
+        )
+        .min(1)
+        .max(20),
+    },
+    command: 'saveSuite',
+    toArgs: (input) => input,
+  },
+  {
     name: 'list_suites',
     title: 'List saved test suites',
     description: 'List the saved suites and their test cases for the open prompt without making model calls.',

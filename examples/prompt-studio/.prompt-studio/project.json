@@ -854,6 +854,65 @@
       }
     },
     {
+      "name": "save_suite",
+      "description": "Create or replace all cases in a local suite for the open prompt. Reuse stable suite and case IDs for updates. No model calls.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "rootId": { "type": "string", "description": "Document id — discover with list_documents" },
+          "variantSymbol": {
+            "description": "Variant symbol for variant-resolved documents (the error names the options)",
+            "type": "string"
+          },
+          "suiteId": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "revision": {
+            "description": "Expected project revision from list_suites.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "cases": {
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "minLength": 1, "maxLength": 200 },
+                "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+                "inputs": {
+                  "type": "object",
+                  "propertyNames": { "type": "string" },
+                  "additionalProperties": { "type": "string" }
+                },
+                "userMessage": { "type": "string" },
+                "expected": { "type": "string" },
+                "checks": {
+                  "type": "object",
+                  "properties": {
+                    "contains": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+                    "notContains": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+                    "equals": { "type": "string" },
+                    "json": { "type": "boolean" }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "required": ["id", "name", "inputs", "userMessage", "checks"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["rootId", "suiteId", "name", "cases"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
       "name": "list_suites",
       "description": "List the saved suites and their test cases for the open prompt without making model calls.",
       "inputSchema": {

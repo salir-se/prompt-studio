@@ -33,6 +33,24 @@ describe('validateParams', () => {
     expect(validateParams(descriptor('editDocument'), { rootId: 'scout', text: '', message: 'm' })).toBeNull();
   });
 
+  it('limits suite writes to case definitions and string inputs', () => {
+    const save = descriptor('saveSuite');
+    const item = {
+      id: 'one',
+      name: 'One',
+      inputs: { topic: 'Hi' },
+      userMessage: 'Hi',
+      checks: { contains: ['Hello'] },
+    };
+    const check = (cases: unknown[]) =>
+      validateParams(save, { rootId: 'hello', suiteId: 'greeting', name: 'Greeting', cases });
+    expect(check([item])).toBeNull();
+    expect(check([])).toMatch(/at least 1/);
+    expect(check(Array(21).fill(item))).toMatch(/at most 20/);
+    expect(check([{ ...item, inputs: { topic: 3 } }])).toMatch(/topic must be a string/);
+    expect(check([{ ...item, tools: [] }])).toMatch(/tools is not a parameter/);
+  });
+
   it('names the first problem: missing, wrong type, empty, unknown, not an object', () => {
     // Given / When / Then: each invalid input yields a readable message naming the parameter
     expect(validateParams(descriptor('readDocument'), {})).toBe('params.rootId is required.');
@@ -97,13 +115,14 @@ describe('validateParams', () => {
         'getFindings',
         'proposeCheck',
         'getProposalStatus',
+        'saveSuite',
         'listSuites',
         'runSuite',
         'getEvaluationResults',
         'compareVersions',
       ]),
     );
-    expect(names).toHaveLength(35);
+    expect(names).toHaveLength(36);
     for (const command of COMMAND_CATALOG) {
       expect(command).toMatchObject({
         executor: 'browser',
