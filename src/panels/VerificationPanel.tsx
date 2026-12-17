@@ -12,6 +12,7 @@ import { canVerifyRoot, type VerificationRunResult } from './root-verification';
 import { SemanticReview } from './verification/SemanticReview';
 import type { CheckProposal } from '../verification/check-proposals';
 import { type ResolveProposal, VerificationChecksEditor } from './verification/VerificationChecksEditor';
+import { BlockCoveragePanel } from './verification/BlockCoveragePanel';
 import { VerificationFindings } from './verification/VerificationFindings';
 import { VerificationSourceEditor } from './verification/VerificationSourceEditor';
 import type { SemanticReviewSession } from './verification/use-semantic-review';
@@ -293,6 +294,23 @@ export function VerificationPanel({
                 )}
               </div>
             </div>
+            <BlockCoveragePanel
+              design={root.design}
+              text={text}
+              scope={selectedScope === WHOLE_PROMPT ? undefined : selectedScope}
+              disabled={dirty || !!executionPending}
+              onLocate={(block) =>
+                setTarget({ start: block.start, end: block.end, version: Date.now(), heading: 'Line ' + block.line })
+              }
+              onSave={
+                onSaveDesign
+                  ? async (design) => {
+                      await onSaveDesign(design);
+                      onRecheck?.(undefined, design);
+                    }
+                  : undefined
+              }
+            />
           </LinkedDetails>
         )}
         <div className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">

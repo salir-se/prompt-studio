@@ -8,7 +8,7 @@ export function maskPromptSourceLiterals(text: string): string {
   return lines
     .map((line, index) => {
       if (metadataEnd > 0 && index <= metadataEnd) return ' '.repeat(line.length);
-      const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+      const marker = /^ {0,3}(`{3,}|~{3,})(.*)\r?$/.exec(line);
       if (fence) {
         if (marker && marker[1][0] === fence.marker && marker[1].length >= fence.length && marker[2].trim() === '')
           fence = undefined;

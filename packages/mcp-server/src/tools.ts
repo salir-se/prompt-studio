@@ -345,7 +345,16 @@ export const TOOLS: readonly ToolDefinition[] = [
     title: 'List checks',
     description:
       'The automatic checks and AI review criteria of the OPEN prompt per scope (sectionId null = whole prompt, else a section), with state "saved" or "proposed" and where each comes from (authored, studio, derived from design, platform). Call before propose_check so you do not propose a duplicate.',
-    inputSchema: { ...documentArgs, sectionId: designScopeArg },
+    inputSchema: {
+      ...documentArgs,
+      sectionId: designScopeArg,
+      blockCoverage: z
+        .boolean()
+        .optional()
+        .describe(
+          'Include paragraph-level rationale, criterion and exact check links, including missing and changed coverage.',
+        ),
+    },
     command: 'listChecks',
     toArgs: (input) => input,
   },

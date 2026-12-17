@@ -123,6 +123,18 @@ export const PromptAnnotationSchema = lazyType(() =>
 );
 export type PromptAnnotation = Readonly<typeof PromptAnnotationSchema.infer>;
 
+const verificationReference = lazyType(() => type({ profileId: 'string > 0', id: 'string > 0', '+': 'reject' }));
+const blockLink = lazyType(() =>
+  type({
+    annotationId: 'string > 0',
+    baseline: 'string > 0',
+    criterion: verificationReference,
+    checks: verificationReference.array(),
+    '+': 'reject',
+  }),
+);
+export type BlockLink = typeof blockLink.infer;
+
 export const PromptDesignSchema = lazyType(() =>
   type({
     format: `'${PROMPT_DESIGN_FORMAT}'`,
@@ -138,6 +150,13 @@ export const PromptDesignSchema = lazyType(() =>
     output: AuthoredPromptOutputContractSchema,
     variables: AuthoredVariableSchema.array(),
     verificationProfiles: PromptVerificationProfileSchema.array(),
+    'blockLinks?': blockLink
+      .array()
+      .narrow(
+        (links, ctx) =>
+          new Set(links.map((link) => link.annotationId)).size === links.length ||
+          ctx.mustBe('one block link per annotation'),
+      ),
     'annotations?': PromptAnnotationSchema.array().narrow(
       (notes, ctx) =>
         new Set(notes.map((note) => note.id)).size === notes.length || ctx.mustBe('annotations with unique IDs'),

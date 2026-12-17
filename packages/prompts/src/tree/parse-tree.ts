@@ -45,7 +45,7 @@ const CAPS_LABEL_RE = new RegExp(`^(${CAPS_LABEL_CHARSET}+?)(\\s*\\([^)]*\\))?:`
 const NUMBERED_LABEL_RE = new RegExp(`^\\d+\\.\\s+(${CAPS_LABEL_CHARSET}+?)(\\s*\\([^)]*\\))?:`);
 
 /** `^#{1,6} ` per the brief — a literal space after the hashes, no leading whitespace tolerated. */
-const ATX_HEADING_RE = /^(#{1,6}) (.*)$/;
+const ATX_HEADING_RE = /^(#{1,6}) (.*)\r?$/;
 
 /** "Require at least one A-Z letter and a total label of 2+ characters." */
 function hasRequiredCapsLabelShape(rawLabel: string): boolean {

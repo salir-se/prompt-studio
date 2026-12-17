@@ -249,7 +249,13 @@ export const COMMAND_CATALOG: readonly CommandDescriptor[] = [
     'listChecks',
     'List the automatic checks and AI review criteria per scope (whole prompt and each section), saved and proposed.',
     'none',
-    onDocument([], { sectionId: designScope }),
+    onDocument([], {
+      sectionId: designScope,
+      blockCoverage: {
+        type: 'boolean',
+        description: 'Include paragraph coverage and detached links for the applied document.',
+      },
+    }),
   ),
   command('runChecks', 'Run the automatic checks (the Verify button) and return the findings.', 'view', documentParams),
   command(

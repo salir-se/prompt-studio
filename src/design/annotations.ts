@@ -91,6 +91,20 @@ export function sameAnnotations(left: readonly PromptAnnotation[], right: readon
   );
 }
 
+// A quote can repeat even when the complete line that carries it is unique.
+// Require the same unambiguous context in both documents before relocating it.
+function movedLineStart(note: AttachedAnnotation, before: string, after: string) {
+  const start = note.start === 0 ? 0 : before.lastIndexOf('\n', note.start - 1) + 1;
+  const end = before.indexOf('\n', note.start + note.quote.length);
+  const passage = '\n' + before.slice(start, end === -1 ? before.length : end) + '\n';
+  const original = '\n' + before + '\n';
+  const current = '\n' + after + '\n';
+  const next = current.indexOf(passage);
+  if (next < 0 || current.lastIndexOf(passage) !== next || original.indexOf(passage) !== original.lastIndexOf(passage))
+    return null;
+  return next + (note.start - start);
+}
+
 /** Keep exact ranges outside the edit. A moved passage must be unique in both versions. */
 export function moveAnnotations(
   notes: readonly PromptAnnotation[],
@@ -116,7 +130,7 @@ export function moveAnnotations(
       position >= 0 &&
       after.lastIndexOf(note.quote) === position &&
       before.indexOf(note.quote) === before.lastIndexOf(note.quote);
-    return { ...note, start: unique ? position : null };
+    return { ...note, start: unique ? position : movedLineStart(note, before, after) };
   });
 }
 
