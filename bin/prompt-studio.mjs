@@ -107,7 +107,10 @@ try {
       STUDIO_PORT: flags.port,
       STUDIO_ALLOWED_ORIGINS: `http://127.0.0.1:${originPort},http://localhost:${originPort}`,
     },
-    defaultManifestPath: path.join(pkgRoot, 'studio-manifest', 'manifest.json'),
+    defaultManifestPath:
+      flags.manifest !== undefined
+        ? path.resolve(flags.manifest)
+        : path.join(pkgRoot, 'studio-manifest', 'manifest.json'),
   });
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
