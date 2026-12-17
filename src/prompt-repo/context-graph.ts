@@ -1,4 +1,4 @@
-import type { ContextGraph } from './project-definitions';
+import { isContextMarkdown, type ContextGraph } from './project-definitions';
 import type { PromptDocument } from './prompt-repo-client';
 
 export function contextMap(graph: ContextGraph, documents: readonly Pick<PromptDocument, 'id' | 'path'>[]) {
@@ -31,4 +31,83 @@ export function contextMap(graph: ContextGraph, documents: readonly Pick<PromptD
   if (ready.length !== ids.size)
     issues.add('Circular ordering. Change a return edge to a wake or conditional relationship if it can repeat.');
   return { entries, outgoing, paths, issues: [...issues] };
+}
+
+export function contextFiles(documents: readonly Pick<PromptDocument, 'id' | 'path'>[], files: readonly string[] = []) {
+  const known = new Set(documents.map((doc) => doc.path));
+  return [
+    ...documents,
+    ...files
+      .filter((path) => isContextMarkdown(path) && !known.has(path))
+      .map((path) => ({ id: 'file:' + path, path })),
+  ];
+}
+
+// A linear run can be edited without guessing an order between sibling branches.
+export function loadingSequences(graph: ContextGraph) {
+  const incoming = new Map<string, number>();
+  const next = new Map<string, string[]>();
+  const ids = new Set(graph.entryPoints);
+  const sources = new Set(graph.edges.map((edge) => edge.from));
+  for (const edge of graph.edges) {
+    ids.add(edge.from);
+    ids.add(edge.to);
+    if (edge.kind !== 'ordered') continue;
+    incoming.set(edge.to, (incoming.get(edge.to) ?? 0) + 1);
+    const targets = next.get(edge.from) ?? [];
+    targets.push(edge.to);
+    next.set(edge.from, targets);
+  }
+  const visited = new Set<string>();
+  const sequences: string[][] = [];
+  for (const id of [...graph.entryPoints, ...[...ids].filter((id) => !incoming.has(id)), ...ids]) {
+    if (visited.has(id) || (!graph.entryPoints.includes(id) && !sources.has(id))) continue;
+    const steps: string[] = [];
+    let current = id;
+    while (!visited.has(current)) {
+      visited.add(current);
+      steps.push(current);
+      const targets = next.get(current);
+      if (targets?.length !== 1 || incoming.get(targets[0]) !== 1 || graph.entryPoints.includes(targets[0])) break;
+      current = targets[0];
+    }
+    sequences.push(steps);
+  }
+  return sequences;
+}
+
+// A custom trigger, session or provenance describes a particular pair. Don't silently retarget it.
+export function isSimpleLink(edge: ContextGraph['edges'][number]) {
+  return edge.kind === 'ordered' && edge.trigger === 'Load next' && !edge.source && !edge.session && !edge.path;
+}
+
+export function canEditSequence(graph: ContextGraph, steps: string[]) {
+  const members = new Set(steps);
+  return (
+    graph.entryPoints.includes(steps[0]) &&
+    graph.edges.every((edge) => {
+      if (edge.kind !== 'ordered' || (!members.has(edge.from) && !members.has(edge.to))) return true;
+      return members.has(edge.from) && members.has(edge.to) && isSimpleLink(edge);
+    })
+  );
+}
+
+export function replaceSequence(graph: ContextGraph, previous: string[], steps: string[]): ContextGraph {
+  const previousTargets = new Set(previous.slice(1));
+  const links = new Map<string, ContextGraph['edges'][number]>();
+  const edges = graph.edges.filter((edge) => {
+    if (edge.kind !== 'ordered' || !previousTargets.has(edge.to)) return true;
+    links.set(edge.to, edge);
+    return false;
+  });
+  const entryPoints = previous.length
+    ? graph.entryPoints.flatMap((id) => (id === previous[0] ? steps.slice(0, 1) : [id]))
+    : [...graph.entryPoints, ...steps.slice(0, 1)];
+  for (let i = 1; i < steps.length; i++) {
+    const to = steps[i];
+    const existing = links.get(to);
+    const from = steps[i - 1];
+    edges.push(existing ? { ...existing, from } : { kind: 'ordered', trigger: 'Load next', from, to });
+  }
+  return { entryPoints, edges };
 }

@@ -13,13 +13,19 @@ const sourceFile = type('string > 0').narrow(
 const documentSources = type({ '[string]': sourceFile.array() });
 
 const documentId = type(/^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/);
+export function isContextMarkdown(path: string) {
+  return /\.md$/i.test(path) && sourceFile.allows(path) && !path.toLowerCase().split('/').includes('.prompt-studio');
+}
+const contextId = documentId.or(
+  type('string').narrow((value) => value.startsWith('file:') && isContextMarkdown(value.slice(5))),
+);
 const contextGraph = type({
   '+': 'reject',
-  entryPoints: documentId.array().atLeastLength(1),
+  entryPoints: contextId.array().atLeastLength(1),
   edges: type({
     '+': 'reject',
-    from: documentId,
-    to: documentId,
+    from: contextId,
+    to: contextId,
     kind: "'ordered' | 'conditional' | 'delegated' | 'peer' | 'wake' | 'host-only'",
     trigger: 'string > 0',
     'source?': 'string > 0',

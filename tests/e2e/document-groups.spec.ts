@@ -7,9 +7,10 @@ import { expect, test } from './helpers/mcp-studio-fixture';
 test('Explorer and control clients follow Git project order across prompts and skills', async ({ page, agent }) => {
   const dir = await mkdtemp(path.join(tmpdir(), 'studio-groups-'));
   try {
-    await expect(page.getByText('Context graph', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Design loading sequence' })).toBeVisible();
     const files = {
       'prompts/system.md': 'System body',
+      'docs/policy.md': 'Use accurate information.',
       'prompts/answer.md': 'Answer body',
       'prompts/extra.md': 'Extra body',
       'skills/discover/SKILL.md': 'Discover body',
@@ -47,7 +48,7 @@ test('Explorer and control clients follow Git project order across prompts and s
     git('add', '.');
     git('-c', 'user.name=Tester', '-c', 'user.email=test@example.com', 'commit', '-qm', 'Initial order');
     const origin = new URL(page.url()).origin;
-    for (let i = 0; i < 2; i++) {
+    async function openProject(i: number) {
       const token = await page.locator('meta[name="studio-token"]').getAttribute('content');
       const opened = await page.request.post(origin + '/__studio/prompt-repo/open', {
         headers: { origin, 'x-studio-token': token! },
@@ -55,6 +56,9 @@ test('Explorer and control clients follow Git project order across prompts and s
       });
       expect(opened.ok(), await opened.text()).toBe(true);
       await page.goto(origin + '/?open=' + i);
+    }
+    for (let i = 0; i < 2; i++) {
+      await openProject(i);
       const side = page.getByTestId('prompt-studio-sidebar');
       const rows = side.locator('[data-testid^="prompt-root-"]:is(button)');
       await expect(rows).toHaveCount(4);
@@ -71,29 +75,81 @@ test('Explorer and control clients follow Git project order across prompts and s
       await side.getByTestId('prompt-root-system').click();
       const editor = page.getByRole('textbox', { name: 'Prompt markdown' });
       await editor.fill('Local draft');
-      const graph = side.getByText('Context graph', { exact: true });
+      const graph = side.getByRole('button', { name: 'Context graph' });
+      const modal = page.getByRole('dialog', { name: 'Context graph' });
       await graph.press('Enter');
-      const links = side.getByRole('list', { name: 'Relationships from system' });
+      const links = modal.getByRole('list', { name: 'Relationships from system' });
       await expect(links).toContainText('When research is requested');
       await expect(links).toContainText('New session');
       await expect(links).toContainText('Router');
+      await expect(modal.getByRole('list', { name: 'Relationships from answer' })).toContainText('Resume');
+      await page.keyboard.press('Escape');
+      await expect(modal).toHaveCount(0);
+      await expect(graph).toBeFocused();
       await expect(editor).toHaveValue('Local draft');
       await page.getByRole('button', { name: 'Discard draft' }).click();
       await page.getByRole('button', { name: 'Graph', exact: true }).click();
       await graph.click();
+      await modal.getByRole('button', { name: 'Close', exact: true }).click();
       await expect(page.locator('.react-flow__node[data-id="root:system"]')).toBeVisible();
       await graph.click();
       await links.getByRole('button', { name: /SKILL.md/ }).press('Enter');
       await expect(page.locator('.react-flow__node[data-id="root:discover"]')).toBeVisible();
       await page.getByRole('button', { name: 'Write', exact: true }).click();
-      await graph.click();
+      await expect(modal).toHaveCount(0);
       await side.getByRole('searchbox').fill('discover');
       await expect(rows).toHaveCount(1);
       await expect(side.getByRole('region', { name: 'Response' })).toHaveCount(0);
       await expect(side.getByRole('region', { name: 'Startup' })).toBeVisible();
       await rows.first().click();
       expect(await agent.call('read_document', { rootId: 'discover' })).toBe('Discover body');
+      await graph.click();
+      const entry = modal.getByRole('region', { name: 'Sequence from extra' });
+      await entry.getByRole('combobox', { name: 'Add step' }).selectOption('file:docs/policy.md');
+      await entry.getByRole('button', { name: 'Move policy.md earlier' }).click();
+      await modal.getByRole('button', { name: 'Save sequence' }).click();
+      await expect(modal).toHaveCount(0);
+      await page.reload();
+      await graph.click();
+      await expect(modal.getByRole('region', { name: 'Sequence from policy.md' })).toContainText('prompts/extra.md');
+      await expect(links).toContainText('Router');
+      await page.keyboard.press('Escape');
+      await expect(modal).toHaveCount(0);
     }
+    const definitions = JSON.parse(files['.prompt-studio/project.json']);
+    delete definitions.contextGraph;
+    await writeFile(path.join(dir, '.prompt-studio/project.json'), JSON.stringify(definitions));
+    git('-c', 'user.name=Tester', '-c', 'user.email=test@example.com', 'commit', '-qam', 'Start with no graph');
+    await openProject(2);
+    const launch = page.getByRole('button', { name: 'Design loading sequence' });
+    const modal = page.getByRole('dialog', { name: 'Context graph' });
+    await launch.click();
+    const first = modal.getByRole('combobox', { name: 'Add first step' });
+    await first.selectOption('system');
+    await modal.getByRole('button', { name: 'Remove system from sequence' }).click();
+    await first.selectOption('system');
+    const add = modal.getByRole('combobox', { name: 'Add step' });
+    await add.selectOption('file:docs/policy.md');
+    await add.selectOption('discover');
+    await modal.getByRole('button', { name: 'Move discover earlier' }).click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(modal).toBeVisible();
+    expect(await modal.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await modal.getByRole('button', { name: 'Save sequence' }).click();
+    await expect(modal).toHaveCount(0);
+    await page.getByRole('button', { name: 'Toggle prompt explorer' }).click();
+    await page.getByRole('button', { name: 'Context graph' }).click();
+    await modal.getByRole('button', { name: 'Move discover later' }).click();
+    page.once('dialog', (dialog) => void dialog.dismiss());
+    await page.keyboard.press('Escape');
+    await expect(modal).toBeVisible();
+    page.once('dialog', (dialog) => void dialog.accept());
+    await page.keyboard.press('Escape');
+    await expect(modal).toHaveCount(0);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.reload();
+    await page.getByRole('button', { name: 'Context graph' }).click();
+    await expect(modal.getByRole('listitem')).toHaveText([/system.md/, /SKILL.md/, /policy.md/]);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
