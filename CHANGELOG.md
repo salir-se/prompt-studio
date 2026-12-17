@@ -5,9 +5,25 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-17
+
 ### Added
 
+- Design the loading order of prompts, skills and Markdown files in the [Context graph](docs/user-guide.md#trace-how-a-project-loads-documents). Review suggestions from Claude Code project files, reorder steps and save the plan with your project.
+- Group prompts and skills together in Explorer, set their order in the project and search by file path.
+- Select a section in Graph to preview its notes and review comments.
+- See which paragraphs have a rationale and verification criteria. Find uncovered paragraphs, changed text and detached links in Verify, the CLI and MCP.
+- Create and update evaluation suites through the CLI and MCP. Review and share selected test cases through Git without running a model.
 - Try a pull request before merging with a [Bun package preview](docs/publishing.md#pull-request-previews) from pkg.pr.new.
+
+### Changed
+
+- Open the Write editor’s **…** menu for Files on disk, Workflow steps and Line numbers. Section and annotation tools stay visible.
+
+### Fixed
+
+- The npm launcher honors an explicit `--manifest` path.
+- The Studio icon loads in browser tabs from both the development and packaged servers.
 
 ## [1.4.0] - 2026-12-14
 
