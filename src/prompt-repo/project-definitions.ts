@@ -13,14 +13,37 @@ const sourceFile = type('string > 0').narrow(
 const documentSources = type({ '[string]': sourceFile.array() });
 
 const documentId = type(/^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/);
-export function isContextMarkdown(path: string) {
-  return /\.md$/i.test(path) && sourceFile.allows(path) && !path.toLowerCase().split('/').includes('.prompt-studio');
+export function isContextPath(path: string) {
+  return sourceFile.allows(path) && !path.toLowerCase().split('/').includes('.prompt-studio');
 }
-const contextId = documentId.or(
-  type('string').narrow((value) => value.startsWith('file:') && isContextMarkdown(value.slice(5))),
-);
+export function isContextMarkdown(path: string) {
+  return /\.md$/i.test(path) && isContextPath(path);
+}
+
+const effectId = type(/^effect:[a-zA-Z0-9._-]{1,81}$/);
+const label = type('string > 0').narrow((value) => value.trim().length > 0 && !/[\r\n]/.test(value));
+const fileEffect = type({
+  '+': 'reject',
+  path: type('string').narrow(isContextPath),
+  kind: "'configuration' | 'discovery' | 'execution' | 'metadata' | 'full-text' | 'output'",
+  profile: label,
+  trigger: label,
+  'agent?': label,
+  'output?': label,
+  'observedRun?': label,
+  'disabled?': 'boolean',
+});
+export type FileEffect = typeof fileEffect.infer;
+export function isHostEffect(kind: FileEffect['kind']) {
+  return kind === 'configuration' || kind === 'discovery' || kind === 'execution';
+}
+
+const contextId = documentId
+  .or(effectId)
+  .or(type('string').narrow((value) => value.startsWith('file:') && isContextMarkdown(value.slice(5))));
 const contextGraph = type({
   '+': 'reject',
+  'effects?': type({ '[string]': fileEffect }),
   entryPoints: contextId.array().atLeastLength(1),
   edges: type({
     '+': 'reject',
@@ -104,6 +127,22 @@ export function validateProjectDefinitions(input: unknown): ProjectDefinitions {
   const parsed = project(input);
   if (parsed instanceof type.errors)
     throw new Error('Invalid project definitions. Check required fields, names, and tool schemas.');
+  const graph = parsed.contextGraph;
+  if (graph) {
+    const ids = new Set([...graph.entryPoints, ...graph.edges.flatMap((edge) => [edge.from, edge.to])]);
+    const effects = graph.effects ?? {};
+    for (const id of ids) {
+      if (effectId.allows(id) && !Object.hasOwn(effects, id))
+        throw new Error('Declare each referenced file effect in the context graph.');
+    }
+    for (const [id, effect] of Object.entries(effects)) {
+      if (!effectId.allows(id) || !ids.has(id))
+        throw new Error('Each file effect needs its own step in the context graph.');
+      if (isHostEffect(effect.kind) && effect.agent) throw new Error('Host steps cannot add text to an agent.');
+      if ((effect.kind === 'output') !== !!effect.output)
+        throw new Error('Specify a result field only for returned output.');
+    }
+  }
   const labels = new Set<string>();
   const assigned = new Set<string>();
   for (const group of parsed.documentGroups ?? []) {
