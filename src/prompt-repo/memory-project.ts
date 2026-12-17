@@ -43,6 +43,7 @@ export class MemoryRepository {
   branch = 'main';
   remote?: string;
   sourcePath?: string;
+  localSourceRoots: Record<string, string> = {};
   baseCommit?: string;
   publication?: Publication;
   constructor(public name: string) {}
@@ -497,6 +498,7 @@ export class MemoryRepository {
       branch: this.branch,
       remote: this.remote,
       sourcePath: this.sourcePath,
+      localSourceRoots: { ...this.localSourceRoots },
       baseCommit: this.baseCommit,
       publication: this.publication,
       files: encoded,
@@ -513,6 +515,7 @@ export class MemoryRepository {
       branch: data.branch,
       remote: data.remote,
       sourcePath: data.sourcePath,
+      localSourceRoots: { ...data.localSourceRoots },
       baseCommit: data.baseCommit,
       publication: data.publication,
     });

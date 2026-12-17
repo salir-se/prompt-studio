@@ -50,6 +50,7 @@ export interface RepositoryData {
   branch: string;
   remote?: string;
   sourcePath?: string;
+  localSourceRoots?: Record<string, string>;
   baseCommit?: string;
   publication?: Publication;
   files: Record<string, string>;

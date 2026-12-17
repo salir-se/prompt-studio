@@ -103,3 +103,101 @@ test('search and copy paths in a local project with duplicate titles and source 
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('map source prefixes only for a local project, copy paths, and remove mappings', async ({ page, agent }) => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'studio-mapped-'));
+  try {
+    const review = path.join(dir, 'review');
+    const runtime = path.join(dir, 'runtime');
+    const docs = path.join(dir, 'guides');
+    const { document } = createWorkspacePrompt({
+      id: 'system',
+      title: 'System',
+      configuration: '',
+      variable: '',
+      tool: '',
+    });
+    const files = {
+      'review/prompts/system.md': document.text,
+      'review/prompts/system.design.json': document.designText!,
+      'review/.prompt-studio/project.json': JSON.stringify({
+        format: 'prompt-studio-project@1',
+        name: 'Review',
+        variables: [],
+        tools: [],
+        documentSources: {
+          system: ['runtime/policies/base.md', 'runtime/bin/start.sh', 'guides/start.md', 'runtime/missing.md'],
+        },
+      }),
+      'runtime/policies/base.md': 'Private policy',
+      'runtime/bin/start.sh': 'Private script',
+      'guides/start.md': 'Private guide',
+    };
+    for (const [file, text] of Object.entries(files)) {
+      await mkdir(path.dirname(path.join(dir, file)), { recursive: true });
+      await writeFile(path.join(dir, file), text);
+    }
+    for (const cwd of [review, runtime, docs]) {
+      execFileSync('git', ['init', '-q'], { cwd });
+      execFileSync('git', ['add', '.'], { cwd });
+      execFileSync(
+        'git',
+        ['-c', 'user.name=Tester', '-c', 'user.email=test@example.com', 'commit', '-qm', 'Initial sources'],
+        { cwd },
+      );
+    }
+    const origin = new URL(page.url()).origin;
+    await page.context().grantPermissions(['clipboard-write', 'clipboard-read'], { origin });
+    const token = await page.locator('meta[name="studio-token"]').getAttribute('content');
+    const headers = { origin, 'x-studio-token': token! };
+    const opened = await page.request.post(origin + '/__studio/prompt-repo/open', { headers, data: { path: review } });
+    expect(opened.ok(), await opened.text()).toBe(true);
+    const { projectId, revision } = await opened.json();
+    await page.goto(origin + '/?mapped');
+    await page.getByTestId('prompt-root-system').click();
+    await page.getByRole('button', { name: 'Graph', exact: true }).click();
+    async function open() {
+      await page.getByRole('button', { name: 'Files on disk' }).click();
+      await page.getByRole('combobox', { name: 'Path format' }).selectOption('local');
+    }
+    await open();
+    await expect(page.getByText('Not mapped', { exact: false })).toHaveCount(4);
+    await page.getByText('Source folders', { exact: true }).click();
+    const input = page.getByRole('textbox', { name: 'Checkout for runtime' });
+    const map = page.getByRole('button', { name: 'Map runtime folder' });
+    await input.fill(path.join(dir, 'missing'));
+    await map.click();
+    await expect(page.getByRole('alert').filter({ hasText: 'existing local Git checkout' })).toBeVisible();
+    await input.fill(runtime);
+    await map.click();
+    await expect(page.getByRole('button', { name: 'Remove mapping for runtime' })).toBeVisible();
+    await page.getByRole('textbox', { name: 'Checkout for guides' }).fill(docs);
+    await page.getByRole('button', { name: 'Map guides folder' }).click();
+    await expect(page.getByRole('button', { name: 'Copy Source 3 path' })).toBeVisible();
+    await page.getByText('Source folders', { exact: true }).click();
+    await page.reload();
+    await open();
+    for (const [index, source] of ['runtime/policies/base.md', 'runtime/bin/start.sh', 'guides/start.md'].entries()) {
+      await page.getByRole('button', { name: 'Copy Source ' + (index + 1) + ' path' }).click();
+      await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(path.join(dir, source));
+    }
+    await expect(page.getByText('runtime/missing.md', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Copy Source 4 path' })).toHaveCount(0);
+    await expect(page.getByText('Unavailable', { exact: false })).toBeVisible();
+    expect(await agent.call('read_document', { rootId: 'system' })).toBe(document.text);
+    const description = await page.request.get(origin + '/__studio/prompt-repo', { headers });
+    expect(await description.text()).not.toContain(dir);
+    const query = new URLSearchParams({ projectId, revision: String(revision) });
+    const archive = await page.request.get(origin + '/__studio/prompt-repo/export?' + query, { headers });
+    expect(archive.ok()).toBe(true);
+    for (const item of (await archive.json()).files) {
+      expect(Buffer.from(item.base64, 'base64').toString('utf8')).not.toContain(dir);
+    }
+    await page.getByText('Source folders', { exact: true }).click();
+    await page.getByRole('button', { name: 'Remove mapping for runtime' }).click();
+    await expect(page.getByRole('button', { name: 'Copy Source 1 path' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Copy Source 3 path' })).toBeVisible();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
