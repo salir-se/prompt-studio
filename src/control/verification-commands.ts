@@ -27,6 +27,7 @@ import {
   ruleDescription,
   WHOLE_PROMPT,
 } from '../panels/verification/verification-editing';
+import { blockCoverage } from '../verification/block-coverage';
 import type { CheckProposal } from '../verification/check-proposals';
 import type { ControlHandler } from './control-channel';
 import { resolveDesignSectionId } from './design-commands';
@@ -179,6 +180,14 @@ export function buildVerificationCommands(surface: VerificationCommandSurface): 
       const selected = requested === undefined ? scopes(root) : [scopeOf(args, rootId, root)];
       return {
         rootId,
+        ...(args.blockCoverage === true &&
+          root.design && {
+            blockCoverage: blockCoverage(
+              root.design,
+              surface.loadedDocument!.text,
+              requested === undefined ? undefined : selected[0],
+            ),
+          }),
         scopes: selected.map((scope) => ({
           sectionId: scopeName(scope),
           profiles: profilesForScope(root.verification?.profiles ?? [], scope).map((profile) =>

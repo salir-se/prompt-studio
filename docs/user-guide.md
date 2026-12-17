@@ -231,6 +231,28 @@ recheck perform an intentional repair. Optional project AI review uses the share
 saved profiles, capturing source/profile hashes. Closing the panel preserves review evidence in the open editor.
 **Whole-prompt evaluation tests** opens the bottom panel; cases are not counted as section tests without a mapping.
 
+### Check individual paragraphs
+
+1. In **Write**, highlight a passage inside one paragraph and choose **Annotate**. Apply the note.
+2. In **Verify → Checks & criteria**, save a behavioral criterion for the section or whole prompt.
+   Add a **Required text** check if specific wording matters.
+3. Open **Coverage & requirements → Paragraph coverage**. Expand the passage, choose its criterion,
+   select any required text checks and choose **Save link**. **Show in source** selects that block.
+
+Each list item, fenced example and table appears as a separate block. Studio skips frontmatter,
+headings and dividers. Nested passages belong to their deepest section. A block is **covered**
+when at least one reasoning note links to a saved criterion and the linked required text is present
+in that block. AI review results are separate.
+
+Filter for **Uncovered** instructions, **Changed** passages or **Detached** notes.
+Review changed links and save them again to accept the current text. Reattach a detached note
+in **Write → Notes**, or remove an obsolete link. Detached notes appear for the whole document
+because they no longer identify a single passage.
+
+The design sidecar stores the original block text and IDs for change detection. Review it before sharing.
+Links stay out of the model input. Read the applied report with `ps checks <rootId> --blocks --json`
+or pass `blockCoverage: true` to the MCP tool `list_checks`.
+
 ## Connect GitHub
 
 Choose **Connect GitHub**, open the displayed GitHub authorization link, and enter its one-time code. Return to

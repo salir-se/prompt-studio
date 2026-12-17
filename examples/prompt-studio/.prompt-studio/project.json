@@ -734,6 +734,10 @@
           "sectionId": {
             "description": "A section id from list_sections (or its xml tag). Leave it out for the whole prompt",
             "type": "string"
+          },
+          "blockCoverage": {
+            "description": "Include paragraph-level rationale, criterion and exact check links, including missing and changed coverage.",
+            "type": "boolean"
           }
         },
         "required": ["rootId"],

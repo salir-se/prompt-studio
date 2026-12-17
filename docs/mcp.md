@@ -194,7 +194,7 @@ starts it in **Verify → AI review**; the agent reads its results.
 
 | Tool | What it does |
 |---|---|
-| `list_checks` | Lists the automatic checks and AI review criteria per scope (`sectionId: null` is the whole prompt), with state `saved` or `proposed` and their origin (authored, studio, derived from design, platform). |
+| `list_checks` | Set `blockCoverage: true` for applied paragraphs with source offsets, notes, linked criteria, local literal matches and detached links. The optional `sectionId` filters blocks. Detached links remain document-wide. By default, lists the automatic checks and AI review criteria per scope (`sectionId: null` is the whole prompt), with state `saved` or `proposed` and their origin (authored, studio, derived from design, platform). |
 | `run_checks` | Runs the automatic checks (the **Verify** button) and returns the findings. Checks the applied prompt in the background during an edit. Otherwise opens Verify → Findings. |
 | `get_findings` | Returns the latest automatic findings and the AI review results per scope, each with freshness: `current`, `stale` (from an older text or older checks), `none` or `not-checked`. |
 | `propose_check` | Proposes an automatic check (`kind: "rule"`, for example `{ "kind": "required-tool", "name": "lookup_order" }`) or an AI review criterion (`kind: "criterion"` with a `statement`). It is **not saved**: it appears in Checks & criteria marked **Proposed**. Returns a `proposalId` with status `proposed`. |

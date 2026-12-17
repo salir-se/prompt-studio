@@ -36,6 +36,7 @@ export class CliUsageError extends Error {}
 const DEFAULT_PORT = 5273;
 
 interface CliOptions {
+  blocks?: boolean;
   json: boolean;
   port: number;
   token?: string;
@@ -68,6 +69,7 @@ function parseFlags(argv: readonly string[]): { flags: CliOptions; positional: s
       return value;
     };
     if (arg === '--json') flags.json = true;
+    else if (arg === '--blocks') flags.blocks = true;
     else if (arg === '--port') {
       const value = Number(next());
       if (!Number.isInteger(value) || value < 1 || value > 65_535)
@@ -143,7 +145,7 @@ Editor commands (each runs in ONE open editor tab):
     Repeated quotes need --start N (zero-based UTF-16 offset in the applied Markdown).
   design <rootId> [sectionId]                 print the design contracts of the prompt or of one section
   patterns                                    list the workflow patterns of the Design panel
-  checks <rootId> [sectionId]                 list automatic checks and AI criteria (saved and proposed)
+  checks <rootId> [sectionId] [--blocks]      list checks and optional paragraph coverage
   findings <rootId>                           the latest automatic and AI-review findings, current or stale
   call <command> [--params JSON]              run any command from "ps capabilities" with JSON params
 
@@ -324,7 +326,11 @@ export function parseArgs(argv: readonly string[]): ParsedCommand {
       const args = documentArgs();
       return {
         command: 'listChecks',
-        args: third === undefined ? args : { ...args, sectionId: third },
+        args: {
+          ...args,
+          ...(third !== undefined && { sectionId: third }),
+          ...(flags.blocks && { blockCoverage: true }),
+        },
         ...flags2Parsed(flags),
       };
     }
