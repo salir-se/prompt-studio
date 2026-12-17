@@ -82,10 +82,18 @@ submits a form, starts a paid run or grants access to the project.
 
 ## Trace how a project loads documents
 
-Add an optional `contextGraph` to `.prompt-studio/project.json` and commit it with the project.
-Expand **Explorer → Context graph** to follow the declared connections. Each document button
-opens the existing file. Expanding the graph keeps the current draft and Graph selection.
+Open **Explorer → Design loading sequence** (or **Context graph** for an existing plan).
+Choose a prompt, skill or Markdown file as the first step. Use **Add step** to connect another
+file, then the up and down arrows to change the order. The × removes a step and leaves its
+file intact. **Add entry point** starts a separate sequence. Each file can appear once in the editor.
+
+**Save sequence** saves the plan in the project's working copy. Opening and closing the dialog
+keeps your document draft and Graph selection. Click a prompt or skill to open it.
 The graph describes the author's plan. It does not record runs, load files or change model input.
+
+To share a plan, commit the `contextGraph` in `.prompt-studio/project.json` with the project.
+Edit custom triggers, branching order and session rules in that file. The dialog displays these
+relationships and protects custom ordering from accidental edits.
 
 ```json
 {
@@ -99,7 +107,8 @@ The graph describes the author's plan. It does not record runs, load files or ch
 }
 ```
 
-Use document IDs for entry points and edge endpoints. Only `ordered` edges enforce precedence.
+Use document IDs for prompts and skills. For other Markdown files, use `file:` and the project-relative
+path, such as `file:docs/policy.md`. Only `ordered` edges enforce precedence.
 Use `peer` for related documents without an order and `host-only` for host processing outside the model.
 Delegation defaults to a fresh session. Other model edges default to the same session.
 Set `session` to `same` or `fresh` to override. The optional `source` names the origin of the relationship.

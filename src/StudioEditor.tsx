@@ -11,6 +11,7 @@ import { ProjectSaveStatus } from './components/ProjectSaveStatus';
 import { PromptExplorer } from './components/PromptExplorer';
 import { PromptOutline } from './components/PromptOutline';
 import { PromptWriter } from './components/PromptWriter';
+import { ContextExplorer } from './components/ContextExplorer';
 import { Sidebar } from './components/Sidebar';
 import { StatusBar } from './components/StatusBar';
 import { StudioEmptyState } from './components/StudioEmptyState';
@@ -80,6 +81,7 @@ function Editor({
   const { setErrorMessage } = banners;
   const [restoring, setRestoring] = useState<'document' | 'draft' | null>(initial ? 'document' : null);
   const [view, setView] = useState<'write' | 'graph'>(initial?.view ?? (project ? 'write' : 'graph'));
+  const [contextOpener, setContextOpener] = useState<HTMLButtonElement | null>(null);
   const explorer = useExplorerState();
   const writer = useRef<PromptComposerHandle>(null);
   const [newPromptOpen, setNewPromptOpen] = useState(false);
@@ -634,6 +636,20 @@ function Editor({
         />
 
         <div className="relative flex min-h-0 flex-1">
+          {contextOpener && project && (
+            <ContextExplorer
+              key={project.projectId}
+              project={project}
+              opener={contextOpener}
+              onClose={() => setContextOpener(null)}
+              onSave={(definitions) => workspace.draft({ definitions })}
+              catalog={allRoots}
+              selectedId={editor.selectedRootId}
+              onSelect={(root) => {
+                if (handleSelectRoot(root)) recordEditorEvent('document.opened', root.id);
+              }}
+            />
+          )}
           <PromptExplorer open={explorer.open} drawer={explorer.drawer} onClose={explorer.close}>
             <Sidebar
               outline={
@@ -668,6 +684,7 @@ function Editor({
                   />
                 )
               }
+              onOpenContext={setContextOpener}
               project={project}
               catalog={allRoots}
               selectedRootId={editor.selectedRootId}

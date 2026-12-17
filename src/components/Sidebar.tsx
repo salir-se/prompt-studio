@@ -12,7 +12,7 @@ import { useState } from 'react';
 import type { CatalogRoot, CatalogVariant, RootLoadability } from '../catalog/root-catalog';
 import type { WorkspaceProject } from '../prompt-repo/prompt-repo-client';
 import { documentPaths } from '../prompt-repo/document-paths';
-import { ContextExplorer } from './ContextExplorer';
+import { Workflow } from '@prompt-studio/ui/icons';
 import { cn } from './ui-classes';
 
 const STATUS_DOT_CLASSES: Record<CatalogRoot['status'], string> = {
@@ -53,6 +53,7 @@ function RootRowContent({ root, path }: { root: CatalogRoot; path?: string }): R
 }
 
 export interface SidebarProps {
+  onOpenContext?: (opener: HTMLButtonElement) => void;
   project?: WorkspaceProject | null;
   catalog: readonly CatalogRoot[];
   selectedRootId: string | null;
@@ -66,6 +67,7 @@ export interface SidebarProps {
 }
 
 export function Sidebar({
+  onOpenContext,
   project,
   catalog,
   selectedRootId,
@@ -126,14 +128,16 @@ export function Sidebar({
             className="h-9 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm"
           />
         </div>
-        {project?.definitions.contextGraph && (
-          <ContextExplorer
-            graph={project.definitions.contextGraph}
-            catalog={catalog}
-            documents={project.documents}
-            selectedId={selectedRootId}
-            onSelect={onSelectRoot}
-          />
+        {project && onOpenContext && (
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={(event) => onOpenContext(event.currentTarget)}
+            className="flex w-full items-center gap-2 border-b px-4 py-3 text-left text-xs font-medium hover:bg-muted"
+          >
+            <Workflow aria-hidden="true" className="size-4" />
+            {project.definitions.contextGraph ? 'Context graph' : 'Design loading sequence'}
+          </button>
         )}
         <div className="flex flex-col gap-4 p-3">
           {matching.length === 0 && catalog.length > 0 && (
