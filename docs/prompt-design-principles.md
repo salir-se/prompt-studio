@@ -345,8 +345,8 @@ Before handing a generated project to another person or tool:
 4. Verify valid and invalid JSON samples when structured contracts apply. Run edge cases and happy paths with
    the intended provider and mock tool data, then compare against a fixed baseline before shipping.
 5. Deliver the clean prompt Markdown with its `.design.json` sidecar, `.prompt-studio/project.json` and referenced skills together.
-   Studio test suites, results and run history stay local; project exports and pull requests do not carry them.
-   Record any evaluation evidence or reproducible test inputs separately when the receiving project needs them.
+   Studio keeps results and run history local. Share selected inputs and checks only after reviewing
+   the [suite export](user-guide.md#share-selected-suites-through-git) for sensitive data.
 
 For a connected editor, use [MCP tools](mcp.md) to read section IDs, edit individual sections, get/set designs,
 verify samples and run checks. Check changes follow the existing proposal flow: the agent proposes a check and

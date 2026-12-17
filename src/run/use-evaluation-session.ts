@@ -27,45 +27,48 @@ export function useEvaluationSession(scope: RunScope) {
   suiteState.current = { suite, savedSuite };
   const { projectId, promptPath } = scope;
   const dirty = JSON.stringify(suite) !== JSON.stringify(savedSuite);
-  const load = useCallback(async () => {
-    if (pending.current) return;
-    const request = ++generation.current;
-    setError(null);
-    try {
-      const [tests, history, tags] = await Promise.all([
-        studioJson<{ suites: EvalSuite[] }>(runQuery('/suites', { projectId, promptPath })),
-        studioJson<{ evaluations: Evaluation[] }>(runQuery('/evaluations', { projectId, promptPath })),
-        studioJson<{ versions: PromptCandidate[] }>(runQuery('/versions', { projectId, promptPath })),
-      ]);
-      if (request !== generation.current) return;
-      const recentSuite =
-        tests.suites.find((suite) => suite.id === linkedSuite) ??
-        tests.suites.find((suite) => suite.id === history.evaluations[0]?.suite.id) ??
-        tests.suites[0] ??
-        null;
-      setSuites(tests.suites);
-      const current = suiteState.current;
-      if (JSON.stringify(current.suite) === JSON.stringify(current.savedSuite)) {
-        const next = tests.suites.find((suite) => suite.id === current.suite?.id) ?? recentSuite;
-        setSuite(next);
-        setSavedSuite(next);
+  const load = useCallback(
+    async (preferredId?: string) => {
+      if (pending.current) return;
+      const request = ++generation.current;
+      setError(null);
+      try {
+        const [tests, history, tags] = await Promise.all([
+          studioJson<{ suites: EvalSuite[] }>(runQuery('/suites', { projectId, promptPath })),
+          studioJson<{ evaluations: Evaluation[] }>(runQuery('/evaluations', { projectId, promptPath })),
+          studioJson<{ versions: PromptCandidate[] }>(runQuery('/versions', { projectId, promptPath })),
+        ]);
+        if (request !== generation.current) return;
+        const recentSuite =
+          tests.suites.find((suite) => suite.id === linkedSuite) ??
+          tests.suites.find((suite) => suite.id === history.evaluations[0]?.suite.id) ??
+          tests.suites[0] ??
+          null;
+        setSuites(tests.suites);
+        const current = suiteState.current;
+        if (JSON.stringify(current.suite) === JSON.stringify(current.savedSuite)) {
+          const next = tests.suites.find((suite) => suite.id === (preferredId ?? current.suite?.id)) ?? recentSuite;
+          setSuite(next);
+          setSavedSuite(next);
+        }
+        setEvaluations(history.evaluations);
+        if (history.evaluations.some((evaluation) => evaluation.id === evaluationStart.current?.id)) {
+          evaluationStart.current = null;
+        }
+        setSelectedId((current) =>
+          history.evaluations.some((evaluation) => evaluation.id === current)
+            ? current
+            : (history.evaluations[0]?.id ?? null),
+        );
+        setVersions(tags.versions);
+      } catch (cause) {
+        if (request === generation.current) setError(runError(cause));
+      } finally {
+        if (request === generation.current) setLoading(false);
       }
-      setEvaluations(history.evaluations);
-      if (history.evaluations.some((evaluation) => evaluation.id === evaluationStart.current?.id)) {
-        evaluationStart.current = null;
-      }
-      setSelectedId((current) =>
-        history.evaluations.some((evaluation) => evaluation.id === current)
-          ? current
-          : (history.evaluations[0]?.id ?? null),
-      );
-      setVersions(tags.versions);
-    } catch (cause) {
-      if (request === generation.current) setError(runError(cause));
-    } finally {
-      if (request === generation.current) setLoading(false);
-    }
-  }, [projectId, promptPath, linkedSuite]);
+    },
+    [projectId, promptPath, linkedSuite],
+  );
   useEffect(() => {
     void load();
     // The rule flags generation counters; they are not DOM nodes, so reading .current at cleanup is intended.

@@ -97,6 +97,7 @@ export function StudioOverlays({
           hidden={panels.retainedEvaluation && activePanel !== 'evaluate'}
           initialTab={panels.retainedEvaluation ? verificationWorkspace.runTab : 'single'}
           onOpenEvaluations={activePanel === 'run' ? () => verificationWorkspace.openEvaluations() : undefined}
+          saveSuiteFile={(file) => workspace.draft({ documents: [file] })}
           project={workspace.project}
           promptPath={runDocument.path}
           source={runSource}

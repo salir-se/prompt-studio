@@ -13,6 +13,7 @@ import type { PromptCandidate, RunSetup } from './contracts';
 import type { EvaluationSession } from './use-evaluation-session';
 
 export function EvaluationWorkspace({
+  suiteTransfer,
   active = true,
   session,
   setup,
@@ -25,6 +26,7 @@ export function EvaluationWorkspace({
   onBeforeEvaluate,
   mcpServers,
 }: {
+  suiteTransfer?: ReactNode;
   active?: boolean;
   session: EvaluationSession;
   setup: RunSetup;
@@ -143,6 +145,7 @@ export function EvaluationWorkspace({
             servers={mcpServers}
             defaultTools={setup.tools}
           />
+          {suiteTransfer}
           <div className="space-y-2">
             <h4 className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
               Current execution setup

@@ -465,3 +465,84 @@ it.each([false, true])('keeps session results when persistence fails (terminal o
     writes.mockRestore();
   }
 });
+
+it('round trips a reviewed suite through Git with stable IDs, private results and a one-line check diff', async () => {
+  const f = await fixture();
+  const repo = f.repository;
+  const transfer = (action: string) =>
+    f.handle('/project-suites', 'POST', {
+      action,
+      projectId: repo.projectId,
+      revision: repo.revision,
+      promptPath: f.suite.promptPath,
+      suiteId: f.suite.id,
+    });
+  const preview = async () => (await transfer('preview'))!.body as { path: string; text: string; previous: unknown };
+  await f.save();
+  await f.handle('/evaluations', 'POST', f.request);
+  await f.finished();
+  const first = await preview();
+  expect(first.previous).toBeNull();
+  expect(await repo.allFiles()).not.toContain(first.path);
+  expect(JSON.parse(first.text)).toEqual({ format: 'prompt-studio-suite@1', suite: f.suite });
+  expect(first.text).not.toContain('A useful answer');
+  await repo.patch([{ path: first.path, text: first.text }]);
+  const firstCommit = await repo.commit('Share tests');
+  const readVersion = async (oid: string) =>
+    new TextDecoder().decode((await git.readBlob({ fs: repo.fs, dir: '/repo', oid, filepath: first.path })).blob);
+  expect(await readVersion(firstCommit)).toBe(first.text);
+  const updated = structuredClone(f.suite);
+  updated.cases[0].checks.contains = ['different'];
+  await f.handle('/suites', 'POST', { projectId: repo.projectId, revision: repo.revision, suite: updated });
+  const next = await preview();
+  expect(next.previous).toEqual(f.suite);
+  expect(next.path).toBe(first.path);
+  await repo.patch([{ path: next.path, text: next.text }]);
+  const head = await repo.commit('Update a check');
+  expect(await readVersion(head)).toBe(first.text.replace('"useful"', '"different"'));
+  // Check out the commit with a fresh project identity and no private store for that ID.
+  const copy = new MemoryRepository('Reviewer');
+  copy.vol.fromJSON(repo.vol.toJSON('/repo/.git', undefined, false, true));
+  await git.checkout({ fs: copy.fs, dir: '/repo', ref: 'main', force: true });
+  vi.mocked(f.engine.assertProject).mockResolvedValue(copy);
+  const input = { projectId: copy.projectId, revision: copy.revision, promptPath: updated.promptPath };
+  const list = async () =>
+    (await f.handle(
+      '/suites',
+      'GET',
+      undefined,
+      '?' + new URLSearchParams({ projectId: copy.projectId, promptPath: updated.promptPath }),
+    ))!.body;
+  expect((await f.handle('/project-suites', 'POST', { ...input, action: 'list' }))!.body).toEqual({
+    suites: [updated],
+    invalid: [],
+  });
+  expect(await list()).toEqual({ suites: [] });
+  const restore = () => f.handle('/project-suites', 'POST', { ...input, action: 'import', suiteId: updated.id });
+  await restore();
+  expect(await list()).toEqual({ suites: [updated] });
+  await f.handle('/suites', 'POST', { projectId: copy.projectId, revision: copy.revision, suite: f.suite });
+  await expect(restore()).rejects.toThrow('already uses this ID');
+  expect(await list()).toEqual({ suites: [f.suite] });
+});
+
+it('rejects private input fields, stale revisions and untrusted project data', async () => {
+  const f = await fixture();
+  const query = { ...f.identity, action: 'preview', promptPath: f.suite.promptPath, suiteId: f.suite.id };
+  await f.save();
+  const file = (await f.handle('/project-suites', 'POST', query))!.body as { path: string; text: string };
+  const bad = { ...f.suite, cases: [{ ...f.suite.cases[0], inputs: { api_key: 'private' } }] };
+  await f.handle('/suites', 'POST', { ...f.identity, suite: bad });
+  await expect(f.handle('/project-suites', 'POST', query)).rejects.toThrow('private inputs');
+  const modified = JSON.parse(file.text);
+  modified.suite.cases[0].tools = [];
+  await f.repository.patch([{ path: file.path, text: JSON.stringify(modified) }]);
+  await expect(f.handle('/project-suites', 'POST', query)).rejects.toThrow('Project changed');
+  const current = { ...query, revision: f.repository.revision };
+  expect((await f.handle('/project-suites', 'POST', { ...current, action: 'list' }))!.body).toEqual({
+    suites: [],
+    invalid: [file.path],
+  });
+  await expect(f.handle('/project-suites', 'POST', { ...current, action: 'import' })).rejects.toThrow('tool settings');
+  expect(f.engine.execute).not.toHaveBeenCalled();
+});

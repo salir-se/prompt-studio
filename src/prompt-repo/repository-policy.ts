@@ -59,6 +59,7 @@ export function writableProjectPath(file: string): boolean {
   return (
     safePath(file) &&
     (file === METADATA_PATH ||
+      /^\.prompt-studio\/suites\/(?:prompts\/[\w.-]+|skills\/[\w.-]+\/SKILL)\/[a-f0-9]{64}\.json$/.test(file) ||
       /^prompts\/[^/]+\.(?:md|design\.json)$/.test(file) ||
       /^skills\/[^/]+\/SKILL\.(?:md|design\.json)$/.test(file))
   );
