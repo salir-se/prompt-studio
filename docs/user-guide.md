@@ -206,7 +206,8 @@ expires. It is never included in project files, browser storage, recovery snapsh
 ## Files and recovery
 
 Explorer shows the filename below each document title. Search by title, filename, or path.
-In Write, Graph, or Design, choose **…** beside the title to open **Files on disk**.
+In **Write → Markdown**, open **…** beside Notes for **Files on disk**, **Workflow steps**
+(Alt+W), and **Line numbers**. In Graph and Design, **…** beside the title opens the file paths directly.
 Copy a project-relative path with forward slashes or Windows separators. When Studio runs
 locally with a local checkout, **Local checkout** lists the original files that exist on disk.
 Studio saves edits in a separate working copy.

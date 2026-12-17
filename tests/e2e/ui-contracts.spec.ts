@@ -181,7 +181,8 @@ test('line numbers wrap and scroll with Markdown, and persist without changing s
   await page.keyboard.press('Alt+1');
   await page.setViewportSize({ width: 375, height: 667 });
   const editor = page.getByRole('textbox', { name: 'Prompt markdown', exact: true });
-  await page.getByRole('button', { name: 'Line numbers', exact: true }).click();
+  await page.getByRole('button', { name: 'More writing tools' }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Line numbers' }).click();
   await expect(page.getByTestId('prompt-line-number')).toHaveCount(source.split('\n').length);
   const backdrop = page.getByTestId('highlighted-prompt-text-backdrop');
   expect(
@@ -211,7 +212,8 @@ test('line numbers wrap and scroll with Markdown, and persist without changing s
   await page.getByTestId('prompt-root-contracts').click();
   await page.keyboard.press('Alt+1');
   await expect(page.getByTestId('prompt-line-number')).toHaveCount(source.split('\n').length);
-  await page.getByRole('button', { name: 'Line numbers', exact: true }).click();
+  await page.getByRole('button', { name: 'More writing tools' }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Line numbers' }).click();
   await expect(page.getByTestId('prompt-line-number')).toHaveCount(0);
   await expect(editor).toHaveValue(source);
 });
@@ -220,7 +222,8 @@ test('#2512: completion follows the caret and Tab indentation preserves native U
   await page.keyboard.press('Alt+1');
   const editor = page.getByRole('textbox', { name: 'Prompt markdown', exact: true });
   const menu = page.getByRole('listbox', { name: 'Prompt suggestions' });
-  await page.getByRole('button', { name: 'Line numbers', exact: true }).click();
+  await page.getByRole('button', { name: 'More writing tools' }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Line numbers' }).click();
   const prefix = `<mission>\n<output>\n${'Keep the original instructions.\n'.repeat(12)}`;
   for (const width of [1440, 375]) {
     await page.setViewportSize({ width, height: width === 375 ? 667 : 900 });

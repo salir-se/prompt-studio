@@ -60,8 +60,12 @@ test('search and copy paths in a local project with duplicate titles and source 
     const paths = page.getByRole('button', { name: 'Files on disk' });
     const format = page.getByRole('combobox', { name: 'Path format' });
     await expect(format).toHaveCount(0);
-    await paths.click();
-    await expect(format).toBeVisible();
+    const more = page.getByRole('button', { name: 'More writing tools' });
+    await expect(paths).toHaveCount(0);
+    await more.click();
+    await expect(page.getByRole('menuitemcheckbox', { name: 'Line numbers' })).toBeVisible();
+    await page.getByRole('menuitem', { name: 'Files on disk' }).click();
+    await expect(format).toBeFocused();
     async function checkCopy(name: string, value: string) {
       await page.getByRole('button', { name: 'Copy ' + name + ' path', exact: true }).click();
       await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(value);
@@ -76,7 +80,13 @@ test('search and copy paths in a local project with duplicate titles and source 
     await expect(page.getByRole('button', { name: 'Copy Source 2 path' })).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(format).toHaveCount(0);
-    await expect(paths).toBeFocused();
+    await expect(more).toBeFocused();
+    await more.press('Enter');
+    await page.getByRole('menuitem', { name: 'Workflow steps' }).press('Enter');
+    await expect(page.getByText('Workflow instructions', { exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByText('Workflow instructions', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('textbox', { name: 'Prompt markdown' })).toBeFocused();
     await page.getByRole('button', { name: 'Graph', exact: true }).click();
     await expect(paths).toBeVisible();
     await page.getByRole('button', { name: 'Design', exact: true }).click();

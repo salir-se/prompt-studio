@@ -163,16 +163,25 @@ it('can restore labelled toolbars and retain both app preferences after reopenin
 it('toggles editor line numbers and retains the preference across app and Settings reopening', async () => {
   const app = workspace();
   const input = screen.getByRole('textbox', { name: 'Prompt markdown' });
-  const toggle = screen.getByRole('button', { name: 'Line numbers' });
-  expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  async function lineNumbers() {
+    const trigger = screen.getByRole('button', { name: 'More writing tools' });
+    trigger.focus();
+    fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
+    return screen.findByRole('menuitemcheckbox', { name: 'Line numbers' });
+  }
+  const toggle = await lineNumbers();
+  expect(toggle).not.toBeChecked();
   fireEvent.click(toggle);
-  expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await waitFor(() => expect(toggle).not.toBeInTheDocument());
   expect(screen.getByRole('textbox', { name: 'Prompt markdown' })).toBe(input);
   expect(screen.getAllByTestId('prompt-line-number')).toHaveLength(3);
   expect(localStorage.getItem('prompt-studio:line-numbers:v1')).toBe('true');
   app.unmount();
   workspace();
-  expect(screen.getByRole('button', { name: 'Line numbers' })).toHaveAttribute('aria-pressed', 'true');
+  const restored = await lineNumbers();
+  expect(restored).toBeChecked();
+  fireEvent.keyDown(restored, { key: 'Escape' });
+  await waitFor(() => expect(restored).not.toBeInTheDocument());
   await helpItem('App settings');
   fireEvent.click(await screen.findByRole('switch', { name: 'Editor line numbers' }));
   expect(localStorage.getItem('prompt-studio:line-numbers:v1')).toBe('false');

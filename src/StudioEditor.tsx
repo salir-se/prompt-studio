@@ -6,7 +6,7 @@ import { StudioOverlays } from './StudioOverlays';
 import { usePromptAdoption } from './adoption/use-prompt-adoption';
 import type { CatalogRoot, CatalogVariant } from './catalog/root-catalog';
 import { AppBanners } from './components/AppBanners';
-import { DocumentPaths } from './components/DocumentPaths';
+import { DocumentPathList, DocumentPaths } from './components/DocumentPaths';
 import { ProjectSaveStatus } from './components/ProjectSaveStatus';
 import { PromptExplorer } from './components/PromptExplorer';
 import { PromptOutline } from './components/PromptOutline';
@@ -547,6 +547,7 @@ function Editor({
         />
         <TopBar
           paths={
+            view === 'graph' &&
             project &&
             doc && <DocumentPaths key={`${project.projectId}/${doc.rootId}`} project={project} id={doc.rootId} />
           }
@@ -690,6 +691,7 @@ function Editor({
             )}
             {doc && view === 'write' && !selection.editingSection && !selection.editingRoot && (
               <PromptWriter
+                files={project && <DocumentPathList project={project} id={doc.rootId} />}
                 ref={writer}
                 key={writing.key}
                 sessionKey={documentSessionKey}
