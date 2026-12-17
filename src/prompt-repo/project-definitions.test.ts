@@ -3,6 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { emptyProjectDefinitions, validateProjectDefinitions } from './project-definitions';
 
 describe('project definitions', () => {
+  it('accepts only project-relative source paths', () => {
+    const project = emptyProjectDefinitions('Sources');
+    for (const file of ['../other', '/tmp/doc', 'C:/doc', 'scripts\\a', '.Git/config', 'a//b']) {
+      expect(() => validateProjectDefinitions({ ...project, documentSources: { router: [file] } })).toThrow();
+    }
+  });
+
   it('round trips authored variables and tool schemas, rejecting duplicates and secret samples atomically', () => {
     const project = {
       ...emptyProjectDefinitions('My project'),

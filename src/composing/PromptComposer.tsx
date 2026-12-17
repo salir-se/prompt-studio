@@ -8,7 +8,7 @@ import {
 import { Button } from '@prompt-studio/ui/button';
 import { Combobox, ComboboxInput, ComboboxItem, ComboboxList } from '@prompt-studio/ui/combobox';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@prompt-studio/ui/dialog';
-import { Highlighter, MessageSquareText, ListOrdered, ListTree, Plus, Workflow } from '@prompt-studio/ui/icons';
+import { Highlighter, MessageSquareText, ListOrdered, ListTree, Plus } from '@prompt-studio/ui/icons';
 import { Input } from '@prompt-studio/ui/input';
 import { Label } from '@prompt-studio/ui/label';
 import { Popover } from '@prompt-studio/ui/popover';
@@ -25,6 +25,7 @@ import { EditorContextMenu } from './EditorContextMenu';
 import { highlightTokens } from './highlights';
 import { applyNativeEdit } from './native-edit';
 import { AnnotatedSheet, type AnnotationProps, ReasoningDialog, ReasoningNotes } from './ReasoningNotes';
+import { WritingTools } from './WritingTools';
 import { useComposing } from './use-composing';
 
 const NO_NOTES: readonly PromptAnnotation[] = [];
@@ -125,6 +126,7 @@ export interface PromptComposerHandle {
 
 export function PromptComposer({
   sectionEditor,
+  files,
   sessionKey,
   annotationSessionKey = sessionKey,
   text,
@@ -136,6 +138,7 @@ export function PromptComposer({
   onChange,
   ref,
 }: AnnotationProps & {
+  files?: ReactNode;
   sectionEditor?: { ariaLabel: string; modeToggle: ReactNode };
   sessionKey?: string;
   annotationSessionKey?: string;
@@ -394,71 +397,18 @@ export function PromptComposer({
                 </Popover.Positioner>
               </Popover.Portal>
             </Popover.Root>
-            <Popover.Root open={composer.stepsOpen} onOpenChange={composer.setStepsOpen}>
-              <Popover.Trigger
-                render={
-                  <ToolbarButton
-                    type="button"
-                    variant="ghost"
-                    label="Workflow steps"
-                    icon={<Workflow className="size-4" />}
-                    shortcut="workflow"
-                  />
-                }
-              />
-              <Popover.Portal>
-                <Popover.Positioner align="start" sideOffset={6} className="z-52">
-                  <Popover.Popup
-                    className="studio rounded-lg border bg-popover p-4 text-popover-foreground shadow-lg max-h-[65dvh] w-[min(25rem,calc(100vw-2rem))] overflow-y-auto"
-                    finalFocus={() => composer.container.current?.querySelector('textarea') ?? false}
-                  >
-                    <h3 className="text-sm font-semibold">{composer.guide?.pattern.name ?? 'Workflow instructions'}</h3>
-                    <p className="my-2 text-xs text-muted-foreground">
-                      {composer.guide
-                        ? 'Add or open each step in your prompt. Your instructions are saved with the source; this does not run agents.'
-                        : 'Choose a built-in pattern in Design to get step guidance. For a custom workflow, add sections with your own step instructions.'}
-                    </p>
-                    <div className="space-y-1">
-                      {composer.guide?.steps.map((item) => {
-                        const exists = composer.sections.some((section) => section.tag === item.tag);
-                        return (
-                          <Button
-                            key={item.id}
-                            type="button"
-                            variant="ghost"
-                            className="h-auto w-full items-start justify-start whitespace-normal px-2 py-3 text-left"
-                            onClick={() => {
-                              composer.fillStep(item.id);
-                              composer.setStepsOpen(false);
-                            }}
-                          >
-                            <span>
-                              <span className="block font-medium">
-                                {item.title}{' '}
-                                <span className="font-normal text-muted-foreground">
-                                  · {exists ? 'Open instructions' : 'Add instructions'}
-                                </span>
-                              </span>
-                              <span className="mt-1 block text-xs font-normal text-muted-foreground">{item.hint}</span>
-                            </span>
-                          </Button>
-                        );
-                      })}
-                    </div>
-                  </Popover.Popup>
-                </Popover.Positioner>
-              </Popover.Portal>
-            </Popover.Root>
           </>
         )}
-        <ToolbarButton
-          type="button"
-          variant={lineNumbers ? 'secondary' : 'ghost'}
-          label="Line numbers"
-          icon={<ListOrdered className="size-4" />}
-          aria-pressed={lineNumbers}
-          onClick={() => setLineNumbers(!lineNumbers)}
-        />
+        {sectionEditor && (
+          <ToolbarButton
+            type="button"
+            variant={lineNumbers ? 'secondary' : 'ghost'}
+            label="Line numbers"
+            icon={<ListOrdered className="size-4" />}
+            aria-pressed={lineNumbers}
+            onClick={() => setLineNumbers(!lineNumbers)}
+          />
+        )}
         {(onAnnotationsChange || annotations.length > 0) && (
           <>
             <span className="mx-1 h-4 border-l" aria-hidden="true" />
@@ -510,6 +460,7 @@ export function PromptComposer({
             </Button>
           </>
         )}
+        {!sectionEditor && <WritingTools composer={composer} files={files} />}
         {sectionEditor?.modeToggle ?? (
           <span
             className="ml-auto hidden truncate text-xs text-muted-foreground lg:block"

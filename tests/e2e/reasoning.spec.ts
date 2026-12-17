@@ -37,7 +37,8 @@ test('reasoning notes survive project reload and stay outside prompt text', asyn
   await expect(editor).toHaveValue(text);
   const mark = page.locator('[data-highlight][data-highlight-color="amber"]');
   await expect(mark).toHaveText('only the supplied evidence');
-  await button('Line numbers').click();
+  await button('More writing tools').click();
+  await page.getByRole('menuitemcheckbox', { name: 'Line numbers' }).click();
   await expect(page.locator('[data-highlight-color="mint"][data-highlight]')).toHaveText('under 100 words');
   const box = (await mark.boundingBox())!;
   await page.mouse.move(box.x + 10, box.y + 6);

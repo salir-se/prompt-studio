@@ -242,8 +242,10 @@ export const WrappedLineNumbers: Story = {
     const canvas = within(canvasElement);
     const input = canvas.getByRole('textbox', { name: 'Prompt markdown' }) as HTMLTextAreaElement;
     const source = input.value;
-    await userEvent.click(canvas.getByRole('button', { name: 'Line numbers' }));
-    await expect(canvas.getByRole('button', { name: 'Line numbers' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(canvas.getByRole('button', { name: 'More writing tools' }));
+    await userEvent.click(
+      await within(canvasElement.ownerDocument.body).findByRole('menuitemcheckbox', { name: 'Line numbers' }),
+    );
     await expect(input).toHaveValue(source);
     const backdrop = canvas.getByTestId('highlighted-prompt-text-backdrop');
     const numbers = canvas.getAllByTestId('prompt-line-number');

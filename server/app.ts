@@ -222,6 +222,7 @@ export function createRequestHandler(
   };
   const handlePromptRepo = createPromptRepoHandler({
     runtime,
+    bindHost: config.host,
     workspaceDir: config.promptRepoDir ?? defaultPromptRepoDir(),
     studioToken: token,
     allowedOrigins: config.allowedOrigins,

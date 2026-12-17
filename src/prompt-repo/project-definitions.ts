@@ -1,5 +1,16 @@
 import { PROMPT_PLACEHOLDER_RE, type PromptDesign } from '@prompt-studio/prompts';
 import { type } from 'arktype';
+import { isInsidePromptRepo } from './layout';
+
+const sourceFile = type('string > 0').narrow(
+  (value) =>
+    isInsidePromptRepo(value) &&
+    !value.includes('\\') &&
+    !value.includes(':') &&
+    !value.includes('\0') &&
+    !value.toLowerCase().split('/').includes('.git'),
+);
+const documentSources = type({ '[string]': sourceFile.array() });
 
 export type ProjectVariable = PromptDesign['variables'][number];
 export type ProjectTool = LocalProjectTool | LinkedProjectTool;
@@ -18,6 +29,7 @@ export interface DocumentGroup {
   readonly documentIds: readonly string[];
 }
 export interface ProjectDefinitions {
+  readonly documentSources?: Readonly<Record<string, readonly string[]>>;
   readonly format: 'prompt-studio-project@1';
   readonly name: string;
   readonly variables: readonly ProjectVariable[];
@@ -46,6 +58,7 @@ const linkedTool = type({
   '+': 'reject',
 });
 const project = type({
+  'documentSources?': documentSources,
   format: "'prompt-studio-project@1'",
   name: 'string > 0',
   variables: variable.array(),

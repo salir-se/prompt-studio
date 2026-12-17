@@ -15,6 +15,7 @@ import {
   readProjectFile,
 } from '../src/prompt-repo/project-files';
 import { workspaceFiles } from '../src/prompt-repo/workspace-document';
+import { localSourcePaths } from './source-paths';
 import { publishGithubProject } from './github-publish';
 import { createProjectTag, parseProjectTag } from './project-tags';
 
@@ -71,6 +72,7 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
 class StaleProject extends Error {}
 export function createPromptRepoHandler(options: {
   runtime: PromptRepoRuntime;
+  bindHost?: string;
   workspaceDir: string;
   studioToken: string;
   allowedOrigins: readonly string[];
@@ -154,12 +156,17 @@ export function createPromptRepoHandler(options: {
             });
             return;
           }
-          if (['/export', '/history', '/file'].includes(operation)) {
+          if (['/export', '/history', '/file', '/source-paths'].includes(operation)) {
             const projectId = url.searchParams.get('projectId');
             const revision = url.searchParams.get('revision');
             if (!projectId || revision === null || !/^\d+$/.test(revision) || !Number.isSafeInteger(Number(revision)))
               throw new Error('Supply the project and saved revision.');
             const requested = checkIdentity({ projectId, revision: Number(revision) }, true);
+            if (operation === '/source-paths') {
+              const paths = await localSourcePaths(requested, url.searchParams.get('id'), req, options.bindHost);
+              sendJson(res, 200, { ok: true, paths });
+              return;
+            }
             sendJson(
               res,
               200,

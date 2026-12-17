@@ -2,13 +2,14 @@ import { MarkdownWithMermaid } from '@prompt-studio/prompt-graph-ui';
 import { Button } from '@prompt-studio/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@prompt-studio/ui/tabs';
 import { TimelineScrollRegion } from '@prompt-studio/ui/timeline-scroll-region';
-import { type Ref, useImperativeHandle, useRef, useState } from 'react';
+import { type ReactNode, type Ref, useImperativeHandle, useRef, useState } from 'react';
 import { PromptComposer, type PromptComposerHandle } from '../composing/PromptComposer';
 import type { AnnotationProps } from '../composing/ReasoningNotes';
 import { useInitialLink, useLinkParam } from '../hooks/studio-links';
 import { ShortcutControl } from '../shortcuts/ShortcutControl';
 
 export interface PromptWriterProps extends AnnotationProps {
+  files?: ReactNode;
   sessionKey?: string;
   ref?: Ref<PromptComposerHandle>;
   text: string;
@@ -24,6 +25,7 @@ export interface PromptWriterProps extends AnnotationProps {
 }
 
 export function PromptWriter({
+  files,
   sessionKey,
   text,
   dirty,
@@ -109,6 +111,7 @@ export function PromptWriter({
           className={preview ? 'hidden' : 'flex min-h-0 flex-1 flex-col overflow-hidden'}
         >
           <PromptComposer
+            files={files}
             ref={composer}
             sessionKey={sessionKey}
             text={text}

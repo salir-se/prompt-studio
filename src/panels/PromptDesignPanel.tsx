@@ -20,6 +20,7 @@ const FIELD = 'w-full rounded-md border border-input bg-background px-2 py-1.5 t
 const JSON_FIELD = `${FIELD} min-h-28 font-mono`;
 
 export interface PromptDesignPanelProps {
+  paths?: React.ReactNode;
   design: PromptDesign;
   text: string;
   sectionId?: string;
@@ -33,6 +34,7 @@ function pretty(value: unknown): string {
 }
 
 export function PromptDesignPanel({
+  paths,
   design,
   text,
   sectionId,
@@ -283,8 +285,13 @@ export function PromptDesignPanel({
       className="fixed inset-y-0 right-0 z-40 flex w-full flex-col border-l border-border bg-card shadow-xl sm:w-[min(680px,calc(100vw-3rem))]"
     >
       <header className="flex shrink-0 items-start justify-between gap-4 border-b border-border px-6 py-5">
-        <div>
-          <h2 className="text-xl font-semibold tracking-tight">{sectionId ? 'Sub-prompt design' : 'Prompt design'}</h2>
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h2 className="text-xl font-semibold tracking-tight">
+              {sectionId ? 'Sub-prompt design' : 'Prompt design'}
+            </h2>
+            {paths}
+          </div>
           {sectionId && <p className="font-mono text-[11px] text-muted-foreground">{sectionId}</p>}
           <p className="mt-1 text-xs text-muted-foreground">
             {sectionId ? 'Selected section' : 'Whole prompt'} · Input → workflow → output

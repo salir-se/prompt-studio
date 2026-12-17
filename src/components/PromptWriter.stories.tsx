@@ -102,7 +102,10 @@ export const DraftSectionJump: Story = {
 export const WorkflowInstructions: Story = {
   args: { workflow: WORKFLOW_PATTERNS.find((pattern) => pattern.id === 'parallel')!.graph },
   play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Workflow steps' }));
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'More writing tools' }));
+    await userEvent.click(
+      await within(canvasElement.ownerDocument.body).findByRole('menuitem', { name: 'Workflow steps' }),
+    );
   },
 };
 export const CustomWorkflow: Story = {
@@ -147,7 +150,10 @@ export const WorkflowJumpRevealsOffscreenSource: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     const editor = canvas.getByRole('textbox', { name: 'Prompt markdown' }) as HTMLTextAreaElement;
-    await userEvent.click(canvas.getByRole('button', { name: 'Workflow steps' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'More writing tools' }));
+    await userEvent.click(
+      await within(canvasElement.ownerDocument.body).findByRole('menuitem', { name: 'Workflow steps' }),
+    );
     await userEvent.click(
       within(canvasElement.ownerDocument.body).getByRole('button', { name: /^Draft · Open instructions/ }),
     );
