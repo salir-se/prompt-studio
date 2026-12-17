@@ -55,3 +55,14 @@ it('accepts a reference without a schema and rejects mixed definitions or embedd
   expect(() => validate({ name, mcp: { ...mcp, apiKey: 'example' } })).toThrow();
   expect(() => validate({ name, mcp: { ...mcp, toolName: ' ' } })).toThrow();
 });
+
+it('accepts ordered mixed document groups and rejects ambiguous membership', () => {
+  const base = emptyProjectDefinitions('Grouped');
+  const group = { label: 'Start', description: 'Read first', documentIds: ['system', 'discover'] };
+  const validate = (...documentGroups: unknown[]) => validateProjectDefinitions({ ...base, documentGroups });
+  expect(validate(group).documentGroups).toEqual([group]);
+  expect(() => validate(group, { label: 'Later', documentIds: ['system'] })).toThrow(/Duplicate document/);
+  expect(() => validate({ ...group, label: '  ' })).toThrow(/label/);
+  expect(() => validate(group, { ...group, documentIds: [] })).toThrow(/label/);
+  expect(() => validate({ ...group, documentIds: ['../file'] })).toThrow();
+});

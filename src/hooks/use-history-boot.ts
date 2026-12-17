@@ -60,6 +60,28 @@ function collectShippedTexts(roots: readonly CatalogRoot[]): Map<string, string>
   return texts;
 }
 
+function orderWorkspaceRoots(roots: CatalogRoot[], groups: WorkspaceProject['definitions']['documentGroups']) {
+  if (!groups?.length) return roots;
+  const remaining = new Map(roots.map((root) => [root.id, root]));
+  const ordered: CatalogRoot[] = [];
+  for (const { label, description, documentIds } of groups) {
+    const documentGroup = { label, description };
+    for (const id of documentIds) {
+      const root = remaining.get(id);
+      if (!root) continue;
+      ordered.push({ ...root, documentGroup });
+      remaining.delete(id);
+    }
+  }
+  // Keep the unlisted tail in Explorer order in both the editor and listDocuments.
+  const unlisted = [...remaining.values()];
+  return [
+    ...ordered,
+    ...unlisted.filter((root) => root.group !== 'skills'),
+    ...unlisted.filter((root) => root.group === 'skills'),
+  ];
+}
+
 export interface HistoryBootDeps {
   workspace?: WorkspaceProject;
   configuration?: string;
@@ -112,7 +134,7 @@ export function useHistoryBoot({
     const roots = authoredRoots.map((root): CatalogRoot =>
       workspaceSkills.has(root.id) ? { ...root, group: 'skills' } : root,
     );
-    return [...catalog, ...skillRoots, ...roots];
+    return [...catalog, ...skillRoots, ...orderWorkspaceRoots(roots, workspace?.definitions.documentGroups)];
   }, [catalog, skillRoots, authoredRoots, workspace]);
 
   /** See {@link collectShippedTexts}. */

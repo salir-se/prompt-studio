@@ -35,6 +35,7 @@ function RootRowContent({ root }: { root: CatalogRoot }): React.JSX.Element {
         </span>
       </span>
       <span className="shrink-0 text-xs">
+        {root.documentGroup && (root.group === 'skills' ? 'Skill · ' : 'Prompt · ')}
         {root.toolNames.length} tool{root.toolNames.length === 1 ? '' : 's'}
       </span>
     </>
@@ -67,10 +68,20 @@ export function Sidebar({
   const matching = catalog.filter((root) =>
     `${root.title} ${root.id}`.toLowerCase().includes(query.trim().toLowerCase()),
   );
-  const prompts = matching.filter((root) => root.group !== 'skills');
-  const groups: Array<{ label: string; roots: CatalogRoot[] }> = [
+  const custom = new Map<string, { label: string; description?: string; roots: CatalogRoot[] }>();
+  for (const root of matching) {
+    if (!root.documentGroup) continue;
+    const { label, description } = root.documentGroup;
+    const group = custom.get(label) ?? { label, description, roots: [] };
+    group.roots.push(root);
+    custom.set(label, group);
+  }
+  const remaining = matching.filter((root) => !root.documentGroup);
+  const prompts = remaining.filter((root) => root.group !== 'skills');
+  const groups: Array<{ label: string; description?: string; roots: CatalogRoot[] }> = [
+    ...custom.values(),
     { label: 'Prompts', roots: prompts.filter((root) => root.loadability === 'constant') },
-    { label: 'Skills', roots: matching.filter((root) => root.group === 'skills') },
+    { label: 'Skills', roots: remaining.filter((root) => root.group === 'skills') },
     { label: 'Variants', roots: prompts.filter((root) => root.loadability === 'resolver-variants') },
     {
       label: 'Unavailable',
@@ -123,10 +134,16 @@ export function Sidebar({
           {groups.map(
             (group) =>
               group.roots.length > 0 && (
-                <section key={group.label} aria-label={group.label}>
-                  <div className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                <section
+                  key={(group.roots[0].documentGroup ? 'custom:' : 'default:') + group.label}
+                  aria-label={group.label}
+                >
+                  <div className="break-words px-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                     {group.label}
                   </div>
+                  {group.description && (
+                    <p className="mb-1 break-words px-2 text-xs text-muted-foreground">{group.description}</p>
+                  )}
                   <div className="flex flex-col gap-0.5">
                     {group.roots.map((root) => {
                       const unreadable = root.loadability === 'inline' || root.loadability === 'external';
