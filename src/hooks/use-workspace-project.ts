@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { RefreshRequest, RefreshReport } from '../prompt-repo/refresh-types';
 import { type ProjectDefinitions, validateProjectDefinitions } from '../prompt-repo/project-definitions';
 import type { WorkspaceFile } from '../prompt-repo/workspace-document';
 import {
@@ -289,6 +290,20 @@ export function useWorkspaceProject() {
       recovery.current.revision = current.current.revision;
     });
   }
+  async function refresh(input: RefreshRequest, draft?: { id: string; text: string }) {
+    return exclusive(async () => {
+      if (!current.current) throw new Error('Open a project first.');
+      const { projectId, revision } = current.current;
+      const body = { ...input, projectId, revision, draft };
+      if (input.action === 'preview') return (await projectCommand<{ report: RefreshReport }>('refresh', body)).report;
+      if (draft) throw new Error('Apply or discard the editor draft, then preview again.');
+      const next = await projectCommand('refresh', body);
+      accept(next);
+      recovery.current.revision = next.revision;
+      setGeneration((value) => value + 1);
+      return { projectId, revision: next.revision, history: next.refresh?.history };
+    });
+  }
   async function restore(path: string, commit: string): Promise<void> {
     await exclusive(async () => {
       if (!current.current) throw new Error('Open a project first.');
@@ -337,6 +352,7 @@ export function useWorkspaceProject() {
     retry,
     keepSavedVersion,
     reopenOriginalProject,
+    refresh,
     switchProject,
     save,
     restore,
@@ -346,8 +362,6 @@ export function useWorkspaceProject() {
   };
 }
 type Controller = ReturnType<typeof useWorkspaceProject>;
-export type WorkspaceProjectController = Omit<
-  Controller,
-  'recoveryBackups' | 'recoverBackup' | 'removeRecoveryBackup'
-> &
-  Partial<Pick<Controller, 'recoveryBackups' | 'recoverBackup' | 'removeRecoveryBackup'>>;
+type OptionalFeatures = 'refresh' | 'recoveryBackups' | 'recoverBackup' | 'removeRecoveryBackup';
+export type WorkspaceProjectController = Omit<Controller, OptionalFeatures> &
+  Partial<Pick<Controller, OptionalFeatures>>;

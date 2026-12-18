@@ -323,6 +323,11 @@ function Editor({
     activeProjectId: history?.activeProjectId ?? null,
     provider: history?.provider ?? null,
     activeView: view,
+    refreshProject: async (input) => {
+      if (!workspace.refresh) throw new Error('Open a local project first.');
+      if (input.action !== 'preview') requireIdleEditor();
+      return workspace.refresh(input, writing.dirty && doc ? { id: doc.rootId, text: writing.text } : undefined);
+    },
     editorDraft: writing,
     restoringDraft: () => writing.restoring || !!writer.current?.restoringAnnotation?.(),
     saveAnnotations:

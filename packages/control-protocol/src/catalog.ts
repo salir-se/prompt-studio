@@ -80,6 +80,43 @@ function command(
 }
 
 export const COMMAND_CATALOG: readonly CommandDescriptor[] = [
+  command(
+    'refreshProject',
+    'Preview committed source changes, apply explicit document decisions, or roll back the latest refresh.',
+    'project',
+    {
+      type: 'object',
+      additionalProperties: false,
+      required: ['action'],
+      properties: {
+        action: { type: 'string', enum: ['preview', 'apply', 'rollback'] },
+        prefix: { type: 'string', minLength: 1, description: 'Mapped checkout prefix. Omit for the project checkout.' },
+        previous: {
+          type: 'string',
+          minLength: 40,
+          description: 'Previous source commit. Required on the first mapped refresh.',
+        },
+        token: {
+          type: 'string',
+          minLength: 64,
+          description: 'Review token from preview. Required for apply or rollback.',
+        },
+        decisions: {
+          type: 'array',
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['source', 'choice'],
+            properties: {
+              source: { type: 'string', minLength: 1 },
+              choice: { type: 'string', enum: ['keep', 'source', 'manual', 'remove'] },
+              text: { type: 'string' },
+            },
+          },
+        },
+      },
+    },
+  ),
   command('listDocuments', 'List every prompt and skill in the open project.', 'none', none),
   command('readEditorResource', 'Read one live editor resource from the target tab.', 'none', {
     ...none,

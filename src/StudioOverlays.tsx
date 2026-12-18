@@ -110,6 +110,7 @@ export function StudioOverlays({
       )}
       {activePanel === 'prompts' && (
         <PromptRepoPanel
+          draft={runDraft && doc ? { id: doc.rootId, text: runSource } : undefined}
           workspace={workspace}
           onClose={closePanel}
           section={projectSection}

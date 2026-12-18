@@ -51,6 +51,7 @@ export interface RepositoryData {
   remote?: string;
   sourcePath?: string;
   localSourceRoots?: Record<string, string>;
+  refreshHistory?: import('./refresh-types').RefreshEntry[];
   baseCommit?: string;
   publication?: Publication;
   files: Record<string, string>;

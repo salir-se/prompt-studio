@@ -31,7 +31,7 @@ export function linkOptions(design: PromptDesign, sectionId: string | null) {
   return { criteria, checks };
 }
 
-function passages(design: PromptDesign, text: string) {
+export function passages(design: Pick<PromptDesign, 'id' | 'tools'>, text: string, includeSectionPath = false) {
   const tree = parsePromptTree({ key: design.id, text, toolNames: design.tools });
   // Mask delimiters without shifting the UTF-16 offsets used by the annotation editor.
   const blank = (source: string) => source.replace(/[^\r\n]/g, ' ');
@@ -39,8 +39,15 @@ function passages(design: PromptDesign, text: string) {
     .replace(/^\uFEFF?---[ \t]*\r?\n[\s\S]*?\n---[ \t]*(?=\r?\n|$)/, blank)
     .replace(/^[ \t]*<\/?[\w.-]+>[ \t]*(?=\r?$)/gm, blank);
   const doc = fromMarkdown(markdown, { extensions: [gfmTable()], mdastExtensions: [gfmTableFromMarkdown()] });
-  const result: { start: number; end: number; line: number; text: string; kind: string; sectionId: string | null }[] =
-    [];
+  const result: {
+    start: number;
+    end: number;
+    line: number;
+    text: string;
+    kind: string;
+    sectionId: string | null;
+    sectionPath?: string[];
+  }[] = [];
   // Adjacent label sections can share one Markdown paragraph. Keep their
   // boundaries in source coordinates, including when nested in an XML tag.
   const labels = new Set<number>();
@@ -80,10 +87,12 @@ function passages(design: PromptDesign, text: string) {
   }
   function append(start: number, end: number, line: number, kind: string) {
     let section: PromptTreeNode | undefined;
+    const sectionPath: string[] = [];
     let children = tree.children;
     while (true) {
       const match = children.find((child) => child.range.start <= start && child.range.end >= end);
       if (!match) break;
+      if (includeSectionPath) sectionPath.push(match.title);
       section = match;
       children = match.children;
     }
@@ -93,6 +102,7 @@ function passages(design: PromptDesign, text: string) {
       line,
       text: text.slice(start, end),
       kind,
+      ...(includeSectionPath ? { sectionPath } : {}),
       sectionId: section ? promptSectionId(design.id, section) : null,
     });
   }

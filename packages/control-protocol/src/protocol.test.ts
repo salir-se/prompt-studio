@@ -91,6 +91,7 @@ describe('validateParams', () => {
     expect(new Set(names).size).toBe(names.length);
     expect(names).toEqual(
       expect.arrayContaining([
+        'refreshProject',
         'listDocuments',
         'readEditorResource',
         'editDocument',
@@ -122,7 +123,7 @@ describe('validateParams', () => {
         'compareVersions',
       ]),
     );
-    expect(names).toHaveLength(36);
+    expect(names).toHaveLength(37);
     for (const command of COMMAND_CATALOG) {
       expect(command).toMatchObject({
         executor: 'browser',

@@ -75,6 +75,7 @@ The catalog holds these commands. Every one runs in a tab, through the same func
 
 | Group | Commands |
 |---|---|
+| Project refresh | [`refreshProject`](#review-a-source-refresh) with `preview`, `apply` or `rollback` |
 | Documents | `listDocuments`, `openDocument`, `readDocument`, `editDocument`, `resetDocument`, `history` |
 | Configurations | `listConfigurations`, `createConfiguration`, `switchConfiguration` |
 | Sections of the open document | `listSections`, `readSection`, `editSection` (own body only), `insertSection` (`position`: `after` or `firstChild`), `moveSection` (`direction`: `up` or `down`), `removeSection` |
@@ -215,6 +216,28 @@ gateway with a scripted tab, or unit tests. Requirement summaries are Prompt Stu
 | `committed` and `rendered` completion levels | Not yet implemented |
 | Gateway-executed commands (no tab needed) | Not yet implemented |
 | Idempotent replay of a finished `commandId` | Not yet implemented (only in-flight duplicates are refused) |
+
+## Review a source refresh
+
+Open the local project in a ready Studio tab. The CLI uses the same [review workflow](user-guide.md#review-external-prompt-changes) as the editor.
+
+```sh
+bun run ps call refreshProject --params '{"action":"preview"}' --json
+```
+
+Read the returned `previous` and `incoming` commits, `revision`, `documents`, `dependencies` and `unmatched` paths. The report contains prompt text, including an open private draft. Keep it local. Finish that draft before applying. For a mapped source, pass `prefix` and the previous commit as `previous` on both preview and apply. Use the same options and the returned review token.
+
+For a preview with one changed prompt, replace `REVIEW_TOKEN` below with the returned `token`. Supply exactly one decision per reported document, using its full `source` path. Choose `keep`, `source`, `manual` with a `text` field, or `remove` for a deleted file.
+
+```sh
+bun run ps call refreshProject --params '{"action":"apply","token":"REVIEW_TOKEN","decisions":[{"source":"prompts/hello.md","choice":"source"}]}' --json
+```
+
+A stale token fails without changing the project. To undo the latest refresh before further edits, reuse its token.
+
+```sh
+bun run ps call refreshProject --params '{"action":"rollback","token":"REVIEW_TOKEN"}' --json
+```
 
 ## Save a suite
 

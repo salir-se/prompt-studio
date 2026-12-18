@@ -9,6 +9,7 @@ import type { WorkspaceProjectController } from '../hooks/use-workspace-project'
 import { GithubConnection } from './GithubConnection';
 import { ProjectArchivePreview } from './ProjectArchivePreview';
 import { CurrentProjectSummary, ProjectWelcome } from './ProjectIdentity';
+import { ProjectRefresh } from './ProjectRefresh';
 import { ProjectRecovery } from './ProjectRecovery';
 import { downloadProjectJson } from './project-download';
 import { listRecentProjects, type RecentProject, recentLimit } from './recent-projects';
@@ -17,6 +18,7 @@ import { listPromptVersions, type ProjectArchive } from './prompt-repo-client';
 export type ProjectSection = 'project' | 'versions' | 'share';
 
 export interface PromptRepoPanelProps {
+  readonly draft?: { id: string; text: string };
   readonly section?: ProjectSection;
   readonly onSectionChange?: (section: ProjectSection) => void;
   readonly onSaveVersion?: () => void;
@@ -33,6 +35,7 @@ export { downloadProjectJson } from './project-download';
 export function PromptRepoPanel({
   onClose,
   workspace,
+  draft,
   presentation = 'drawer',
   section,
   onSectionChange,
@@ -196,6 +199,15 @@ export function PromptRepoPanel({
             )}
           </TabsList>
           <TabsContent value="project" className="space-y-5" aria-label="Open or create project">
+            {workspace.project?.refresh && (
+              <ProjectRefresh
+                key={workspace.project.projectId}
+                workspace={workspace}
+                draft={draft}
+                busy={busy}
+                run={run}
+              />
+            )}
             {recent.length > 0 && (
               <div className="space-y-2">
                 <section aria-label="Recent projects" className="grid gap-1">
