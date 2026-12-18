@@ -87,6 +87,10 @@ Choose a prompt, skill or Markdown file as the first step. Use **Add step** to c
 file, then the up and down arrows to change the order. The × removes a step and leaves its
 file intact. **Add entry point** starts a separate sequence. Each file can appear once in the editor.
 
+With several sequences, **Overview** shows them all. Choose one from the sequence list to
+**Focus** on its steps and relationships. File effect counts and filters follow the visible
+sequence. Switch back to **Overview** to compare paths. Changing views keeps your edits.
+
 **Save sequence** saves the plan in the project's working copy. Opening and closing the dialog
 keeps your document draft and Graph selection. Click a prompt or skill to open it.
 The graph describes the author's plan. It does not record runs, load files or change model input.

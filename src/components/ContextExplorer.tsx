@@ -64,6 +64,7 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
   const [initial] = useState(current);
   const [graph, setGraph] = useState(initial);
   const [editing, setEditing] = useState<{ steps: string[]; id?: string }>();
+  const [focus, setFocus] = useState<string>();
   const [scope, setScope] = useState('All');
   const [saving, setSaving] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
@@ -81,12 +82,20 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
   const files = contextFiles(project.documents, project.files);
   const { entries, paths, outgoing, issues } = contextMap(graph, files);
   const sequences = loadingSequences(graph);
+  const focused = sequences.find(([first]) => first === focus);
+  function showSequence(id?: string) {
+    setFocus(id);
+    setScope('All');
+  }
   const used = new Set([...graph.entryPoints, ...graph.edges.flatMap((edge) => [edge.from, edge.to])]);
   const localFiles = new Set([...(project.files ?? []), ...project.documents.map((doc) => doc.path)]);
   const effects = graph.effects ?? {};
   const effectPaths = new Set(Object.values(effects).map((effect) => effect.path));
   const verified = useVerifiedSources(project, effectPaths);
-  const effectIds = [...new Set([...sequences.flat(), ...used])].filter((id) => Object.hasOwn(effects, id));
+  const visibleIds = focused
+    ? [...focused, ...focused.flatMap((id) => (outgoing.get(id) ?? []).map((edge) => edge.to))]
+    : [...sequences.flat(), ...used];
+  const effectIds = [...new Set(visibleIds)].filter((id) => Object.hasOwn(effects, id));
   const filtered = effectIds.filter((id) => effectScope(effects[id]) === scope);
   const available = files.filter((item) => !used.has(item.id));
   const candidates = claudeCandidates(
@@ -126,6 +135,7 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
   }
   function change(previous: string[], steps: string[]) {
     setBeforeSuggestions(undefined);
+    if (focused && (previous[0] === focused[0] || !previous.length)) showSequence(steps[0]);
     setGraph(replaceSequence(graph, previous, steps));
     setError('');
   }
@@ -155,7 +165,7 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
         value=""
         aria-label={label}
         disabled={busy}
-        className="max-w-full cursor-pointer rounded-lg border border-dashed border-current/40 bg-card px-3 py-2 text-sm font-medium disabled:opacity-60"
+        className="min-w-0 max-w-full cursor-pointer truncate rounded-lg border border-dashed border-current/40 bg-card px-3 py-2 text-sm font-medium disabled:opacity-60"
         onChange={(event) => {
           if (event.target.value === ':effect') setEditing({ steps });
           else change(steps, [...steps, event.target.value]);
@@ -226,7 +236,7 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
             opener.focus();
           }
         }}
-        className="studio flex h-[82dvh] flex-col gap-0 overflow-hidden p-0 sm:w-[min(60rem,94vw)] sm:max-w-none sm:p-0"
+        className="studio flex h-[82dvh] flex-col gap-0 overflow-y-auto p-0 sm:w-[min(60rem,94vw)] sm:max-w-none sm:p-0"
       >
         <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-card py-4 pr-14 pl-5">
           <div className="min-w-0">
@@ -235,14 +245,14 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
               Loading plan · {project.name}
             </DialogDescription>
           </div>
-          <div className="flex max-w-full flex-wrap gap-2">
+          <div className="flex min-w-0 max-w-full items-center gap-2">
             {scope === 'All' && sequences.length > 0 && picker([], 'Add entry point')}
             <Button type="button" disabled={!dirty || busy || !!issues.length} onClick={() => void save()}>
               {saving ? 'Saving…' : 'Save sequence'}
             </Button>
           </div>
         </header>
-        <details className="max-h-[35%] shrink-0 overflow-auto border-b bg-card px-5 py-2 text-xs">
+        <details className="max-h-[30%] shrink-0 overflow-auto border-b bg-card px-5 py-2 text-xs">
           <summary className="cursor-pointer font-medium">
             You design the loading order. Save updates Studio’s working copy only.
           </summary>
@@ -264,12 +274,58 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
             onClose={() => setEditing(undefined)}
             onSave={(effect) => {
               setBeforeSuggestions(undefined);
-              setGraph(saveEffect(graph, editing.steps, effect, editing.id));
+              const next = saveEffect(graph, editing.steps, effect, editing.id);
+              if (focused && !editing.id && !editing.steps.length) showSequence(next.entryPoints.at(-1));
+              setGraph(next);
               setEditing(undefined);
               setScope('All');
               setError('');
             }}
           />
+        )}
+        {sequences.length > 1 && (
+          <div className="flex flex-wrap items-center gap-2 border-b bg-card px-4 py-2 text-xs">
+            <div className="flex rounded-lg bg-muted p-1" role="group" aria-label="Sequence view">
+              <button
+                type="button"
+                aria-pressed={!focused}
+                className="rounded-md px-3 py-1.5 font-medium aria-pressed:bg-card aria-pressed:shadow-sm"
+                onClick={() => showSequence()}
+              >
+                Overview
+              </button>
+              <button
+                type="button"
+                aria-pressed={!!focused}
+                className="rounded-md px-3 py-1.5 font-medium aria-pressed:bg-card aria-pressed:shadow-sm"
+                onClick={() =>
+                  showSequence(
+                    focused?.[0] ??
+                      sequences.find((steps) => selectedId && steps.includes(selectedId))?.[0] ??
+                      sequences[0][0],
+                  )
+                }
+              >
+                Focus
+              </button>
+            </div>
+            <select
+              className="min-w-0 max-w-full flex-1 basis-36 cursor-pointer truncate rounded-lg border bg-card px-2 py-1.5 sm:max-w-sm"
+              aria-label="Focus on sequence"
+              value={focused?.[0] ?? ''}
+              onChange={(event) => showSequence(event.target.value)}
+            >
+              <option value="" disabled>
+                Choose a sequence ({sequences.length})
+              </option>
+              {sequences.map(([id], index) => (
+                <option key={id} value={id}>
+                  {index + 1}. {title(id)}
+                  {!Object.hasOwn(effects, id) && paths.has(id) ? ' · ' + paths.get(id) : ''}
+                </option>
+              ))}
+            </select>
+          </div>
         )}
         {effectIds.length > 0 && (
           <div
@@ -328,7 +384,8 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
           </ul>
         )}
         <div
-          className="min-h-0 flex-1 overflow-auto bg-muted/25 p-4 sm:p-8"
+          key={focused?.[0]}
+          className="min-h-40 flex-1 overflow-auto bg-muted/25 p-4 sm:p-8"
           style={{
             backgroundImage: 'radial-gradient(var(--studio-grid) 1px, transparent 1px)',
             backgroundSize: '16px 16px',
@@ -355,7 +412,7 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
             </div>
           )}
           <div className="mx-auto flex w-fit max-w-full flex-wrap items-start justify-center gap-8">
-            {(scope === 'All' ? sequences : []).map((steps) => {
+            {(scope === 'All' ? (focused ? [focused] : sequences) : []).map((steps) => {
               const isEntry = entries.has(steps[0]);
               const editable = canEditSequence(graph, steps);
               const move = (index: number, delta: number) => {
