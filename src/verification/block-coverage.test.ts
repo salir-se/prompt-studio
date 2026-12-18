@@ -112,3 +112,43 @@ it('reports detached notes, missing annotations and incompatible spans without g
   expect(blockCoverage({ ...linked, annotations: [spanning] }, source).detached).toHaveLength(1);
   expect(() => parsePromptDesign(JSON.stringify({ ...linked, blockLinks: [link, link] }))).toThrow();
 });
+
+it.each([
+  ['## Options\n\nConsider the available\nMVP: one or more options.', 'answer#options'],
+  ['## Options\n\nConsider the available MVP: one or more options.', 'answer#options'],
+  ['## Options\r\nConsider the available\r\nMVP: one or more options.', 'answer#options'],
+  ['## Options\n\nConsider the available\n\nMVP: one or more options.', 'answer#mvp'],
+  ['FIRST SECTION: Try this.\r\nMVP: one or more options.', 'answer#mvp'],
+])('resolves a scoped rationale and literal across Markdown and label boundaries in %s', (text, sectionId) => {
+  const { blocks } = blockCoverage(linked, text);
+  expect(blocks.every((block) => block.sectionId !== null)).toBe(true);
+  const passage = blocks.at(-1)!;
+  expect(passage.sectionId).toBe(sectionId);
+  expect(text.slice(passage.start, passage.end)).toBe(passage.text);
+  const profile = linked.verificationProfiles.find((item) => item.id === profileId)!;
+  const scoped: PromptDesign = {
+    ...linked,
+    annotations: [{ ...linked.annotations![0], quote: 'one or more', start: text.indexOf('one or more') }],
+    verificationProfiles: [
+      {
+        ...profile,
+        scope: 'section',
+        sectionId,
+        deterministicRules: [
+          {
+            id: 'literal',
+            kind: 'required-output-literal',
+            literal: 'options',
+            severity: 'error',
+            enforcement: 'edit',
+          },
+        ],
+      },
+    ],
+    blockLinks: [{ ...link, baseline: passage.text }],
+  };
+  expect(blockCoverage(scoped, text, sectionId)).toMatchObject({
+    blocks: [{ status: 'covered', annotations: [{ criterion: { id: 'reason' }, checks: [{ present: true }] }] }],
+    detached: [],
+  });
+});

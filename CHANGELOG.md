@@ -10,6 +10,10 @@ All notable changes to this project are documented here. The format follows
 - Add inert file effects to the context graph. Filter host activity, parent context, delegated context and disabled steps without creating extra prompts.
 - Map source prefixes to sibling Git checkouts in **Files on disk → Local checkout → Source folders**. Unresolved references stay visible, and folder mappings stay on this computer.
 
+### Fixed
+
+- Keep soft-wrapped acronyms in their Markdown section and resolve adjacent label sections separately in paragraph coverage.
+
 ## [1.5.0] - 2026-12-17
 
 ### Added

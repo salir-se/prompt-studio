@@ -5,6 +5,13 @@ import { parsePromptTree } from './parse-tree';
 import type { PromptTagClassificationReason, PromptTreeNode } from './types';
 
 describe('parsePromptTree — caps-label dialect', () => {
+  it('keeps wrapped prose under its Markdown heading and recognizes labels at paragraph boundaries', () => {
+    const text = '## Options\n\nConsider the available\nMVP: one or more options.\n\nNEXT STEPS: Choose one.';
+    const { children } = parsePromptTree({ key: 'test', text });
+    expect(children.map((child) => child.title)).toEqual(['Options', 'NEXT STEPS']);
+    expect(children[0].text).toContain('available\nMVP:');
+  });
+
   it('parses ALL-CAPS label lines into depth-1 sections, stripping the trailing colon', () => {
     const text = 'YOUR MISSION: Find companies.\n\nICP DEFINITION:\nSome ICP text.\n';
     const tree = parsePromptTree({ key: 'test', text });
