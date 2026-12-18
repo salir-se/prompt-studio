@@ -31,6 +31,7 @@ test('Explorer and control clients follow Git project order across prompts and s
             },
             { from: 'system', to: 'answer', kind: 'delegated', trigger: 'Review a draft', source: 'Dispatch' },
             { from: 'answer', to: 'system', kind: 'wake', trigger: 'Resume' },
+            { from: 'extra', to: 'answer', kind: 'conditional', trigger: 'When a second opinion is needed' },
           ],
         },
         documentGroups: [
@@ -82,6 +83,12 @@ test('Explorer and control clients follow Git project order across prompts and s
       await expect(links).toContainText('When research is requested');
       await expect(links).toContainText('New session');
       await expect(links).toContainText('Router');
+      const help = modal.getByText('How steps and branches work', { exact: false });
+      await help.click();
+      await expect(modal.getByText(/Start a separate sequence/)).toBeVisible();
+      await expect(modal.getByText(/always comes next/)).toBeVisible();
+      await expect(modal.getByText(/displays triggers without running them/)).toBeVisible();
+      await help.click();
       await expect(modal.getByRole('list', { name: 'Relationships from answer' })).toContainText('Resume');
       await page.keyboard.press('Escape');
       await expect(modal).toHaveCount(0);
@@ -121,6 +128,12 @@ test('Explorer and control clients follow Git project order across prompts and s
       await picker.selectOption('answer');
       await expect(modal.getByRole('region')).toHaveCount(1);
       await expect(modal).toContainText('Resume');
+      const incoming = modal.getByRole('list', { name: 'Incoming links to answer' });
+      await expect(incoming).toContainText('From system');
+      await expect(incoming).toContainText('Review a draft');
+      await expect(incoming).toContainText('New session');
+      await expect(incoming).toContainText('From extra');
+      await expect(incoming).toContainText('When a second opinion is needed');
       await overview.click();
       await expect(modal.getByRole('region')).toHaveCount(3);
       await expect(modal.getByRole('region', { name: 'Sequence from policy.md' })).toContainText('prompts/extra.md');

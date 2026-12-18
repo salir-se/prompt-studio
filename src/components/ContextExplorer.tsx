@@ -254,9 +254,26 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
         </header>
         <details className="max-h-[30%] shrink-0 overflow-auto border-b bg-card px-5 py-2 text-xs">
           <summary className="cursor-pointer font-medium">
-            You design the loading order. Save updates Studio’s working copy only.
+            How steps and branches work
+            <span className="ml-2 font-normal text-muted-foreground">
+              You design the order. Save updates Studio’s working copy only.
+            </span>
           </summary>
           <div className="mt-2 max-w-prose space-y-2 leading-relaxed text-muted-foreground">
+            <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-[auto_1fr]">
+              <dt className="font-semibold text-foreground">Entry point</dt>
+              <dd>
+                Start a separate sequence, such as a new session. Use Add entry point for another independent start.
+              </dd>
+              <dt className="font-semibold text-foreground">Step</dt>
+              <dd>Use Add step when a file always comes next, such as a policy loaded after the main prompt.</dd>
+              <dt className="font-semibold text-foreground">Branch</dt>
+              <dd>
+                Follow a link from an existing step, for example when someone invokes a skill or delegates a review.
+                Review suggested branches or define custom links in <code>.prompt-studio/project.json</code>. Studio
+                displays triggers without running them.
+              </dd>
+            </dl>
             <p>
               Build the plan yourself or review suggestions from Claude Code files in this project. Studio uses file
               paths and rule settings to suggest steps. It doesn’t record a running session.
@@ -415,6 +432,7 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
             {(scope === 'All' ? (focused ? [focused] : sequences) : []).map((steps) => {
               const isEntry = entries.has(steps[0]);
               const editable = canEditSequence(graph, steps);
+              const incomingLinks = graph.edges.filter((edge) => edge.to === steps[0]);
               const move = (index: number, delta: number) => {
                 const copy = [...steps];
                 copy.splice(index + delta, 0, ...copy.splice(index, 1));
@@ -430,9 +448,21 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
                     {isEntry
                       ? beforeSuggestions && !initial.entryPoints.length
                         ? 'Startup'
-                        : 'Entry point'
+                        : 'Entry point · Independent start'
                       : 'Branch'}
                   </div>
+                  {incomingLinks.length > 0 ? (
+                    <ul aria-label={'Incoming links to ' + title(steps[0])} className="mb-2 grid gap-1">
+                      {incomingLinks.map((edge, index) => (
+                        <li key={index} className="rounded-lg border border-dashed bg-card px-3 py-2 text-xs">
+                          <p className="mb-1 text-muted-foreground [overflow-wrap:anywhere]">From {title(edge.from)}</p>
+                          <Relationship edge={edge} />
+                        </li>
+                      ))}
+                    </ul>
+                  ) : !isEntry ? (
+                    <p className="mb-2 text-center text-xs text-muted-foreground">No incoming link defined</p>
+                  ) : null}
                   {isEntry && !editable && (
                     <p className="mb-2 text-center text-xs text-muted-foreground">
                       Edit custom ordering in project.json
