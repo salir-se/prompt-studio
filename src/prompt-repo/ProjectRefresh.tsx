@@ -30,11 +30,11 @@ function Changes({ before, after }: { before: string | null; after: string | nul
       {parts
         ? parts.map((part, index) =>
             part.added ? (
-              <ins key={index} className="bg-emerald-500/20 no-underline">
+              <ins key={index} className="block bg-emerald-500/20 no-underline">
                 + {part.value}
               </ins>
             ) : part.removed ? (
-              <del key={index} className="bg-red-500/15">
+              <del key={index} className="block bg-red-500/15">
                 − {part.value}
               </del>
             ) : (
