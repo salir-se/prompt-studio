@@ -193,6 +193,10 @@ test('map source prefixes only for a local project, copy paths, and remove mappi
     await expect(modal).toContainText('Verified in checkout');
     await expect(modal).not.toContainText(runtime);
     await page.reload();
+    await expect(modal).toContainText('Verified in checkout');
+    await expect(modal).not.toContainText(runtime);
+    await modal.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(modal).toHaveCount(0);
     await open();
     for (const [index, source] of ['runtime/policies/base.md', 'runtime/bin/start.sh', 'guides/start.md'].entries()) {
       await page.getByRole('button', { name: 'Copy Source ' + (index + 1) + ' path' }).click();

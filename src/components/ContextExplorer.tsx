@@ -2,6 +2,7 @@ import { Button } from '@prompt-studio/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@prompt-studio/ui/dialog';
 import { Workflow, X } from '@prompt-studio/ui/icons';
 import { useState } from 'react';
+import { useLinkGuard, useLinkParam, useLinkPending } from '../hooks/studio-links';
 import type { CatalogRoot } from '../catalog/root-catalog';
 import {
   effectScope,
@@ -52,20 +53,34 @@ interface ContextProps {
   catalog: readonly CatalogRoot[];
   selectedId: string | null;
   onSelect: (root: CatalogRoot) => void;
-  opener: HTMLButtonElement;
+  opener?: HTMLButtonElement;
+  link?: URLSearchParams;
   onClose: () => void;
   onSave: (definitions: ProjectDefinitions) => Promise<void>;
 }
 
 const emptyGraph: ContextGraph = { entryPoints: [], edges: [] };
 
-export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave, opener, onClose }: ContextProps) {
+export function ContextExplorer({
+  project,
+  catalog,
+  selectedId,
+  onSelect,
+  onSave,
+  opener,
+  link,
+  onClose,
+}: ContextProps) {
   const current = project.definitions.contextGraph ?? emptyGraph;
   const [initial] = useState(current);
   const [graph, setGraph] = useState(initial);
   const [editing, setEditing] = useState<{ steps: string[]; id?: string }>();
-  const [focus, setFocus] = useState<string>();
-  const [scope, setScope] = useState('All');
+  // Sequence headers can contain file paths. Publish only their position in the saved plan.
+  const [focus, setFocus] = useState(() => {
+    const position = Number(link?.get('sequence'));
+    if (Number.isSafeInteger(position) && position > 0) return loadingSequences(initial)[position - 1]?.[0];
+  });
+  const [scope, setScope] = useState(link?.get('effects') ?? 'All');
   const [saving, setSaving] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
   const [beforeSuggestions, setBeforeSuggestions] = useState<ContextGraph>();
@@ -97,6 +112,11 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
     : [...sequences.flat(), ...used];
   const effectIds = [...new Set(visibleIds)].filter((id) => Object.hasOwn(effects, id));
   const filtered = effectIds.filter((id) => effectScope(effects[id]) === scope);
+  const showingEffects = filtered.length > 0;
+  useLinkGuard(dirty || busy || !!editing);
+  useLinkPending(dirty || busy || !!editing);
+  useLinkParam('sequence', focused ? String(sequences.indexOf(focused) + 1) : undefined);
+  useLinkParam('effects', showingEffects ? scope : undefined);
   const available = files.filter((item) => !used.has(item.id));
   const candidates = claudeCandidates(
     files.filter((file) => !effectPaths.has(file.path)),
@@ -231,7 +251,7 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
       <DialogContent
         nativeScroll
         onCloseAutoFocus={(event) => {
-          if (opener.isConnected) {
+          if (opener?.isConnected) {
             event.preventDefault();
             opener.focus();
           }
@@ -246,7 +266,7 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
             </DialogDescription>
           </div>
           <div className="flex min-w-0 max-w-full items-center gap-2">
-            {scope === 'All' && sequences.length > 0 && picker([], 'Add entry point')}
+            {!showingEffects && sequences.length > 0 && picker([], 'Add entry point')}
             <Button type="button" disabled={!dirty || busy || !!issues.length} onClick={() => void save()}>
               {saving ? 'Saving…' : 'Save sequence'}
             </Button>
@@ -362,7 +382,7 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
                   className="rounded-full border px-2.5 py-1 hover:bg-muted aria-pressed:bg-primary aria-pressed:text-primary-foreground disabled:opacity-50"
                   key={label}
                   disabled={!count}
-                  aria-pressed={scope === label}
+                  aria-pressed={(showingEffects ? scope : 'All') === label}
                   onClick={() => setScope(label)}
                 >
                   {label} · {count}
@@ -408,7 +428,7 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
             backgroundSize: '16px 16px',
           }}
         >
-          {scope !== 'All' && (
+          {showingEffects && (
             <ol aria-label={scope + ' file effects'} className="mx-auto grid max-w-sm gap-3">
               {filtered.map((id) => (
                 <li key={id} className="flex rounded-xl border bg-card p-4 shadow-sm">
@@ -429,7 +449,7 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
             </div>
           )}
           <div className="mx-auto flex w-fit max-w-full flex-wrap items-start justify-center gap-8">
-            {(scope === 'All' ? (focused ? [focused] : sequences) : []).map((steps) => {
+            {(showingEffects ? [] : focused ? [focused] : sequences).map((steps) => {
               const isEntry = entries.has(steps[0]);
               const editable = canEditSequence(graph, steps);
               const incomingLinks = graph.edges.filter((edge) => edge.to === steps[0]);

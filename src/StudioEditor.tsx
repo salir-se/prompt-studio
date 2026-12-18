@@ -81,7 +81,7 @@ function Editor({
   const { setErrorMessage } = banners;
   const [restoring, setRestoring] = useState<'document' | 'draft' | null>(initial ? 'document' : null);
   const [view, setView] = useState<'write' | 'graph'>(initial?.view ?? (project ? 'write' : 'graph'));
-  const [contextOpener, setContextOpener] = useState<HTMLButtonElement | null>(null);
+  const [context, setContext] = useState<{ opener?: HTMLButtonElement; link?: URLSearchParams }>();
   const explorer = useExplorerState();
   const writer = useRef<PromptComposerHandle>(null);
   const [newPromptOpen, setNewPromptOpen] = useState(false);
@@ -455,7 +455,8 @@ function Editor({
     const dialog = entry.get('dialog');
     const edit = entry.get('edit');
     const file = entry.get('file');
-    if (dialog === 'new') setNewPromptOpen(true);
+    if (dialog === 'context' && project) setContext({ link: entry });
+    else if (dialog === 'new') setNewPromptOpen(true);
     else if (dialog === 'adopt' || (dialog === 'adapt' && doc)) adoption.open(dialog === 'adapt');
     else if (dialog === 'export' && doc && !project) transfer.openExport();
     else if (edit && doc) selection.beginEditNode(edit);
@@ -493,17 +494,19 @@ function Editor({
     edit: selection.editingNodeId,
     file: referenceEditor.file?.path,
     explorer: explorer.drawer ? (explorer.open ? 'open' : undefined) : explorer.open ? undefined : 'closed',
-    dialog: newPromptOpen
-      ? 'new'
-      : adoption.initial !== undefined
-        ? adoption.initial
-          ? 'adapt'
-          : 'adopt'
-        : transfer.exportGate
-          ? 'export'
-          : selection.editingNodeId
-            ? 'edit'
-            : undefined,
+    dialog: context
+      ? 'context'
+      : newPromptOpen
+        ? 'new'
+        : adoption.initial !== undefined
+          ? adoption.initial
+            ? 'adapt'
+            : 'adopt'
+          : transfer.exportGate
+            ? 'export'
+            : selection.editingNodeId
+              ? 'edit'
+              : undefined,
   });
   usePromptSaveShortcut(
     view === 'write' &&
@@ -641,12 +644,13 @@ function Editor({
         />
 
         <div className="relative flex min-h-0 flex-1">
-          {contextOpener && project && (
+          {context && project && (
             <ContextExplorer
               key={project.projectId}
               project={project}
-              opener={contextOpener}
-              onClose={() => setContextOpener(null)}
+              opener={context.opener}
+              link={context.link}
+              onClose={() => setContext(undefined)}
               onSave={(definitions) => workspace.draft({ definitions })}
               catalog={allRoots}
               selectedId={editor.selectedRootId}
@@ -689,7 +693,7 @@ function Editor({
                   />
                 )
               }
-              onOpenContext={setContextOpener}
+              onOpenContext={(opener) => setContext({ opener })}
               project={project}
               catalog={allRoots}
               selectedRootId={editor.selectedRootId}
