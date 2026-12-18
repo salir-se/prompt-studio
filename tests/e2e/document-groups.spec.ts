@@ -100,8 +100,36 @@ test('Explorer and control clients follow Git project order across prompts and s
       await modal.getByRole('button', { name: 'Close', exact: true }).click();
       await expect(page.locator('.react-flow__node[data-id="root:system"]')).toBeVisible();
       await graph.click();
+      await modal.getByRole('combobox', { name: 'Focus on sequence' }).selectOption('system');
+      await expect(page).toHaveURL(/\/doc\/system\/context\?.*sequence=1/);
+      const graphLink = page.url();
       await links.getByRole('button', { name: /SKILL.md/ }).press('Enter');
       await expect(page.locator('.react-flow__node[data-id="root:discover"]')).toBeVisible();
+      await expect(page).toHaveURL(/\/doc\/discover\/graph/);
+      const destination = page.url();
+      await page.goBack();
+      await expect(page).toHaveURL(graphLink);
+      await expect(links).toBeVisible();
+      await expect(modal.getByRole('region')).toHaveCount(1);
+      await page.goForward();
+      await expect(page).toHaveURL(destination);
+      await expect(page.locator('.react-flow__node[data-id="root:discover"]')).toBeVisible();
+      if (i === 0) {
+        const fresh = await page.context().newPage();
+        await fresh.goto(graphLink);
+        const restored = fresh.getByRole('dialog', { name: 'Context graph' });
+        await expect(restored).toBeVisible();
+        const focus = restored.getByRole('combobox', { name: 'Focus on sequence' });
+        await expect(focus).toHaveValue('system');
+        await focus.selectOption('extra');
+        await expect(fresh).toHaveURL(/sequence=2/);
+        const current = fresh.url();
+        await restored.getByRole('combobox', { name: 'Add step', exact: true }).selectOption('file:docs/policy.md');
+        await fresh.goBack();
+        await expect(fresh).toHaveURL(current);
+        await expect(restored.getByRole('button', { name: 'Remove policy.md from sequence' })).toBeVisible();
+        await fresh.close();
+      }
       await page.getByRole('button', { name: 'Write', exact: true }).click();
       await expect(modal).toHaveCount(0);
       await side.getByRole('searchbox').fill('discover');

@@ -18,6 +18,7 @@ document already open in this tab. Include `/doc/<id>` to target a specific docu
 | App, model or MCP settings | `#/settings`, `#/models`, `#/mcp` |
 | Tools or variables | `#/tools`, `#/variables` |
 | Write, graph or design | `#/write`, `#/graph`, `#/design` |
+| Context graph | `#/context`, `#/doc/order-status/context` |
 | Notes, final prompt or history | `#/notes`, `#/final-prompt`, `#/history` |
 | Findings, checks or AI review | `#/verify`, `#/checks`, `#/verify/ai` |
 | Run, test suites or comparison | `#/run`, `#/tests`, `#/evaluate/compare` |
@@ -100,6 +101,8 @@ Studio displays these triggers without running them.
 
 **Save sequence** saves the plan in the project's working copy. Opening and closing the dialog
 keeps your document draft and Graph selection. Click a prompt or skill to open it.
+Use browser **Back** to return from a document to the graph and **Forward** to revisit the document.
+Copy the address bar to share the graph. Focus in a link refers to the sequence number in the current saved plan.
 The graph describes the author's plan. It does not record runs, load files or change model input.
 
 Choose **Suggest from Claude Code files** to draft a sequence from Markdown files in the

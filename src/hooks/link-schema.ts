@@ -16,7 +16,9 @@ const links = {
   view: oneOf(['write', 'graph']),
   explorer: disclosure,
   outline: oneOf(['actions', 'add', 'child']),
-  dialog: oneOf(['new', 'adopt', 'adapt', 'export', 'edit']),
+  dialog: oneOf(['new', 'adopt', 'adapt', 'export', 'edit', 'context']),
+  sequence: id,
+  effects: oneOf(['Host', 'Parent', 'Delegated', 'Disabled']),
   panel: oneOf([
     'design',
     'final-prompt',
@@ -117,7 +119,8 @@ export function readLink(hash: string) {
     else params.set('runTab', 'suites');
   } else if (page === 'settings') params.set('settings', detail || 'appearance');
   else if (page === 'shortcuts') params.set('shortcuts', 'guide');
-  else if (page === 'new' || page === 'adopt' || page === 'adapt' || page === 'export') params.set('dialog', page);
+  else if (page === 'new' || page === 'adopt' || page === 'adapt' || page === 'export' || page === 'context')
+    params.set('dialog', page);
   else if (page === 'project' || page === 'versions' || page === 'share') {
     params.set('panel', 'prompts');
     params.set('projectTab', page);
