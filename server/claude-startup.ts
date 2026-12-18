@@ -13,6 +13,7 @@ const main = ['CLAUDE.md', '.claude/CLAUDE.md', 'CLAUDE.local.md'];
 const fallback = ['AGENTS.md', '.claude/AGENTS.md'];
 const instruction = /^(?:(.*)\/)?(?:\.claude\/)?(?:CLAUDE(?:\.local)?|AGENTS)\.md$/;
 const rule = /^(?:(.*)\/)?\.claude\/rules\/.+\.md$/;
+const agent = /^(.*\/)?\.claude\/agents\/.+\.md$/;
 const skill = /^(?:(.*)\/)?\.claude\/(?:skills\/[^/]+\/SKILL|commands\/.+)\.md$/;
 
 function imports(text: string) {
@@ -164,6 +165,14 @@ export async function claudeStartup(
       continue;
     }
     if (!isContextMarkdown(path) || path.split('/').includes('.agents')) continue;
+    const owner = agent.exec(path);
+    if (owner) {
+      // Only the launch folder and its ancestors contribute agent descriptions.
+      if (prefixes.includes(owner[1] ?? '')) {
+        result.later.push({ ...item(path, 'Full instructions when delegated'), metadata: true, delegated: true });
+      }
+      continue;
+    }
     const leaf = instruction.test(path);
     const pattern = rule.test(path);
     const command = skill.test(path);
@@ -208,8 +217,6 @@ export async function claudeStartup(
         }
         result.later.push(row);
       }
-    } else if (/^\.claude\/agents\/.+\.md$/.test(path)) {
-      result.later.push({ ...item(path, 'Full instructions when delegated'), metadata: true });
     } else if (/^\.claude\/output-styles\/.+\.md$/.test(path))
       result.later.push(item(path, 'When this style is selected'));
   }

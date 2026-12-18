@@ -191,6 +191,38 @@ it('imports only eligible documents into a separate project, preserving order, t
   expect(files).not.toContain('prompts/main.md');
 });
 
+it('discovers agents along the launch path and imports their full source paths as delegated branches', async () => {
+  const root = '.claude/agents/reviewer.md';
+  const nested = 'service/' + root;
+  const other = 'service-next/' + root;
+  const text = '---\nname: reviewer\ndescription: Check work\n---\nReview on delegation';
+  const source = await project({
+    'CLAUDE.md': 'Root instructions',
+    'service/CLAUDE.md': 'Service instructions',
+    'service/api/CLAUDE.md': 'API instructions',
+    [root]: text,
+    [nested]: text,
+    [other]: text,
+  });
+  const fromRoot = await claudeStartup(source, false, '', nested);
+  expect(fromRoot.later.filter((row) => row.metadata).map((row) => row.path)).toEqual([root]);
+  expect(fromRoot.preview).toBeUndefined();
+
+  for (const folder of ['service/', 'service/api/']) {
+    const plan = await claudeStartup(source, false, folder, nested);
+    expect(plan.startup.every((row) => !row.path.includes('/agents/'))).toBe(true);
+    expect(plan.later.filter((row) => row.metadata).map((row) => row.path)).toEqual([root, nested]);
+    expect(plan.preview).toEqual({ path: nested, text });
+    const paths = [...plan.startup, ...plan.later].map((row) => row.path);
+    expect(paths).not.toContain(other);
+    const copy = await importStartup(source, false, folder, paths);
+    const { documentSources, contextGraph } = await copy.definitions();
+    const delegated = contextGraph?.edges.filter((edge) => edge.kind === 'delegated') ?? [];
+    expect(delegated.map((edge) => documentSources?.[edge.to])).toEqual([[root], [nested]]);
+    expect(await copy.read('prompts/reviewer-2.md')).toBe(text);
+  }
+});
+
 it('rejects stale or forged previews and keeps a skills-only import out of startup', async () => {
   const skill = '.claude/skills/demo/SKILL.md';
   const source = await project({ [skill]: 'Demo', 'other.md': 'Unrelated' });
