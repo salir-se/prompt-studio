@@ -80,7 +80,12 @@ export async function localSourcePaths(
   for (const [index, file] of documentPaths({ definitions }, document).entries()) {
     const prefix = index >= 2 ? sourcePrefix(file) : undefined;
     let absolute;
-    if (prefix && Object.hasOwn(repo.localSourceRoots, prefix)) {
+    if (repo.startupSource) {
+      if (index >= 2 && repo.startupSource.files.some((item) => item.path === document.path && item.source === file)) {
+        const root = await checkout(repo.sourcePath);
+        if (root) absolute = await verifiedFile(root, file);
+      }
+    } else if (prefix && Object.hasOwn(repo.localSourceRoots, prefix)) {
       if (!roots.has(prefix)) roots.set(prefix, await checkout(repo.localSourceRoots[prefix]));
       const mapped = roots.get(prefix);
       if (mapped) absolute = await verifiedFile(mapped, file.slice(prefix.length + 1));

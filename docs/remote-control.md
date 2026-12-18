@@ -227,6 +227,8 @@ bun run ps call refreshProject --params '{"action":"preview"}' --json
 
 Read the returned `previous` and `incoming` commits, `revision`, `documents`, `dependencies` and `unmatched` paths. The report contains prompt text, including an open private draft. Keep it local. Finish that draft before applying. For a mapped source, pass `prefix` and the previous commit as `previous` on both preview and apply. Use the same options and the returned review token.
 
+For a locally imported Claude Code project, omit `prefix` and `previous`. Each document’s `previous` contains its last reviewed source text, `committed` contains the version at Git HEAD and `incoming` contains the working file. Use `source` for the working file or `git` for the committed version. A `keep` decision skips a newly discovered file.
+
 For a preview with one changed prompt, replace `REVIEW_TOKEN` below with the returned `token`. Supply exactly one decision per reported document, using its full `source` path. Choose `keep`, `source`, `manual` with a `text` field, or `remove` for a deleted file.
 
 ```sh

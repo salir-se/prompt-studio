@@ -97,7 +97,8 @@ a step or branch to edit its copy in Write. The numbered steps preserve startup 
 Skills, agents and conditional instructions appear as branches with their triggers. If only
 on-demand files are available, Studio opens the first document without inventing a startup step.
 
-The import is a snapshot. Edits stay in the new project. Your original project remains
+Edits stay in the new project. On this computer, imports from the current local Git checkout
+can [review later changes from Git and disk](#review-external-prompt-changes). Your original project remains
 available under recent projects. Local-only files, `CLAUDE.local.md`, host settings and
 unrelated repository files are excluded. Relative references in the Markdown keep their
 original spelling. Studio does not rewrite them to point to the imported copies.
@@ -231,6 +232,18 @@ If a code example fails validation, Studio keeps its source and shows a warning.
 cannot be moved safely. Use **Verify** on the saved prompt to check the instructions and examples.
 
 ## Review external prompt changes
+
+### Imported Claude Code project
+
+In standalone Studio, open your saved import and choose **Your prompts → Project → Refresh from Git and disk → Preview changes**. This option is available when you imported the current working tree of a regular local Git checkout, without a branch override.
+
+- Compare the text at import or the last review with your Studio copy and the file on disk. If Git and disk differ, you can also inspect the committed version at HEAD.
+- Choose **Use file on disk**, **Use Git version** when it differs, **Keep Studio version**, or **Edit merged text** for each change. Newly discovered tracked instructions can be added as standalone documents. Use **Add step** to place one in your saved sequence.
+- Choose **Apply reviewed changes**. Studio checks the sources again before saving. To undo the review and restore its previous baseline, use **Refresh history → Roll back last refresh** before making another edit.
+
+The local link and review baseline stay on this computer. Studio checks previously imported paths and discovers eligible Markdown from the current Git commit. It includes uncommitted edits to these files. New untracked files and private instructions stay outside this review. The original checkout, standalone Studio prompts and the order you designed stay unchanged.
+
+### Other local Git projects
 
 Open a local Git checkout in standalone Studio. Commit upstream changes before comparing. Studio reads committed Markdown and keeps the checkout untouched.
 

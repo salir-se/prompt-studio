@@ -82,7 +82,7 @@ function command(
 export const COMMAND_CATALOG: readonly CommandDescriptor[] = [
   command(
     'refreshProject',
-    'Preview committed source changes, apply explicit document decisions, or roll back the latest refresh.',
+    'Review Git changes and imported startup files on disk, apply explicit decisions, or roll back the latest refresh.',
     'project',
     {
       type: 'object',
@@ -109,7 +109,7 @@ export const COMMAND_CATALOG: readonly CommandDescriptor[] = [
             required: ['source', 'choice'],
             properties: {
               source: { type: 'string', minLength: 1 },
-              choice: { type: 'string', enum: ['keep', 'source', 'manual', 'remove'] },
+              choice: { type: 'string', enum: ['keep', 'source', 'git', 'manual', 'remove'] },
               text: { type: 'string' },
             },
           },

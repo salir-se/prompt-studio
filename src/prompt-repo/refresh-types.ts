@@ -1,8 +1,15 @@
 import type { BlockChange } from './refresh-blocks';
 
+// Store the full baseline in local recovery only. Preview returns just the files under review.
+export interface StartupBaseline {
+  folder: string;
+  commit: string;
+  files: { source: string; path: string; text: string | null }[];
+}
+
 export interface RefreshDecision {
   source: string;
-  choice: 'keep' | 'source' | 'manual' | 'remove';
+  choice: 'keep' | 'source' | 'git' | 'manual' | 'remove';
   text?: string;
 }
 
@@ -26,6 +33,9 @@ export interface RefreshEntry {
 }
 
 export interface RefreshDocument {
+  committed?: string | null;
+  gitChanged?: boolean;
+  addition?: boolean;
   source: string;
   path: string;
   previous: string | null;

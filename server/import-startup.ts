@@ -22,6 +22,19 @@ function uniqueId(name: string, used: Set<string>) {
   return id;
 }
 
+export function startupTarget(path: string, used: Set<string>) {
+  const skill = /(?:^|\/)\.claude\/skills\/([^/]+)\/SKILL\.md$/.exec(path);
+  const id = uniqueId(skill?.[1] ?? posix.parse(path).name, used);
+  return { id, path: skill ? 'skills/' + id + '/SKILL.md' : 'prompts/' + id + '.md' };
+}
+
+export function startupDocument(source: string, target: string, text: string) {
+  const title = target.startsWith('skills/') ? posix.basename(posix.dirname(source)) : posix.basename(source);
+  const id = target.split('/')[1].replace(/\.md$/, '');
+  const { design } = createBlankPromptDesign({ id, title });
+  return { ...workspaceFileForDesign(design, text, 'Default'), path: target };
+}
+
 // Build a separate project. Only a complete, validated import can become the active workspace.
 export async function importStartup(
   source: MemoryRepository,
@@ -45,17 +58,13 @@ export async function importStartup(
   const ids = new Map<string, string>();
   let bytes = 0;
   for (const { path } of files) {
-    const skill = /(?:^|\/)\.claude\/skills\/([^/]+)\/SKILL\.md$/.exec(path);
-    const id = uniqueId(skill?.[1] ?? posix.parse(path).name, used);
+    const { id, path: target } = startupTarget(path, used);
     const { text } = await readProjectFile(source, path);
     bytes += Buffer.byteLength(text);
     if (bytes > MAX_BYTES) throw new Error('Startup files exceed 32 MiB. Choose a narrower launch folder.');
     ids.set(path, id);
     sources[id] = [path];
-    const title = skill?.[1] ?? posix.basename(path);
-    const { design } = createBlankPromptDesign({ id, title });
-    const copy = workspaceFileForDesign(design, text, 'Default');
-    documents.push(skill ? { ...copy, path: 'skills/' + id + '/SKILL.md' } : copy);
+    documents.push(startupDocument(path, target, text));
   }
   const groups: DocumentGroup[] = [];
   function group(label: string, rows: typeof files) {
@@ -86,6 +95,14 @@ export async function importStartup(
         ...(row.fork && { session: 'fresh' as const }),
       });
     }
+  }
+  if (localAccess && source.openedWorktree && source.sourcePath && source.baseCommit) {
+    project.sourcePath = source.sourcePath;
+    project.startupSource = {
+      folder,
+      commit: source.baseCommit,
+      files: documents.map(({ path, text }, i) => ({ source: files[i].path, path, text })),
+    };
   }
   await project.initialize();
   await project.patch(documents, {

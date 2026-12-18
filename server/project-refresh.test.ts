@@ -1,7 +1,7 @@
 // @vitest-environment node
 // @module-tag pure
 import { execFileSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
@@ -14,6 +14,7 @@ import {
 import { blockCoverage } from '../src/verification/block-coverage';
 import { createEvalStore } from './run/eval-store';
 import { refreshProject } from './project-refresh';
+import { importStartup } from './import-startup';
 
 let dir: string;
 let repo: MemoryRepository;
@@ -244,4 +245,106 @@ it('reads only the mapped Markdown and requires the first external baseline', as
   );
   expect(await repo.read(source)).toBe(incoming);
   expect((await refreshProject(repo, request, dir))?.documents).toEqual([]);
+});
+
+it('reviews committed, dirty and newly discovered instructions across restarts without changing the saved plan', async () => {
+  const skill = '.claude/skills/demo/SKILL.md';
+  const extra = '.claude/skills/review/SKILL.md';
+  await save('CLAUDE.md', 'From Git');
+  await save(skill, 'Demo');
+  commit();
+  await save('CLAUDE.md', 'At import');
+  const copy = await importStartup(await MemoryRepository.local(dir), true, '', ['CLAUDE.md', skill]);
+  const { contextGraph } = await copy.definitions();
+  await copy.patch([
+    { path: 'prompts/claude.md', text: 'Studio change' },
+    { path: 'prompts/review.md', text: 'Standalone' },
+  ]);
+  repo = copy.copy();
+  expect((await refreshProject(repo, preview(), dir))?.documents).toEqual([]);
+  await save('CLAUDE.md', 'Committed');
+  await save(extra, 'New skill');
+  commit();
+  await save('CLAUDE.md', 'Working copy');
+  await save(skill, 'Edited on disk');
+  await save('CLAUDE.local.md', 'Local only');
+  const report = (await refreshProject(repo, preview(), dir))!;
+  expect(report.documents).toHaveLength(3);
+  expect(report.documents).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        source: 'CLAUDE.md',
+        previous: 'At import',
+        draft: 'Studio change',
+        committed: 'Committed',
+        incoming: 'Working copy',
+        gitChanged: true,
+        conflict: true,
+      }),
+      expect.objectContaining({ source: skill, committed: 'Demo', incoming: 'Edited on disk', gitChanged: false }),
+      expect.objectContaining({ source: extra, path: 'skills/review-2/SKILL.md', addition: true }),
+    ]),
+  );
+  expect(JSON.stringify(report)).not.toContain('Local only');
+  const decisions = report.documents.map((item) => ({
+    source: item.source,
+    choice: item.source === 'CLAUDE.md' ? ('git' as const) : ('source' as const),
+  }));
+  const apply = { ...preview(), action: 'apply' as const, token: report.token, decisions };
+  await save(skill, 'Changed again');
+  await expect(refreshProject(repo, apply, dir)).rejects.toThrow('Preview again');
+  await save(skill, 'Edited on disk');
+  await refreshProject(repo, apply, dir);
+  repo = repo.copy();
+  expect((await repo.definitions()).contextGraph).toEqual(contextGraph);
+  expect(await repo.read('prompts/claude.md')).toBe('Committed');
+  expect(await repo.read('skills/demo/SKILL.md')).toBe('Edited on disk');
+  expect(await repo.read('prompts/review.md')).toBe('Standalone');
+  expect(await repo.read('skills/review-2/SKILL.md')).toBe('New skill');
+  expect(await readFile(path.join(dir, 'CLAUDE.md'), 'utf8')).toBe('Working copy');
+  expect((await refreshProject(repo, preview(), dir))?.documents).toEqual([]);
+  expect(JSON.stringify(await repo.describe())).not.toContain(dir);
+  const archive = await repo.archive();
+  const exported = archive.files.map((file) => Buffer.from(file.base64, 'base64').toString('utf8')).join('\n');
+  expect(exported).not.toContain('At import');
+  expect(exported).not.toContain(dir);
+  await refreshProject(repo, { ...preview(), action: 'rollback', token: report.token }, dir);
+  expect(await repo.read('prompts/claude.md')).toBe('Studio change');
+  expect((await repo.definitions()).documentSources).not.toHaveProperty('review-2');
+  expect((await refreshProject(repo, preview(), dir))?.documents).toEqual(report.documents);
+});
+
+it('protects linked steps from deletion and stops tracking a removed document after unlinking it', async () => {
+  await save('CLAUDE.md', 'From Git');
+  commit();
+  repo = await importStartup(await MemoryRepository.local(dir), true, '', ['CLAUDE.md']);
+  await rm(path.join(dir, 'CLAUDE.md'));
+  const remove = async () => {
+    const report = (await refreshProject(repo, preview(), dir))!;
+    return refreshProject(
+      repo,
+      { ...preview(), action: 'apply', token: report.token, decisions: [{ source: 'CLAUDE.md', choice: 'remove' }] },
+      dir,
+    );
+  };
+  await expect(remove()).rejects.toThrow('graph links');
+  const { contextGraph, ...definitions } = await repo.definitions();
+  expect(contextGraph).toBeDefined();
+  await repo.patch([], definitions);
+  await remove();
+  expect((await repo.definitions()).documentSources).toEqual({});
+  expect((await repo.definitions()).documentGroups).toEqual([]);
+  await repo.patch([{ path: 'prompts/claude.md', text: 'Standalone' }]);
+  await save('CLAUDE.md', 'Returned');
+  const report = await refreshProject(repo, preview(), dir);
+  expect(report?.documents).toMatchObject([{ addition: true, path: 'prompts/claude-2.md' }]);
+});
+
+it('refuses symlinks substituted for an imported instruction', async () => {
+  await save('CLAUDE.md', 'Original');
+  commit();
+  repo = await importStartup(await MemoryRepository.local(dir), true, '', ['CLAUDE.md']);
+  await rm(path.join(dir, 'CLAUDE.md'));
+  await symlink(source, path.join(dir, 'CLAUDE.md'));
+  await expect(refreshProject(repo, preview(), dir)).rejects.toThrow('Cannot read CLAUDE.md');
 });
