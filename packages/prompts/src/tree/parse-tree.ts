@@ -332,6 +332,17 @@ export function parsePromptTree(input: { key: string; text: string; toolNames?: 
 
     const capsLabel = matchCapsLabelLine(line.text);
     if (capsLabel) {
+      // Under a Markdown heading, a column-zero acronym can continue a
+      // paragraph. Only start the label dialect at a block boundary.
+      const parentFrame = currentParentFrame();
+      const previous = lines[i - 1];
+      if (
+        parentFrame?.node.delimiter === 'atx-heading' &&
+        line.start > parentFrame.contentStart &&
+        structureText.slice(previous.start, previous.end).trim() &&
+        !closeLineToPair.has(i - 1)
+      )
+        continue;
       const intrinsicDepth = 1;
       popNonXmlDeeperOrEqual(intrinsicDepth, line.start);
       const parent = currentParentFrame();

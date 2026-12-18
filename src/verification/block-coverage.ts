@@ -41,6 +41,16 @@ function passages(design: PromptDesign, text: string) {
   const doc = fromMarkdown(markdown, { extensions: [gfmTable()], mdastExtensions: [gfmTableFromMarkdown()] });
   const result: { start: number; end: number; line: number; text: string; kind: string; sectionId: string | null }[] =
     [];
+  // Adjacent label sections can share one Markdown paragraph. Keep their
+  // boundaries in source coordinates, including when nested in an XML tag.
+  const labels = new Set<number>();
+  function collectLabels(nodes: readonly PromptTreeNode[]) {
+    for (const section of nodes) {
+      if (section.delimiter === 'caps-label') labels.add(section.range.start);
+      collectLabels(section.children);
+    }
+  }
+  collectLabels(tree.children);
   function visit(node: (typeof doc.children)[number], inList = false) {
     if (node.type === 'list' || node.type === 'listItem' || node.type === 'blockquote') {
       for (const child of node.children) visit(child, inList || node.type === 'listItem');
@@ -52,6 +62,23 @@ function passages(design: PromptDesign, text: string) {
       end: { offset: end },
     } = node.position;
     if (start === undefined || end === undefined) return;
+    const kind = inList && node.type === 'paragraph' ? 'item' : node.type;
+    let offset = start;
+    let blockLine = line;
+    if (node.type === 'paragraph' && labels.size) {
+      let currentLine = line;
+      for (const newline of text.slice(start, end).matchAll(/\r?\n/g)) {
+        currentLine++;
+        const next = start + newline.index + newline[0].length;
+        if (!labels.has(next)) continue;
+        append(offset, start + newline.index, blockLine, kind);
+        offset = next;
+        blockLine = currentLine;
+      }
+    }
+    append(offset, end, blockLine, kind);
+  }
+  function append(start: number, end: number, line: number, kind: string) {
     let section: PromptTreeNode | undefined;
     let children = tree.children;
     while (true) {
@@ -65,7 +92,7 @@ function passages(design: PromptDesign, text: string) {
       end,
       line,
       text: text.slice(start, end),
-      kind: inList && node.type === 'paragraph' ? 'item' : node.type,
+      kind,
       sectionId: section ? promptSectionId(design.id, section) : null,
     });
   }
