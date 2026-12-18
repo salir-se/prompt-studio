@@ -68,6 +68,12 @@ export async function publishGithubProject(options: {
     }
     await base.patch(patch, await repository.definitions());
     base.inheritCheckpoints(repository);
+    if (repository.startupSource) {
+      base.sourcePath = repository.sourcePath;
+      base.startupSource = repository.startupSource;
+      base.previousStartup = repository.previousStartup;
+      base.refreshHistory = repository.refreshHistory;
+    }
     base.projectId = repository.projectId;
     base.revision = repository.revision;
     repository = base;

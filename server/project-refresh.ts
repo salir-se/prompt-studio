@@ -13,6 +13,8 @@ import {
   workspaceFileForDesign,
   type WorkspaceFile,
 } from '../src/prompt-repo/workspace-document';
+import { startupChanges } from './startup-refresh';
+import { startupDocument } from './import-startup';
 import { contentHash, refreshSource } from './refresh-source';
 import { createEvalStore, digest, type StoredEvaluation, type StoredSuite } from './run/eval-store';
 
@@ -28,7 +30,7 @@ export const refreshBody = type({
   'decisions?': type({
     '+': 'reject',
     source: 'string > 0',
-    choice: "'source' | 'keep' | 'manual' | 'remove'",
+    choice: "'source' | 'git' | 'keep' | 'manual' | 'remove'",
     'text?': 'string',
   }).array(),
 });
@@ -36,13 +38,19 @@ type Request = typeof refreshBody.infer;
 
 async function preview(repo: MemoryRepository, body: Request, directory: string): Promise<RefreshReport> {
   const prefix = body.prefix ?? '';
-  const { previous, incoming, base, head } = await refreshSource(repo, prefix, body.previous);
+  if (repo.startupSource && (prefix || body.previous))
+    throw new Error('Use the saved import baseline for this project.');
+  const git = await refreshSource(repo, prefix, repo.startupSource?.commit ?? body.previous);
+  const { previous, incoming, base, head } = git;
   const { documents: local, definitions } = await repo.describe();
   const current = new Map(local.map((doc) => [doc.path, doc]));
   const paths = new Map<string, string>();
   const all = new Set([...base.files.keys(), ...head.files.keys()]);
   // Join on full paths only. A matching filename in another folder is never an identity.
-  if (prefix) {
+  const startup = repo.startupSource && (await startupChanges(repo, git, new Set(local.map((doc) => doc.id))));
+  if (startup) {
+    for (const [source, item] of startup) paths.set(source, item.path);
+  } else if (prefix) {
     for (const doc of local) {
       const pathsForDocument = definitions.documentSources?.[doc.id];
       if (!Array.isArray(pathsForDocument)) continue;
@@ -61,16 +69,22 @@ async function preview(repo: MemoryRepository, body: Request, directory: string)
     for (const doc of layout.documents) paths.set(doc.path, doc.path);
   }
   const names = new Set([...paths.keys()].map((file) => path.posix.basename(file)));
-  const unmatched = [...all]
-    .filter(
-      (file) =>
-        !paths.has(file) &&
-        isContextMarkdown(file) &&
-        (names.has(path.posix.basename(file)) || file.startsWith('prompts/')) &&
-        head.files.get(file) !== base.files.get(file),
-    )
-    .sort()
-    .map((file) => ({ path: file, previous: base.files.get(file) ?? null, incoming: head.files.get(file) ?? null }));
+  const unmatched = startup
+    ? []
+    : [...all]
+        .filter(
+          (file) =>
+            !paths.has(file) &&
+            isContextMarkdown(file) &&
+            (names.has(path.posix.basename(file)) || file.startsWith('prompts/')) &&
+            head.files.get(file) !== base.files.get(file),
+        )
+        .sort()
+        .map((file) => ({
+          path: file,
+          previous: base.files.get(file) ?? null,
+          incoming: head.files.get(file) ?? null,
+        }));
   const evalStore = createEvalStore(path.join(directory, 'run-data'));
   const suites = await evalStore.list<StoredSuite>(repo.projectId, 'suites');
   const results = await evalStore.list<StoredEvaluation>(repo.projectId, 'evaluations');
@@ -78,7 +92,7 @@ async function preview(repo: MemoryRepository, body: Request, directory: string)
   const dependencies: RefreshReport['dependencies'] = [];
   const metadata = (file: string) =>
     file === METADATA_PATH || file.startsWith('.prompt-studio/suites/') || file.endsWith('.design.json');
-  if (!prefix)
+  if (!prefix && !startup)
     for (const file of [...new Set([...all, ...files])].filter(metadata).sort()) {
       const old = contentHash(await base.read(file));
       const next = contentHash(await head.read(file));
@@ -89,10 +103,12 @@ async function preview(repo: MemoryRepository, body: Request, directory: string)
   const documents: RefreshDocument[] = [];
   for (const [source, target] of [...paths].sort(([a], [b]) => a.localeCompare(b))) {
     const doc = current.get(target);
-    const before = await base.read(source);
-    const after = await head.read(source);
+    const change = startup?.get(source);
+    const before = change ? change.previous : await base.read(source);
+    const after = change ? change.incoming : await head.read(source);
     const draft = body.draft && doc?.id === body.draft.id ? body.draft.text : (doc?.text ?? null);
     if (
+      !change &&
       before === after &&
       draft === before &&
       !dependencies.some(
@@ -113,6 +129,7 @@ async function preview(repo: MemoryRepository, body: Request, directory: string)
     const folder = '.prompt-studio/suites/' + target.slice(0, -3) + '/';
     const notes = design && doc ? reconcileNotes(design, before ?? '', doc.text, after ?? '') : [];
     documents.push({
+      ...(change && { committed: change.committed, gitChanged: change.gitChanged, addition: change.addition }),
       source,
       path: target,
       previous: before,
@@ -124,7 +141,10 @@ async function preview(repo: MemoryRepository, body: Request, directory: string)
         draft: contentHash(draft),
         metadata: contentHash(doc?.designText ?? null),
       },
-      conflict: draft !== before && draft !== after && before !== after,
+      conflict:
+        draft !== before &&
+        ((draft !== after && before !== after) ||
+          !!(change?.gitChanged && draft !== change.committed && before !== change.committed)),
       blocks: compareBlocks(parser, before ?? '', after ?? ''),
       localChanges: compareBlocks(parser, before ?? '', draft ?? ''),
       review: {
@@ -196,7 +216,10 @@ export async function refreshProject(repo: MemoryRepository, body: Request, dire
   const changes: WorkspaceFile[] = [];
   const decisions: RefreshEntry['decisions'] = [];
   const checkpoint = await repo.checkpoint();
-  const documents = (await repo.describe()).documents;
+  const { documents, definitions } = await repo.describe();
+  const sources = { ...definitions.documentSources };
+  const removed = new Set<string>();
+  const baseline = repo.startupSource && structuredClone(repo.startupSource);
   const files = new Set(await repo.allFiles());
   for (const item of report.documents) {
     const decision = choices.get(item.source);
@@ -204,7 +227,21 @@ export async function refreshProject(repo: MemoryRepository, body: Request, dire
     const { choice } = decision;
     const file = item.path;
     const doc = documents.find((d) => d.path === file);
-    const text = choice === 'keep' ? item.draft : choice === 'manual' ? decision.text : item.incoming;
+    const text =
+      choice === 'keep'
+        ? item.draft
+        : choice === 'manual'
+          ? decision.text
+          : choice === 'git'
+            ? item.committed
+            : item.incoming;
+    if (baseline) {
+      const current = baseline.files.find((entry) => entry.source === item.source);
+      if (current) current.text = item.incoming;
+      else if (choice !== 'keep') baseline.files.push({ source: item.source, path: file, text: item.incoming });
+      if (choice === 'remove' && item.review.graph.length)
+        throw new Error('Remove the graph links before deleting ' + file + ' or keep the Studio copy.');
+    }
     if (
       text === undefined ||
       (choice === 'remove' && (item.incoming !== null || !doc)) ||
@@ -214,6 +251,11 @@ export async function refreshProject(repo: MemoryRepository, body: Request, dire
     decisions.push({ source: item.source, path: file, choice, digest: contentHash(text) });
     if (choice === 'keep' || (doc && doc.text === text && item.previous === text)) continue;
     if (choice === 'remove') {
+      if (baseline && doc) {
+        baseline.files = baseline.files.filter((entry) => entry.source !== item.source);
+        delete sources[doc.id];
+        removed.add(doc.id);
+      }
       await repo.fs.promises.unlink(DIR + '/' + file);
       if (doc?.designText !== undefined) await repo.fs.promises.unlink(DIR + '/' + promptDesignPath(file));
       continue;
@@ -223,7 +265,13 @@ export async function refreshProject(repo: MemoryRepository, body: Request, dire
     if (!doc && files.has(promptDesignPath(file)))
       throw new Error('Review the existing design before importing ' + file);
     const saved = doc && readWorkspacePrompt(doc.text, doc.designText);
-    if (!saved) changes.push({ path: file, text });
+    if (baseline && !doc) {
+      const id = file.split('/')[1].replace(/\.md$/, '');
+      if (documents.some((existing) => existing.id === id))
+        throw new Error('Document ID already in use. Review ' + file + '.');
+      sources[id] = [item.source];
+      changes.push(startupDocument(item.source, file, text));
+    } else if (!saved) changes.push({ path: file, text });
     else {
       const annotations = reconcileNotes(saved.design, item.previous ?? '', saved.text, text);
       changes.push({
@@ -232,7 +280,20 @@ export async function refreshProject(repo: MemoryRepository, body: Request, dire
       });
     }
   }
-  await repo.patch(changes);
+  const groups = definitions.documentGroups
+    ?.map((group) => ({ ...group, documentIds: group.documentIds.filter((id) => !removed.has(id)) }))
+    .filter((group) => group.documentIds.length);
+  await repo.patch(
+    changes,
+    baseline
+      ? { ...definitions, documentSources: sources, ...(removed.size && groups && { documentGroups: groups }) }
+      : undefined,
+  );
+  if (baseline) {
+    baseline.commit = report.incoming;
+    repo.previousStartup = repo.startupSource;
+    repo.startupSource = baseline;
+  }
   const { prefix, previous, incoming, token } = report;
   repo.refreshHistory.push({ prefix, previous, incoming, token, revision: repo.revision, decisions, checkpoint });
 }

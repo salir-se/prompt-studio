@@ -44,6 +44,8 @@ export class MemoryRepository {
   branch = 'main';
   remote?: string;
   sourcePath?: string;
+  startupSource?: RepositoryData['startupSource'];
+  previousStartup?: RepositoryData['previousStartup'];
   openedWorktree = false;
   localSourceRoots: Record<string, string> = {};
   refreshHistory: RefreshEntry[] = [];
@@ -124,7 +126,9 @@ export class MemoryRepository {
       revision: this.revision,
       ...(this.lastDraft ? { lastDraft: { ...this.lastDraft } } : {}),
       name: this.name,
-      ...(this.sourcePath ? { refresh: { history: this.refreshHistory } } : {}),
+      ...(this.sourcePath
+        ? { refresh: { history: this.refreshHistory, ...(this.startupSource && { startup: true }) } }
+        : {}),
       branch: this.branch,
       ...(this.remote ? { remote: this.remote } : {}),
       documents,
@@ -245,6 +249,12 @@ export class MemoryRepository {
           await this.write(filepath, blob);
         } else if (this.vol.existsSync(`${DIR}/${filepath}`)) await this.fs.promises.unlink(`${DIR}/${filepath}`);
       }
+    }
+    if (this.startupSource && this.previousStartup) {
+      this.startupSource = this.previousStartup;
+      this.previousStartup = undefined;
+      const { blob } = await git.readBlob({ ...this.localGit, oid: ref, filepath: METADATA_PATH });
+      await this.write(METADATA_PATH, blob);
     }
     entry.rolledBack = true;
     this.revision++;
@@ -528,6 +538,8 @@ export class MemoryRepository {
       branch: this.branch,
       remote: this.remote,
       sourcePath: this.sourcePath,
+      startupSource: structuredClone(this.startupSource),
+      previousStartup: structuredClone(this.previousStartup),
       openedWorktree: this.openedWorktree,
       localSourceRoots: { ...this.localSourceRoots },
       refreshHistory: structuredClone(this.refreshHistory),
@@ -547,6 +559,8 @@ export class MemoryRepository {
       branch: data.branch,
       remote: data.remote,
       sourcePath: data.sourcePath,
+      startupSource: structuredClone(data.startupSource),
+      previousStartup: structuredClone(data.previousStartup),
       openedWorktree: data.openedWorktree ?? false,
       localSourceRoots: { ...data.localSourceRoots },
       refreshHistory: structuredClone(data.refreshHistory ?? []),

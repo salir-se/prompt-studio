@@ -87,6 +87,28 @@ test('Claude project startup is automatic even without a prompts directory', asy
     await expect(editor).toHaveValue(/Revised skill/);
     expect(await readFile(path.join(dir, '.claude/skills/demo/SKILL.md'), 'utf8')).toBe('On demand');
     expect(git('status', '--porcelain').toString().trim()).toBe('?? CLAUDE.local.md');
+
+    // Another developer updates the checkout between Studio visits.
+    await writeFile(path.join(dir, 'CLAUDE.md'), 'Committed instructions');
+    git('-c', 'user.name=Tester', '-c', 'user.email=test@example.com', 'commit', '-qam', 'Update instructions');
+    await writeFile(path.join(dir, 'CLAUDE.md'), 'Work in progress');
+    await writeFile(path.join(dir, '.claude/skills/demo/SKILL.md'), 'New skill on disk');
+    await page.reload();
+    await page.getByRole('button', { name: 'Your prompts', exact: true }).click();
+    await page.getByText('Refresh from Git and disk', { exact: true }).click();
+    await page.getByRole('button', { name: 'Preview changes' }).click();
+    await expect(page.getByText(/2 documents to review/)).toBeVisible();
+    await expect(page.getByText(/Conflicting draft/)).toBeVisible();
+    await page.getByLabel('Resolution for prompts/claude.md').selectOption('git');
+    await page.getByLabel('Resolution for skills/demo/SKILL.md').selectOption('source');
+    const refresh = page.getByRole('button', { name: 'Apply reviewed changes' });
+    await refresh.click();
+    await expect(refresh).toHaveCount(0);
+    await sidebar.getByTestId('prompt-root-claude').click();
+    await expect(editor).toHaveValue('Committed instructions');
+    await sidebar.getByTestId('prompt-root-demo').click();
+    await expect(editor).toHaveValue('New skill on disk');
+    expect(await readFile(path.join(dir, 'CLAUDE.md'), 'utf8')).toBe('Work in progress');
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

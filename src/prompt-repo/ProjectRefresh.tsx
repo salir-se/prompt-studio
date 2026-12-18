@@ -19,6 +19,7 @@ const labels = {
 const choices = {
   keep: 'Keep Studio version',
   source: 'Use source text',
+  git: 'Use Git version',
   manual: 'Edit merged text',
   remove: 'Remove from Studio',
 };
@@ -58,13 +59,25 @@ function DocumentReview({
   disabled: boolean;
 }) {
   const { source, draft, previous, incoming, review } = item;
+  const disk = item.committed !== undefined;
   const kind =
-    incoming === null ? 'Removed' : previous === null ? 'Added' : previous === incoming ? 'Local edits' : 'Modified';
+    incoming === null
+      ? 'Removed'
+      : previous === null
+        ? 'Added'
+        : previous === incoming
+          ? item.gitChanged
+            ? 'Git changed'
+            : 'Local edits'
+          : 'Modified';
   return (
     <section className="grid min-w-0 gap-2 rounded-lg border p-3" aria-label={source}>
       <h4 className="break-all font-medium">{source}</h4>
       <div className="text-muted-foreground">
         {kind}
+        {disk && item.gitChanged && previous !== incoming && ' · Git changed'}
+        {disk && item.committed !== incoming && ' · Uncommitted on disk'}
+        {item.addition && <p>Imports as a standalone document. Add it to the graph when ready.</p>}
         {item.conflict && <strong className="text-destructive"> · Conflicting draft</strong>}
         {item.path !== source && <p>Studio file · {item.path}</p>}
       </div>
@@ -75,7 +88,13 @@ function DocumentReview({
           <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words bg-muted p-2 text-xs">
             {previous ?? 'Absent'}
           </pre>
-          <strong>Incoming changes</strong>
+          {disk && item.committed !== incoming && (
+            <>
+              <strong>Git version at HEAD</strong>
+              <Changes before={previous} after={item.committed!} />
+            </>
+          )}
+          <strong>{disk ? 'Current file on disk' : 'Incoming changes'}</strong>
           <Changes before={previous} after={incoming} />
           <strong>Studio draft changes</strong>
           <Changes before={previous} after={draft} />
@@ -137,12 +156,18 @@ function DocumentReview({
           <option value="" disabled>
             Choose a resolution
           </option>
-          <option value="keep">{choices.keep}</option>
-          {incoming !== null && <option value="source">{choices.source}</option>}
-          {incoming === null && draft !== null && <option value="remove">{choices.remove}</option>}
+          <option value="keep">{item.addition ? 'Skip for now' : choices.keep}</option>
+          {incoming !== null && <option value="source">{disk ? 'Use file on disk' : choices.source}</option>}
+          {item.committed != null && item.committed !== incoming && <option value="git">{choices.git}</option>}
+          {incoming === null && draft !== null && !(disk && review.graph.length) && (
+            <option value="remove">{choices.remove}</option>
+          )}
           <option value="manual">{choices.manual}</option>
         </select>
       </label>
+      {disk && incoming === null && !!review.graph.length && (
+        <p>Remove graph links before deleting this document from Studio.</p>
+      )}
       {value?.choice === 'manual' && (
         <textarea
           className={field + ' font-mono'}
@@ -175,7 +200,7 @@ export function ProjectRefresh({
   const refresh = workspace.refresh;
   const [prefixes, setPrefixes] = useState<string[]>([]);
   useEffect(() => {
-    if (!project?.refresh) return;
+    if (!project?.refresh || project.refresh.startup) return;
     const query = new URLSearchParams({ projectId: project.projectId, revision: String(project.revision) });
     const mapped = Object.values(project.definitions.documentSources ?? {})
       .flat()
@@ -195,16 +220,20 @@ export function ProjectRefresh({
     };
   }, [project]);
   if (!project?.refresh || !refresh) return null;
+  const startup = project.refresh.startup;
   const latest = project.refresh.history.at(-1);
   const source = { ...(prefix ? { prefix } : {}), ...(previous ? { previous } : {}) };
   const blocked = busy || !!draft || !!report?.unsaved || report?.revision !== project.revision;
   return (
     <details className="min-w-0 break-words rounded-lg border p-3 text-sm">
-      <summary className="cursor-pointer font-medium">Refresh from Git</summary>
+      <summary className="cursor-pointer font-medium">
+        {startup ? 'Refresh from Git and disk' : 'Refresh from Git'}
+      </summary>
       <div className="mt-3 grid min-w-0 gap-3">
         <p>
-          Compare committed Markdown with the Studio draft. Changes stay in Studio. Review checks and dependencies
-          separately.
+          {startup
+            ? 'Compare the last import or refresh with the latest Git commit, files on disk and your Studio edits. Changes apply only to Studio.'
+            : 'Compare committed Markdown with the Studio draft. Changes stay in Studio. Review checks and dependencies separately.'}
         </p>
         {!!prefixes.length && (
           <label>
@@ -225,18 +254,20 @@ export function ProjectRefresh({
             </select>
           </label>
         )}
-        <label>
-          Previous commit
-          <input
-            className={field}
-            placeholder={prefix ? 'Full SHA for the first refresh' : 'Defaults to the last refresh or import'}
-            value={previous}
-            onChange={(e) => {
-              setPrevious(e.target.value.trim());
-              setReport(undefined);
-            }}
-          />
-        </label>
+        {!startup && (
+          <label>
+            Previous commit
+            <input
+              className={field}
+              placeholder={prefix ? 'Full SHA for the first refresh' : 'Defaults to the last refresh or import'}
+              value={previous}
+              onChange={(e) => {
+                setPrevious(e.target.value.trim());
+                setReport(undefined);
+              }}
+            />
+          </label>
+        )}
         <Button
           variant="outline"
           type="button"
@@ -330,7 +361,7 @@ export function ProjectRefresh({
                 </p>
                 {entry.decisions.map((d) => (
                   <p key={d.source}>
-                    {d.source} · {choices[d.choice]}
+                    {d.source} · {startup && d.choice === 'source' ? 'Use file on disk' : choices[d.choice]}
                   </p>
                 ))}
               </div>

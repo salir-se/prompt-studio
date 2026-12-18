@@ -144,7 +144,10 @@ function PathList({ project, id }: ListProps) {
         {paths.map((path, index) => {
           const resolved = Object.hasOwn(local.paths, path) ? local.paths[path] : undefined;
           const prefix = index >= 2 && sourcePrefix(path);
-          const missing = prefix && local.roots && !Object.hasOwn(local.roots, prefix) ? 'Not mapped' : 'Unavailable';
+          const missing =
+            !project.refresh?.startup && prefix && local.roots && !Object.hasOwn(local.roots, prefix)
+              ? 'Not mapped'
+              : 'Unavailable';
           const value =
             format === 'local' ? (resolved ?? path) : format === 'windows' ? path.replaceAll('/', '\\') : path;
           return (
@@ -157,7 +160,7 @@ function PathList({ project, id }: ListProps) {
           );
         })}
       </ul>
-      {format === 'local' && local.roots && prefixes.size > 0 && (
+      {format === 'local' && !project.refresh?.startup && local.roots && prefixes.size > 0 && (
         <details className="mt-4 border-t pt-3 text-xs">
           <summary className="cursor-pointer font-medium">Source folders</summary>
           <p className="mt-2 text-muted-foreground">

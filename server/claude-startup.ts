@@ -61,8 +61,9 @@ export async function claudeStartup(
   localAccess: boolean,
   directory: string | null,
   preview: string | null,
+  snapshot?: { files: string[]; read: (path: string) => Promise<string> },
 ): Promise<ClaudeStartup> {
-  const files = await projectFileIndex(repo);
+  const files = snapshot?.files ?? (await projectFileIndex(repo));
   const indexed = new Set(files);
   const dirs = new Set(['']);
   for (const file of files) {
@@ -111,7 +112,7 @@ export async function claudeStartup(
         throw new Error('Unavailable');
       text = new TextDecoder('utf-8', { fatal: true }).decode(await readFile(disk));
       if (text.includes('\0')) throw new Error('Binary');
-    } else text = (await readProjectFile(repo, path)).text;
+    } else text = snapshot ? await snapshot.read(path) : (await readProjectFile(repo, path)).text;
     budget -= Buffer.byteLength(text);
     cache.set(path, text);
     return text;
