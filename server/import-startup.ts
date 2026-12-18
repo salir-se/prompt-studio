@@ -89,7 +89,7 @@ export async function importStartup(
       graph.edges.push({
         from,
         to: ids.get(row.path)!,
-        kind: row.path.startsWith('.claude/agents/') ? 'delegated' : 'conditional',
+        kind: row.delegated ? 'delegated' : 'conditional',
         trigger: row.reason,
         source: 'Claude Code startup',
         ...(row.fork && { session: 'fresh' as const }),

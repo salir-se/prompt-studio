@@ -4,6 +4,7 @@ export interface StartupFile {
   local?: boolean;
   metadata?: boolean;
   fork?: boolean;
+  delegated?: boolean;
 }
 
 export interface ClaudeStartup {

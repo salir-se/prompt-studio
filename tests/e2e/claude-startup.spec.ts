@@ -15,6 +15,8 @@ test('Claude project startup is automatic even without a prompts directory', asy
       '.claude/rules/common.md': 'General instructions',
       '.claude/skills/demo/SKILL.md': 'On demand',
       '.claude/rules/client.md': '---\npaths: [src/**]\n---\nConditional',
+      'ui/.claude/agents/reviewer.md': '---\nname: reviewer\ndescription: Check the UI\n---\nReview on delegation',
+      'other/.claude/agents/unused.md': 'Sibling',
       'ui/CLAUDE.md': 'Nested',
     };
     for (const [file, text] of Object.entries(files)) {
@@ -52,6 +54,11 @@ test('Claude project startup is automatic even without a prompts directory', asy
     await expect(modal.getByRole('region', { name: 'On demand' })).toContainText('src/**');
     await modal.getByLabel('Launch folder').selectOption('ui/');
     await expect(initial).toContainText('ui/CLAUDE.md');
+    await expect(initial).not.toContainText('reviewer.md');
+    await expect(modal.getByRole('region', { name: 'Discovered at startup' })).toContainText(
+      'ui/.claude/agents/reviewer.md',
+    );
+    await expect(modal).not.toContainText('unused.md');
     await initial.getByRole('button', { name: /docs\/check.md/ }).click();
     await expect(modal).toContainText('Follow these steps.');
     await expect(page).toHaveURL(/instruction=2/);
@@ -67,18 +74,19 @@ test('Claude project startup is automatic even without a prompts directory', asy
     await modal.getByRole('button', { name: 'Back to sequence' }).click();
     await modal.getByLabel('Launch folder').selectOption('ui/');
     await expect(initial).toContainText('ui/CLAUDE.md');
-    await expect(modal).toContainText('6 editable files');
+    await expect(modal).toContainText('7 editable files');
     await modal.getByRole('button', { name: 'Import as project' }).click();
     const graph = page.getByRole('dialog', { name: 'Context graph' });
     await expect(graph).toContainText('ui/CLAUDE.md');
     await expect(graph).toContainText('Full instructions when invoked');
+    await expect(graph).toContainText('Full instructions when delegated');
     await expect(graph).not.toContainText('CLAUDE.local.md');
     await expect(graph.getByRole('button', { name: 'Save sequence' })).toBeDisabled();
     await page.reload();
     await graph.getByRole('button', { name: /skills\/demo\/SKILL.md/ }).click();
     const editor = page.getByRole('textbox', { name: 'Prompt markdown' });
     await expect(editor).toHaveValue('On demand');
-    await expect(sidebar.getByTestId('prompt-root-count')).toHaveText('(6)');
+    await expect(sidebar.getByTestId('prompt-root-count')).toHaveText('(7)');
     await editor.fill('Revised skill');
     const apply = page.getByRole('button', { name: 'Apply changes' });
     await apply.click();
