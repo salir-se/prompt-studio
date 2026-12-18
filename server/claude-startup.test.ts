@@ -6,6 +6,7 @@ import path from 'node:path';
 import { expect, it } from 'vitest';
 import { MemoryRepository } from '../src/prompt-repo/memory-repository';
 import { claudeStartup } from './claude-startup';
+import { importStartup } from './import-startup';
 
 async function project(files: Record<string, string>) {
   return MemoryRepository.importArchive({
@@ -130,4 +131,72 @@ it('keeps local-only instructions outside the archive and ignores symlinks and u
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+it('imports only eligible documents into a separate project, preserving order, triggers and source paths', async () => {
+  const paths = [
+    'CLAUDE.md',
+    'docs/build.md',
+    'api/CLAUDE.md',
+    '.claude/agents/editor.md',
+    '.claude/skills/build/SKILL.md',
+  ];
+  const source = await project({
+    'CLAUDE.md': 'Read @docs/build.md',
+    'docs/build.md': 'Build first',
+    'CLAUDE.local.md': 'Private',
+    'api/CLAUDE.md': 'API',
+    '.claude/agents/editor.md': 'Review',
+    '.claude/skills/build/SKILL.md': '---\ncontext: fork\n---\nBuild',
+    '.claude/settings.json': 'Settings',
+    'unrelated.md': 'Other',
+    'prompts/main.md': 'Original',
+    '.prompt-studio/project.json': JSON.stringify({
+      format: 'prompt-studio-project@1',
+      name: 'Original',
+      variables: [],
+      tools: [],
+      contextGraph: { entryPoints: ['main'], edges: [] },
+    }),
+  });
+  const original = await source.describe();
+  const copy = await importStartup(source, false, 'api/', paths);
+  const { documentSources, documentGroups, contextGraph } = await copy.definitions();
+  expect(copy.projectId).not.toBe(source.projectId);
+  expect(await source.describe()).toEqual(original);
+  expect(documentSources).toEqual({
+    claude: [paths[0]],
+    build: [paths[1]],
+    'claude-2': [paths[2]],
+    editor: [paths[3]],
+    'build-2': [paths[4]],
+  });
+  expect(documentGroups?.map((group) => group.documentIds)).toEqual([
+    ['claude', 'build', 'claude-2'],
+    ['editor', 'build-2'],
+  ]);
+  expect(contextGraph?.entryPoints).toEqual(['claude']);
+  expect(contextGraph?.edges).toMatchObject([
+    { from: 'claude', to: 'build', kind: 'ordered' },
+    { from: 'build', to: 'claude-2', kind: 'ordered' },
+    { from: 'claude-2', to: 'editor', kind: 'delegated' },
+    { from: 'claude-2', to: 'build-2', kind: 'conditional', session: 'fresh' },
+  ]);
+  expect(await copy.read('skills/build-2/SKILL.md')).toBe('---\ncontext: fork\n---\nBuild');
+  const files = (await copy.archive()).files.map((file) => file.path);
+  expect(files).toHaveLength(11);
+  expect(files).not.toContain('CLAUDE.local.md');
+  expect(files).not.toContain('.claude/settings.json');
+  expect(files).not.toContain('unrelated.md');
+  expect(files).not.toContain('prompts/main.md');
+});
+
+it('rejects stale or forged previews and keeps a skills-only import out of startup', async () => {
+  const skill = '.claude/skills/demo/SKILL.md';
+  const source = await project({ [skill]: 'Demo', 'other.md': 'Unrelated' });
+  await expect(importStartup(source, false, 'gone/', [skill])).rejects.toThrow('changed');
+  await expect(importStartup(source, false, '', [skill, 'other.md'])).rejects.toThrow('changed');
+  const copy = await importStartup(source, false, '', [skill]);
+  expect((await copy.definitions()).contextGraph).toBeUndefined();
+  expect(await copy.read('skills/demo/SKILL.md')).toBe('Demo');
 });

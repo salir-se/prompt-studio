@@ -3,6 +3,7 @@ export interface StartupFile {
   reason: string;
   local?: boolean;
   metadata?: boolean;
+  fork?: boolean;
 }
 
 export interface ClaudeStartup {
@@ -13,4 +14,11 @@ export interface ClaudeStartup {
   later: StartupFile[];
   warnings: string[];
   preview?: { path: string; text: string };
+}
+
+export function startupImportFiles(plan: ClaudeStartup) {
+  function shareable(file: StartupFile) {
+    return !file.local && !/(^|\/)CLAUDE\.local\.md$/i.test(file.path);
+  }
+  return { startup: plan.startup.filter(shareable), later: plan.later.filter(shareable) };
 }

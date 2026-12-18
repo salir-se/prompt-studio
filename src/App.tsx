@@ -78,7 +78,7 @@ export function App(props: AppProps = {}): React.JSX.Element {
             (!workspace.generation ||
               (openingLink && workspace.generation === 1 && linkedProject === workspace.project?.projectId))
               ? entry
-              : undefined
+              : workspace.initialEntry
           }
           workspace={workspace}
         />

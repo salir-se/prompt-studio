@@ -262,7 +262,9 @@ export function PromptRepoPanel({
                 onSubmit={(event) => {
                   event.preventDefault();
                   void run(async () => {
-                    await workspace.switchProject('open', {
+                    const previewStartup =
+                      (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'startup';
+                    await workspace.switchProject(previewStartup ? 'preview-startup' : 'open', {
                       ...(/^https:\/\//i.test(location) ? { url: location } : { path: location }),
                       ...(sourceBranch.trim() ? { branch: sourceBranch.trim() } : {}),
                     });
@@ -273,7 +275,8 @@ export function PromptRepoPanel({
                 <div>
                   <h3 className="text-base font-semibold">Bring a project</h3>
                   <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                    Open a repository from this computer or GitHub.
+                    Open a Git repository from this computer or GitHub. Preview a Claude Code setup to import its
+                    instructions and skills.
                   </p>
                 </div>
                 <label htmlFor="project-location">
@@ -297,9 +300,14 @@ export function PromptRepoPanel({
                     placeholder="Use the default branch"
                   />
                 </label>
-                <Button variant="outline" className={button} disabled={busy} type="submit">
-                  Open project
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" className={button} disabled={busy} type="submit">
+                    Open project
+                  </Button>
+                  <Button className={button} disabled={busy} type="submit" value="startup">
+                    Preview Claude Code import
+                  </Button>
+                </div>
               </form>
             </div>
             <LinkedDetails param="githubAccess">
