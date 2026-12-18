@@ -1,3 +1,4 @@
+import type { RefreshEntry } from './refresh-types';
 import { randomUUID } from 'node:crypto';
 import * as disk from 'node:fs';
 import * as files from 'node:fs/promises';
@@ -44,6 +45,7 @@ export class MemoryRepository {
   remote?: string;
   sourcePath?: string;
   localSourceRoots: Record<string, string> = {};
+  refreshHistory: RefreshEntry[] = [];
   baseCommit?: string;
   publication?: Publication;
   constructor(public name: string) {}
@@ -121,6 +123,7 @@ export class MemoryRepository {
       revision: this.revision,
       ...(this.lastDraft ? { lastDraft: { ...this.lastDraft } } : {}),
       name: this.name,
+      ...(this.sourcePath ? { refresh: { history: this.refreshHistory } } : {}),
       branch: this.branch,
       ...(this.remote ? { remote: this.remote } : {}),
       documents,
@@ -226,6 +229,26 @@ export class MemoryRepository {
       return git.resolveRef({ ...gitRepo, ref: 'HEAD' });
     }
   }
+  async rollbackRefresh(token: string) {
+    const entry = this.refreshHistory.at(-1);
+    if (!entry || entry.rolledBack || entry.token !== token || entry.revision !== this.revision)
+      throw new Error('The project has changed since this refresh. Restore individual checkpoints instead.');
+    const ref = entry.checkpoint;
+    const files = new Set(await git.listFiles({ ...this.localGit, ref }));
+    for (const { path, choice } of entry.decisions) {
+      if (choice === 'keep') continue;
+      for (const filepath of [path, promptDesignPath(path)]) {
+        if (!writableProjectPath(filepath)) throw new Error('Invalid refresh path.');
+        if (files.has(filepath)) {
+          const { blob } = await git.readBlob({ ...this.localGit, oid: ref, filepath });
+          await this.write(filepath, blob);
+        } else if (this.vol.existsSync(`${DIR}/${filepath}`)) await this.fs.promises.unlink(`${DIR}/${filepath}`);
+      }
+    }
+    entry.rolledBack = true;
+    this.revision++;
+    await this.describe();
+  }
   async history(file?: string, checkpoints = false) {
     if (file && !writableProjectPath(file)) throw new Error('That file is outside the project.');
     if (checkpoints && !this.hasCheckpoints) return [];
@@ -276,7 +299,7 @@ export class MemoryRepository {
       commit: local ? await this.checkpoint() : await this.commit(`Restore ${file}`),
     };
   }
-  static async local(location: string, requestedBranch?: string) {
+  static async localGitObjects(location: string) {
     const absolute = await files.realpath(path.resolve(location));
     const repo = new MemoryRepository(path.basename(absolute).replace(/\.git$/, '') || 'prompts');
     const gitdir = disk.existsSync(path.join(absolute, '.git')) ? path.join(absolute, '.git') : absolute;
@@ -286,6 +309,7 @@ export class MemoryRepository {
     let copiedBytes = 0;
     let copiedFiles = 0;
     async function copy(from: string, to: string): Promise<void> {
+      if ((await files.lstat(from)).isSymbolicLink()) throw new Error('Linked Git metadata is unsupported.');
       for (const entry of await files.readdir(from, { withFileTypes: true })) {
         if (entry.isSymbolicLink()) throw new Error('Repositories containing symbolic links are not supported.');
         if (entry.isDirectory()) await copy(path.join(from, entry.name), `${to}/${entry.name}`);
@@ -312,6 +336,10 @@ export class MemoryRepository {
       }
     }
     repo.sourcePath = absolute;
+    return { repo, absolute, gitdir };
+  }
+  static async local(location: string, requestedBranch?: string) {
+    const { repo, absolute, gitdir } = await MemoryRepository.localGitObjects(location);
     const currentBranch = await git.currentBranch({ fs: repo.fs, dir: DIR });
     if (!requestedBranch && !currentBranch)
       throw new Error('This repository has a detached HEAD. Check out a branch before opening it.');
@@ -499,6 +527,7 @@ export class MemoryRepository {
       remote: this.remote,
       sourcePath: this.sourcePath,
       localSourceRoots: { ...this.localSourceRoots },
+      refreshHistory: structuredClone(this.refreshHistory),
       baseCommit: this.baseCommit,
       publication: this.publication,
       files: encoded,
@@ -516,6 +545,7 @@ export class MemoryRepository {
       remote: data.remote,
       sourcePath: data.sourcePath,
       localSourceRoots: { ...data.localSourceRoots },
+      refreshHistory: structuredClone(data.refreshHistory ?? []),
       baseCommit: data.baseCommit,
       publication: data.publication,
     });

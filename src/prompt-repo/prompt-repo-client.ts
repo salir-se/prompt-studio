@@ -136,6 +136,7 @@ export async function sendPromptRepository(): Promise<{ readonly ok: boolean; re
 }
 
 export interface WorkspaceProject {
+  readonly refresh?: { history: import('./refresh-types').RefreshEntry[] };
   readonly files?: readonly string[];
   readonly ok: true;
   readonly open: true;

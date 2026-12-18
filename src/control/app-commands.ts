@@ -49,6 +49,7 @@ export interface AppCommandSurface {
   readonly saveAnnotations?: (notes: readonly PromptAnnotation[]) => Promise<void>;
   /** Checks, findings and check proposals of the open prompt. */
   readonly verification?: VerificationCommandSurface;
+  readonly refreshProject?: (input: import('../prompt-repo/refresh-types').RefreshRequest) => Promise<unknown>;
   readonly evaluation?: EvaluationCommandScope;
 }
 
@@ -102,6 +103,10 @@ export function buildAppCommands(surface: AppCommandSurface): Record<string, Con
     ...verification,
     ...buildEvaluationCommands(surface.evaluation),
     readEditorResource: (raw) => readEditorResource(surface, raw, verification?.getFindings),
+    refreshProject: async (raw) => {
+      if (!surface.refreshProject) throw new Error('Open a local project first.');
+      return surface.refreshProject(raw as import('../prompt-repo/refresh-types').RefreshRequest);
+    },
     listDocuments: () =>
       surface.roots.map(({ id, title, loadability, toolNames, design, group, documentGroup }) => {
         const unresolvedComments = reviewCount(design?.annotations);

@@ -167,6 +167,20 @@ Keep literal one-line examples in inline code or a `text` fence. Skill front mat
 If a code example fails validation, Studio keeps its source and shows a warning. Formatting also stops if a highlight
 cannot be moved safely. Use **Verify** on the saved prompt to check the instructions and examples.
 
+## Review external prompt changes
+
+Open a local Git checkout in standalone Studio. Commit upstream changes before comparing. Studio reads committed Markdown and keeps the checkout untouched.
+
+1. Choose **Your prompts → Project → Refresh from Git**. The project checkout uses the commit at import or the last completed refresh as its starting point. You can enter a different full commit ID.
+2. For a sibling checkout, [map a source folder](#files-and-recovery) first. Select its prefix and supply the previous 40-character Git commit ID on the first refresh. Each reviewed document needs one declared Markdown source under that prefix. Use regular Git checkouts without symbolic links.
+3. Choose **Preview changes**. Compare the previous text, incoming changes at the checkout’s current commit, and your Studio draft. A conflict means both sides changed differently. Finish any private editor draft and preview again before applying.
+4. Review the block changes, SHA-256 digests and dependencies. A file with the same name elsewhere cannot inherit the original document’s notes. Paths outside the project layout or selected mapping appear separately when they share a filename. Update the mapping separately if needed.
+5. For each document, keep the Studio version, use the source text, enter a manual merge or confirm removal. Choose **Apply reviewed changes**. If the project, committed source, mapping or evaluation data changed, preview again.
+
+Notes follow an unchanged paragraph only when its full text and section match uniquely across the three versions. Rewritten or ambiguous paragraphs leave their notes detached for review. Review tools, graph links, criteria, suites and prior evaluations before relying on them. Studio keeps the local design and records metadata differences for review. It does not import external tool definitions, run evaluations or modify the source checkout.
+
+Open **Refresh history** to see past decisions. **Roll back last refresh** restores the affected files and their designs until another project revision is saved. After later edits, use individual automatic checkpoints under **Versions**. For repeatable reviews, see [the CLI workflow](remote-control.md#review-a-source-refresh).
+
 ## Follow an agent across refreshes
 
 Keep the same tab open as the agent edits. After a reload, Studio opens the current server version of the

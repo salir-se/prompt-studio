@@ -16,6 +16,7 @@ import {
 } from '../src/prompt-repo/project-files';
 import { workspaceFiles } from '../src/prompt-repo/workspace-document';
 import { canUseLocalPaths, localSourcePaths, setSourceRoot } from './source-paths';
+import { refreshBody, refreshProject } from './project-refresh';
 import { publishGithubProject } from './github-publish';
 import { createProjectTag, parseProjectTag } from './project-tags';
 
@@ -199,6 +200,21 @@ export function createPromptRepoHandler(options: {
           return;
         }
         const raw = await readJson(req);
+        if (operation === '/refresh') {
+          const body = refreshBody(raw);
+          if (body instanceof type.errors) throw new Error('Supply a valid refresh request and project revision.');
+          const active = checkIdentity(body, true);
+          if (!canUseLocalPaths(active, req, options.bindHost))
+            throw new Error('Open a local checkout in the standalone editor to refresh.');
+          const repo = active.copy();
+          const report = await refreshProject(repo, body, options.workspaceDir);
+          if (report) sendJson(res, 200, { ok: true, report });
+          else {
+            await store.adopt(repo);
+            sendJson(res, 200, await describe());
+          }
+          return;
+        }
         if (operation === '/source-root') {
           const body = mappingBody(raw);
           if (body instanceof type.errors) throw new Error('Choose a source prefix and checkout.');
