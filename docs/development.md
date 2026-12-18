@@ -19,6 +19,21 @@ STUDIO_REPO_ROOT=/path/to/prompts bun run dev   # edit another project
 The dev server binds to `127.0.0.1` only. That is a security boundary: the server reads and writes project
 files for whoever can reach it. `src/undeployable.test.ts` fails if the binding is widened.
 
+## Run the standalone app
+
+Use the Vite editor above for changes to shared UI or the starter catalog. To exercise project import,
+local recovery, Run, or Evaluations against your checkout, launch the full app from the repository root.
+
+```bash
+bun run build
+STUDIO_REPO_ROOT="$PWD" STUDIO_STATIC_DIR="$PWD/dist" \
+  STUDIO_MANIFEST_PATH="$PWD/src/manifest/default.manifest.json" bun server/main.ts
+```
+
+Open `http://127.0.0.1:5273/` and check that **Your prompts** shows the intended project. Stop any
+other Studio instance you started on that port before switching modes. Keep the server on loopback.
+Rebuild after frontend changes and reload the tab. Restart the server after server changes.
+
 ## Repository layout
 
 | Path | What it holds |
@@ -39,7 +54,21 @@ files for whoever can reach it. `src/undeployable.test.ts` fails if the binding 
 | `demos/course` | Narration, shot lists and fake-model specification for the course videos. |
 | `tests/e2e` | Playwright journeys against the real dev server. |
 
+## Issues and pull requests
+
+Reproduce the reported workflow and update the issue with the expected and observed behavior before
+editing the implementation. Keep one pull request per issue. Start a bug fix with a failing regression
+test. For changes to saved work, reopen the project and check the result, including any unsaved drafts
+that should survive navigation.
+
+Follow [CONTRIBUTING.md](../CONTRIBUTING.md) for documentation, changelog, and review requirements.
+For UI changes, include screenshots in light and dark themes and at a width of 375 px.
+
 ## Checks
+
+`bun run ci` covers the static checks, app and package tests, and build. Run the affected Playwright
+journeys separately. For example, `bun run test:e2e -- mcp-annotations.spec.ts` exercises reasoning notes
+through the browser, CLI, and MCP.
 
 ```bash
 bun run lint         # bun lint + bun fmt --check

@@ -50,6 +50,10 @@ of the parameters, side effects, completion levels) and the limits. `ps capabili
 
 ## Target identity
 
+Before editing, confirm the active project, document, and draft in the chosen tab. Preserve any unapplied
+work. Prefer a section edit for a local change, then read the text and annotations back from the same
+tab to verify the result. See the [CLI](cli.md) and [MCP tools](mcp.md#tools) for the corresponding commands.
+
 - Each editor tab gets a `browserId` (for example `tab-3f2a…`) in its `welcome`.
 - The tab keeps the id in `sessionStorage` and asks for it again after a reload (`resumeBrowserId`). The gateway
   grants it only when no live socket holds that id; otherwise the tab gets a new one. A second tab never takes

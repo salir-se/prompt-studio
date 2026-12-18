@@ -258,6 +258,10 @@ prompt body does not see the Design panel.
 
 ### Reasoning annotations
 
+Every sentence in a prompt should have a clear reason. Attach a note to the passage explaining what
+requirement it protects and what could go wrong if it changed. After a rewrite, check that each note
+still explains the intended passage. See [reasoning notes in Write](user-guide.md#explain-a-passage-with-a-reasoning-note).
+
 The optional `design.annotations` array belongs in the design JSON. Each entry has a unique nonempty
 string `id`, a zero-based UTF-16 `start` offset in the Markdown, an exact `quote`, the author's
 `reasoning` and a `color` of `amber`, `mint`, `sky`, `violet` or `rose`. Both text fields must contain
