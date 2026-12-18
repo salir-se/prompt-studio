@@ -62,7 +62,12 @@ export function useWorkspaceProject() {
   const queue = useRef<Promise<void>>(Promise.resolve());
   const recovery = useRef<Recovery>({ revision: 0, patches: [] });
   const blocked = useRef(false);
-  const [generation, setGeneration] = useState(0);
+  const [{ generation, initialEntry }, setEditor] = useState<{ generation: number; initialEntry?: URLSearchParams }>({
+    generation: 0,
+  });
+  function remount(entry?: URLSearchParams) {
+    setEditor((state) => ({ generation: state.generation + 1, initialEntry: entry }));
+  }
   const loadGeneration = useRef(0);
   const accept = useCallback((next: WorkspaceProject) => {
     current.current = next;
@@ -210,7 +215,7 @@ export function useWorkspaceProject() {
       const patches = [...recovery.current.patches];
       for (const patch of patches) await enqueue(patch);
       setError(null);
-      if (!keepEditor) setGeneration((value) => value + 1);
+      if (!keepEditor) remount();
     }, false);
   }
   async function reopenOriginalProject(): Promise<void> {
@@ -238,17 +243,31 @@ export function useWorkspaceProject() {
       blocked.current = false;
       accept(latest);
       setError(null);
-      setGeneration((value) => value + 1);
+      remount();
     }, false);
   }
-  async function switchProject(command: 'new' | 'open' | 'resume' | 'import', input: unknown): Promise<void> {
+  async function switchProject(
+    command: 'new' | 'open' | 'resume' | 'import' | 'preview-startup' | 'import-startup',
+    input: unknown,
+  ): Promise<void> {
     await exclusive(async () => {
-      const next = await projectCommand(command, input);
+      const next = await projectCommand(command === 'preview-startup' ? 'open' : command, input);
       accept(next);
       recovery.current = { revision: next.revision, patches: [] };
       blocked.current = false;
       setRecoveryBackups(recoveryBackupsFor(next.projectId, ownedKey(next.projectId)));
-      setGeneration((value) => value + 1);
+      if (command === 'preview-startup') {
+        remount(new URLSearchParams({ project: next.projectId, dialog: 'startup' }));
+      } else if (command === 'import-startup') {
+        const first = next.definitions.documentGroups?.[0]?.documentIds[0];
+        remount(
+          new URLSearchParams({
+            project: next.projectId,
+            ...(first && { doc: first }),
+            ...(next.definitions.contextGraph && { dialog: 'context' }),
+          }),
+        );
+      } else remount();
       setError(null);
     });
   }
@@ -300,7 +319,7 @@ export function useWorkspaceProject() {
       const next = await projectCommand('refresh', body);
       accept(next);
       recovery.current.revision = next.revision;
-      setGeneration((value) => value + 1);
+      remount();
       return { projectId, revision: next.revision, history: next.refresh?.history };
     });
   }
@@ -310,7 +329,7 @@ export function useWorkspaceProject() {
       const { projectId, revision } = current.current;
       accept(await projectCommand('restore', { projectId, revision, path, commit }));
       recovery.current.revision = current.current.revision;
-      setGeneration((value) => value + 1);
+      remount();
     });
   }
   async function exportProject(): Promise<ProjectArchive> {
@@ -343,6 +362,7 @@ export function useWorkspaceProject() {
     removeRecoveryBackup,
     project,
     generation,
+    initialEntry,
     loading,
     error,
     pending,
@@ -362,6 +382,6 @@ export function useWorkspaceProject() {
   };
 }
 type Controller = ReturnType<typeof useWorkspaceProject>;
-type OptionalFeatures = 'refresh' | 'recoveryBackups' | 'recoverBackup' | 'removeRecoveryBackup';
+type OptionalFeatures = 'initialEntry' | 'refresh' | 'recoveryBackups' | 'recoverBackup' | 'removeRecoveryBackup';
 export type WorkspaceProjectController = Omit<Controller, OptionalFeatures> &
   Partial<Pick<Controller, OptionalFeatures>>;

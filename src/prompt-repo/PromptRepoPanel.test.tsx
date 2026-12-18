@@ -149,6 +149,15 @@ describe('PromptRepoPanel', () => {
     expect(controls.indexOf(screen.getByRole('alert'))).toBeLessThan(createIndex);
     expect(controls.indexOf(screen.getByRole('button', { name: 'Retry saving' }))).toBeLessThan(createIndex);
   });
+  it('starts a Claude Code import from the welcome screen using the chosen checkout', async () => {
+    mockRead();
+    const state = { ...workspace(), project: null };
+    const user = userEvent.setup();
+    render(<PromptRepoPanel workspace={state} presentation="welcome" onClose={() => undefined} />);
+    await user.type(screen.getByLabelText('Repository URL or filesystem path'), '/work/app');
+    await user.click(screen.getByRole('button', { name: 'Preview Claude Code import' }));
+    expect(state.switchProject).toHaveBeenCalledWith('preview-startup', { path: '/work/app' });
+  });
   it('opens either a filesystem path or HTTPS repository with the shared project controller', async () => {
     mockRead();
     const state = workspace();

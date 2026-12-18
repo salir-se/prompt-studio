@@ -227,6 +227,8 @@ export function ContextExplorer({
     }
     const root = roots.get(id);
     const path = paths.get(id);
+    const sources = project.definitions.documentSources;
+    const source = sources && Object.hasOwn(sources, id) && sources[id].length === 1 ? sources[id][0] : undefined;
     const canPreview = !root && !!path && startupFiles?.has(path) && !!onStartup;
     return (
       <button
@@ -243,8 +245,13 @@ export function ContextExplorer({
           {title(id)}
         </span>
         <span className="block font-mono text-[11px] text-muted-foreground [overflow-wrap:anywhere]">
-          {paths.get(id) ?? 'Missing document'}
+          {path ?? 'Missing document'}
         </span>
+        {source && source !== path && (
+          <span className="block text-[11px] text-muted-foreground [overflow-wrap:anywhere]">
+            Source · <span className="font-mono">{source}</span>
+          </span>
+        )}
       </button>
     );
   }

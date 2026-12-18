@@ -84,10 +84,27 @@ submits a form, starts a paid run or grants access to the project.
 
 ## Preview Claude Code startup
 
-Open a project, then choose **Claude Code startup** in Explorer. Studio lists the startup
+On first launch, enter a local Git repository path under **Bring a project** and choose
+**Preview Claude Code import**. In an open project, choose **Claude Code startup** in Explorer.
+Studio lists the startup
 documents automatically, even in a repository with no `prompts/` folder. Choose a file to
-preview it. These read-only project documents keep their original paths. Studio does not
-duplicate them as editable prompts or overwrite your saved Context graph.
+preview it. Previewing keeps the files read-only and leaves your saved Context graph unchanged.
+
+Choose **Import as project** to create and open a separate local project for the selected
+launch folder. Studio copies the listed Markdown into editable prompts and skills, records
+their original paths under **Files on disk** and opens the saved **Context graph**. Select
+a step or branch to edit its copy in Write. The numbered steps preserve startup order.
+Skills, agents and conditional instructions appear as branches with their triggers. If only
+on-demand files are available, Studio opens the first document without inventing a startup step.
+
+The import is a snapshot. Edits stay in the new project. Your original project remains
+available under recent projects. Local-only files, `CLAUDE.local.md`, host settings and
+unrelated repository files are excluded. Relative references in the Markdown keep their
+original spelling. Studio does not rewrite them to point to the imported copies.
+
+On later visits, reopen the saved project under **Recent projects**. Choose **New prompt**
+to create a standalone prompt. To include it in a sequence, open **Context graph**, choose
+the prompt under **Add step** and select **Save sequence**.
 
 **Launch folder** defaults to the project root. Try selecting `packages/api/`. Instructions
 from its project ancestors apply before the package instructions. A deeper directory’s

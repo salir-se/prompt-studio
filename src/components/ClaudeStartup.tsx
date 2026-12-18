@@ -3,7 +3,7 @@ import { useInitialLink, useLinkPending, useLinkParam } from '../hooks/studio-li
 import { Button } from '@prompt-studio/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@prompt-studio/ui/dialog';
 import { studioJson, type WorkspaceProject } from '../prompt-repo/prompt-repo-client';
-import type { ClaudeStartup, StartupFile } from '../prompt-repo/claude-startup';
+import { startupImportFiles, type ClaudeStartup, type StartupFile } from '../prompt-repo/claude-startup';
 
 async function load(projectId: string, revision: number, folder: string, preview = '') {
   const params = new URLSearchParams({ projectId, revision: String(revision), folder, preview });
@@ -48,6 +48,7 @@ export function StartupGraph({
   model,
   onClose,
   onDesign,
+  onImport,
   initialPath,
   opener,
 }: {
@@ -55,10 +56,26 @@ export function StartupGraph({
   model: ReturnType<typeof useClaudeStartup>;
   onClose: () => void;
   onDesign: () => void;
+  onImport: (folder: string, paths: string[]) => Promise<void>;
   initialPath?: string;
   opener?: HTMLButtonElement;
 }) {
   const { plan, error, setFolder } = model;
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState('');
+  const eligible = plan && startupImportFiles(plan);
+  const paths = eligible ? [...eligible.startup, ...eligible.later].map((row) => row.path) : [];
+  async function importProject() {
+    if (!plan || importing) return;
+    setImporting(true);
+    setImportError('');
+    try {
+      await onImport(plan.folder, paths);
+    } catch (cause) {
+      setImportError(cause instanceof Error ? cause.message : 'Could not import this sequence.');
+      setImporting(false);
+    }
+  }
   const linked = Number(useInitialLink('instruction'));
   const [choice, setPath] = useState<string | undefined>(initialPath);
   const documents = plan ? [...plan.startup, ...plan.later] : [];
@@ -120,7 +137,7 @@ export function StartupGraph({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open && !importing) onClose();
       }}
     >
       <DialogContent
@@ -178,7 +195,11 @@ export function StartupGraph({
                   id="launch-folder"
                   className="min-w-0 max-w-full flex-1 rounded-lg border bg-card px-3 py-2 font-mono text-sm"
                   value={plan.folder}
-                  onChange={(event) => setFolder(event.target.value)}
+                  disabled={importing}
+                  onChange={(event) => {
+                    setImportError('');
+                    setFolder(event.target.value);
+                  }}
                 >
                   {plan.folders.map((dir) => (
                     <option key={dir} value={dir}>
@@ -242,6 +263,28 @@ export function StartupGraph({
             </div>
           )}
         </div>
+        {plan && !path && !!documents.length && (
+          <footer className="flex shrink-0 flex-wrap items-center gap-3 border-t bg-card px-5 py-3">
+            <div className="min-w-48 flex-1 text-xs leading-relaxed text-muted-foreground">
+              <p className="font-medium text-foreground">
+                {paths.length
+                  ? `Create a new project with ${paths.length} editable ${paths.length === 1 ? 'file' : 'files'}${eligible?.startup.length ? ' and a saved context graph' : ''}.`
+                  : 'No shareable files in this sequence.'}
+              </p>
+              <p>
+                Original files stay unchanged.{paths.length < documents.length && ' Local instructions stay private.'}
+              </p>
+              {importError && (
+                <p role="alert" className="text-destructive">
+                  {importError}
+                </p>
+              )}
+            </div>
+            <Button type="button" disabled={!paths.length || importing} onClick={() => void importProject()}>
+              {importing ? 'Importing…' : 'Import as project'}
+            </Button>
+          </footer>
+        )}
       </DialogContent>
     </Dialog>
   );

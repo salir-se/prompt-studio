@@ -198,7 +198,10 @@ export async function claudeStartup(
           const data = doc ? doc.toJS({ maxAliasCount: 0 }) : {};
           row.metadata = data?.['disable-model-invocation'] !== true;
           if (!row.metadata) row.reason = 'Explicit invocation only';
-          if (data?.context === 'fork') row.reason += ' · Isolated session';
+          if (data?.context === 'fork') {
+            row.fork = true;
+            row.reason += ' · Isolated session';
+          }
         } catch {
           warnings.add('Could not inspect skill metadata in ' + path);
         }

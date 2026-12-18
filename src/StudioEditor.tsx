@@ -654,6 +654,15 @@ function Editor({
             <StartupGraph
               project={project}
               model={startup}
+              onImport={async (folder, paths) => {
+                requireIdleEditor();
+                await workspace.switchProject('import-startup', {
+                  projectId: project.projectId,
+                  revision: project.revision,
+                  folder,
+                  paths,
+                });
+              }}
               initialPath={startupView.path}
               opener={startupView.opener}
               onClose={() => setStartupView(undefined)}

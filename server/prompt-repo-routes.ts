@@ -16,6 +16,7 @@ import {
 } from '../src/prompt-repo/project-files';
 import { workspaceFiles } from '../src/prompt-repo/workspace-document';
 import { canUseLocalPaths, localSourcePaths, setSourceRoot } from './source-paths';
+import { importStartup } from './import-startup';
 import { claudeStartup } from './claude-startup';
 import { refreshBody, refreshProject } from './project-refresh';
 import { publishGithubProject } from './github-publish';
@@ -44,6 +45,7 @@ const saveBody = type({
   'files?': type({ '+': 'reject', path: 'string', text: 'string', expectedHash: 'string' }).array(),
   'mutationId?': type('string').narrow((value) => /^[A-Za-z0-9_-]{1,128}$/.test(value)),
 });
+const startupBody = type({ '+': 'reject', ...identity, folder: 'string', paths: 'string[]' });
 const restoreBody = type({ '+': 'reject', ...identity, path: 'string', commit: 'string' });
 const publishBody = type({
   '+': 'reject',
@@ -211,6 +213,21 @@ export function createPromptRepoHandler(options: {
           return;
         }
         const raw = await readJson(req);
+        if (operation === '/import-startup') {
+          const body = startupBody(raw);
+          if (body instanceof type.errors) throw new Error('Choose a startup sequence to import.');
+          const active = checkIdentity(body, true);
+          const repo = await importStartup(
+            active,
+            canUseLocalPaths(active, req, options.bindHost),
+            body.folder,
+            body.paths,
+          );
+          await store.adopt(repo);
+          compatibilityToken = undefined;
+          sendJson(res, 200, await describe());
+          return;
+        }
         if (operation === '/refresh') {
           const body = refreshBody(raw);
           if (body instanceof type.errors) throw new Error('Supply a valid refresh request and project revision.');
