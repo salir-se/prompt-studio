@@ -11,6 +11,7 @@ import { ProjectSaveStatus } from './components/ProjectSaveStatus';
 import { PromptExplorer } from './components/PromptExplorer';
 import { PromptOutline } from './components/PromptOutline';
 import { PromptWriter } from './components/PromptWriter';
+import { StartupGraph, useClaudeStartup } from './components/ClaudeStartup';
 import { ContextExplorer } from './components/ContextExplorer';
 import { Sidebar } from './components/Sidebar';
 import { StatusBar } from './components/StatusBar';
@@ -81,6 +82,8 @@ function Editor({
   const { setErrorMessage } = banners;
   const [restoring, setRestoring] = useState<'document' | 'draft' | null>(initial ? 'document' : null);
   const [view, setView] = useState<'write' | 'graph'>(initial?.view ?? (project ? 'write' : 'graph'));
+  const startup = useClaudeStartup(project, entry?.get('dialog') === 'startup' ? entry.get('launch') : null);
+  const [startupView, setStartupView] = useState<{ opener?: HTMLButtonElement; path?: string }>();
   const [context, setContext] = useState<{ opener?: HTMLButtonElement; link?: URLSearchParams }>();
   const explorer = useExplorerState();
   const writer = useRef<PromptComposerHandle>(null);
@@ -455,7 +458,8 @@ function Editor({
     const dialog = entry.get('dialog');
     const edit = entry.get('edit');
     const file = entry.get('file');
-    if (dialog === 'context' && project) setContext({ link: entry });
+    if (dialog === 'startup' && project) setStartupView({});
+    else if (dialog === 'context' && project) setContext({ link: entry });
     else if (dialog === 'new') setNewPromptOpen(true);
     else if (dialog === 'adopt' || (dialog === 'adapt' && doc)) adoption.open(dialog === 'adapt');
     else if (dialog === 'export' && doc && !project) transfer.openExport();
@@ -494,19 +498,21 @@ function Editor({
     edit: selection.editingNodeId,
     file: referenceEditor.file?.path,
     explorer: explorer.drawer ? (explorer.open ? 'open' : undefined) : explorer.open ? undefined : 'closed',
-    dialog: context
-      ? 'context'
-      : newPromptOpen
-        ? 'new'
-        : adoption.initial !== undefined
-          ? adoption.initial
-            ? 'adapt'
-            : 'adopt'
-          : transfer.exportGate
-            ? 'export'
-            : selection.editingNodeId
-              ? 'edit'
-              : undefined,
+    dialog: startupView
+      ? 'startup'
+      : context
+        ? 'context'
+        : newPromptOpen
+          ? 'new'
+          : adoption.initial !== undefined
+            ? adoption.initial
+              ? 'adapt'
+              : 'adopt'
+            : transfer.exportGate
+              ? 'export'
+              : selection.editingNodeId
+                ? 'edit'
+                : undefined,
   });
   usePromptSaveShortcut(
     view === 'write' &&
@@ -644,12 +650,36 @@ function Editor({
         />
 
         <div className="relative flex min-h-0 flex-1">
+          {startupView && project && (
+            <StartupGraph
+              project={project}
+              model={startup}
+              initialPath={startupView.path}
+              opener={startupView.opener}
+              onClose={() => setStartupView(undefined)}
+              onDesign={() => {
+                setContext({ opener: startupView.opener });
+                setStartupView(undefined);
+              }}
+            />
+          )}
           {context && project && (
             <ContextExplorer
               key={project.projectId}
               project={project}
               opener={context.opener}
               link={context.link}
+              startupFiles={
+                startup.plan && new Set([...startup.plan.startup, ...startup.plan.later].map((row) => row.path))
+              }
+              onStartup={
+                startup.available
+                  ? (path) => {
+                      setStartupView({ opener: context.opener, path });
+                      setContext(undefined);
+                    }
+                  : undefined
+              }
               onClose={() => setContext(undefined)}
               onSave={(definitions) => workspace.draft({ definitions })}
               catalog={allRoots}
@@ -693,6 +723,8 @@ function Editor({
                   />
                 )
               }
+              startup={startup.available ? startup.plan : undefined}
+              onStartup={(opener, path) => setStartupView({ opener, path })}
               onOpenContext={(opener) => setContext({ opener })}
               project={project}
               catalog={allRoots}
@@ -710,6 +742,7 @@ function Editor({
           <main className="flex min-h-0 min-w-0 flex-1 flex-col">
             {!doc && (
               <StudioEmptyState
+                onStartup={startup.available ? () => setStartupView({}) : undefined}
                 canCreate={history !== null}
                 onCreate={handleCreatePrompt}
                 onOpenProject={() => openPanel('prompts')}

@@ -50,6 +50,7 @@ export interface RepositoryData {
   branch: string;
   remote?: string;
   sourcePath?: string;
+  openedWorktree?: boolean;
   localSourceRoots?: Record<string, string>;
   refreshHistory?: import('./refresh-types').RefreshEntry[];
   baseCommit?: string;

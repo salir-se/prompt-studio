@@ -16,6 +16,7 @@ import {
 } from '../src/prompt-repo/project-files';
 import { workspaceFiles } from '../src/prompt-repo/workspace-document';
 import { canUseLocalPaths, localSourcePaths, setSourceRoot } from './source-paths';
+import { claudeStartup } from './claude-startup';
 import { refreshBody, refreshProject } from './project-refresh';
 import { publishGithubProject } from './github-publish';
 import { createProjectTag, parseProjectTag } from './project-tags';
@@ -165,12 +166,22 @@ export function createPromptRepoHandler(options: {
             });
             return;
           }
-          if (['/export', '/history', '/file', '/source-paths'].includes(operation)) {
+          if (['/export', '/history', '/file', '/source-paths', '/claude-startup'].includes(operation)) {
             const projectId = url.searchParams.get('projectId');
             const revision = url.searchParams.get('revision');
             if (!projectId || revision === null || !/^\d+$/.test(revision) || !Number.isSafeInteger(Number(revision)))
               throw new Error('Supply the project and saved revision.');
             const requested = checkIdentity({ projectId, revision: Number(revision) }, true);
+            if (operation === '/claude-startup') {
+              const preview = await claudeStartup(
+                requested,
+                canUseLocalPaths(requested, req, options.bindHost),
+                url.searchParams.get('folder'),
+                url.searchParams.get('preview'),
+              );
+              sendJson(res, 200, preview);
+              return;
+            }
             if (operation === '/source-paths') {
               const paths = await localSourcePaths(requested, url.searchParams.get('id'), req, options.bindHost);
               const roots = canUseLocalPaths(requested, req, options.bindHost) ? requested.localSourceRoots : undefined;

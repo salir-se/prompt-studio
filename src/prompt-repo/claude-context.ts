@@ -33,7 +33,7 @@ export function claudeCandidates(files: File[], used: Set<string>) {
   });
 }
 
-function rulePatterns(text: string, path: string): string[] {
+export function rulePatterns(text: string, path: string): string[] {
   const source = text.replace(/^\uFEFF/, '').replaceAll('\r\n', '\n');
   if (!source.startsWith('---\n')) return [];
   const matter = source.match(/^---\n([\s\S]*?)^---[ \t]*$/m);

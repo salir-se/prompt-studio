@@ -54,4 +54,9 @@ test('review a proposed Claude Code graph and persist only accepted branches', a
   await expect(help).toBeVisible();
   await expect(sequence).toContainText('review/SKILL.md');
   await expect(sequence.locator('ol')).not.toContainText('editor.md');
+  await sequence.getByRole('button', { name: 'CLAUDE.md CLAUDE.md', exact: true }).click();
+  const startup = page.getByRole('dialog', { name: 'Claude Code startup' });
+  await expect(startup.locator('pre')).toHaveText('Project');
+  await page.goBack();
+  await expect(sequence).toBeVisible();
 });

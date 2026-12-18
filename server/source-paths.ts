@@ -19,7 +19,7 @@ export function canUseLocalPaths(repo: MemoryRepository, req: IncomingMessage, b
 }
 
 // A Git worktree has a .git file. Never follow a changed root or read repository configuration.
-async function checkout(root: string) {
+export async function checkout(root: string) {
   if (!path.isAbsolute(root) || root.startsWith('\\\\') || root.startsWith('//')) return;
   const absolute = path.resolve(root);
   try {
@@ -45,7 +45,7 @@ export async function setSourceRoot(repo: MemoryRepository, id: string, prefix: 
   repo.localSourceRoots = { ...repo.localSourceRoots, [prefix]: folder };
 }
 
-async function verifiedFile(root: string, relative: string) {
+export async function verifiedFile(root: string, relative: string, directory = false) {
   if (!isInsidePromptRepo(relative)) return;
   const absolute = path.resolve(root, relative);
   try {
@@ -54,7 +54,8 @@ async function verifiedFile(root: string, relative: string) {
       current = path.join(current, part);
       if ((await lstat(current)).isSymbolicLink()) return;
     }
-    if ((await realpath(absolute)) === absolute && (await lstat(absolute)).isFile()) return absolute;
+    const info = await lstat(absolute);
+    if ((await realpath(absolute)) === absolute && (directory ? info.isDirectory() : info.isFile())) return absolute;
   } catch {
     // Missing or inaccessible files remain visible as unavailable references.
   }
