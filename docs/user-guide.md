@@ -410,6 +410,11 @@ expires. It is never included in project files, browser storage, recovery snapsh
 
 ## Files and recovery
 
+Graph resolves Markdown links against files in the open Studio project. A file can exist in the source
+checkout and still appear as **Missing** in an imported copy. Check that the project contains the linked
+file at the expected relative path. For a link such as `docs/development.md#repository-layout`, Studio
+looks up `docs/development.md`. **Found** confirms the file exists, without checking the heading.
+
 Explorer shows the filename below each document title. Search by title, filename, or path.
 In **Write → Markdown**, open **…** beside Notes for **Files on disk**, **Workflow steps**
 (Alt+W), and **Line numbers**. In Graph and Design, **…** beside the title opens the file paths directly.
