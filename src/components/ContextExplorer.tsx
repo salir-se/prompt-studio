@@ -229,10 +229,10 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
         className="studio flex h-[82dvh] flex-col gap-0 overflow-hidden p-0 sm:w-[min(60rem,94vw)] sm:max-w-none sm:p-0"
       >
         <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-card py-4 pr-14 pl-5">
-          <div>
+          <div className="min-w-0">
             <DialogTitle>Context graph</DialogTitle>
             <DialogDescription className="mt-1 text-xs [overflow-wrap:anywhere]">
-              Loading sequence · {project.name}
+              Loading plan · {project.name}
             </DialogDescription>
           </div>
           <div className="flex max-w-full flex-wrap gap-2">
@@ -242,6 +242,21 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
             </Button>
           </div>
         </header>
+        <details className="max-h-[35%] shrink-0 overflow-auto border-b bg-card px-5 py-2 text-xs">
+          <summary className="cursor-pointer font-medium">
+            You design the loading order. Save updates Studio’s working copy only.
+          </summary>
+          <div className="mt-2 max-w-prose space-y-2 leading-relaxed text-muted-foreground">
+            <p>
+              Build the plan yourself or review suggestions from Claude Code files in this project. Studio uses file
+              paths and rule settings to suggest steps. It doesn’t record a running session.
+            </p>
+            <p>
+              Save sequence updates <code>.prompt-studio/project.json</code> in the working copy. Your original files
+              and Claude Code’s behavior stay unchanged.
+            </p>
+          </div>
+        </details>
         {editing && (
           <EffectDialog
             project={project}
@@ -332,6 +347,9 @@ export function ContextExplorer({ project, catalog, selectedId, onSelect, onSave
             <div className="flex min-h-full flex-col items-center justify-center gap-4 text-center">
               <Workflow className="size-9 text-muted-foreground" />
               <h3 className="font-semibold">Choose the first step</h3>
+              <p className="max-w-sm text-sm text-muted-foreground">
+                Studio doesn’t record Claude Code sessions. Start with a file you expect to load first.
+              </p>
               {picker([], 'Add first step')}
               {helper([])}
             </div>

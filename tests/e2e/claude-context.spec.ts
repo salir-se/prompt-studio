@@ -28,6 +28,12 @@ test('review a proposed Claude Code graph and persist only accepted branches', a
   await page.getByRole('button', { name: 'Design loading sequence' }).click();
   const dialog = page.getByRole('dialog', { name: 'Context graph' });
   const helper = dialog.getByRole('button', { name: 'Suggest from Claude Code files' });
+  await expect(dialog).toContainText('Studio doesn’t record Claude Code sessions');
+  const help = dialog.locator('summary').filter({ hasText: 'Studio’s working copy only' });
+  await help.click();
+  await expect(dialog.getByText(/uses file paths and rule settings/)).toBeVisible();
+  await expect(dialog.getByText(/Your original files and Claude Code/)).toBeVisible();
+  await help.click();
   await helper.click();
   const sequence = dialog.getByRole('region', { name: 'Sequence from CLAUDE.md' });
   await expect(sequence).toContainText('style.md');
@@ -45,6 +51,7 @@ test('review a proposed Claude Code graph and persist only accepted branches', a
   await expect(dialog).toHaveCount(0);
   await page.reload();
   await page.getByRole('button', { name: 'Context graph' }).click();
+  await expect(help).toBeVisible();
   await expect(sequence).toContainText('review/SKILL.md');
   await expect(sequence.locator('ol')).not.toContainText('editor.md');
 });
