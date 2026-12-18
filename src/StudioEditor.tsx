@@ -18,6 +18,7 @@ import { StatusBar } from './components/StatusBar';
 import { StudioEmptyState } from './components/StudioEmptyState';
 import { TopBar } from './components/TopBar';
 import type { PromptComposerHandle } from './composing/PromptComposer';
+import { workspaceCommands } from './control/workspace-commands';
 import { useAppControlChannel } from './control/use-app-control-channel';
 import type { EditorEvent } from './control/editor-resource';
 import { agentAnnotations } from './design/agent-reviews';
@@ -319,17 +320,60 @@ function Editor({
     }
     return true;
   }
-  useAppControlChannel({
+  const creatingPrompt = useRef(false);
+  function guardWorkspaceChange() {
+    requireIdleEditor();
+    if (
+      creatingPrompt.current ||
+      workspace.busy ||
+      workspace.pending ||
+      workspace.error ||
+      savingAnnotations.current ||
+      !history ||
+      restoring
+    )
+      throw new Error('Wait for the project to finish loading and saving.');
+    if (
+      context ||
+      startupView ||
+      newPromptOpen ||
+      adoption.initial !== undefined ||
+      transfer.exportGate ||
+      activePanel ||
+      referenceEditor.file
+    )
+      throw new Error('Finish the open panel or dialog before changing the project.');
+  }
+  const suspendTab = useAppControlChannel({
     roots: allRoots,
     loadedDocument: doc,
     projects: restoring ? null : (history?.projects ?? null),
     activeProjectId: history?.activeProjectId ?? null,
     provider: history?.provider ?? null,
     activeView: view,
+    workspaceCommands: workspaceCommands(
+      workspace,
+      guardWorkspaceChange,
+      () => suspendTab(),
+      async (id, title) => {
+        if (allRoots.some((root) => root.id === id)) throw new Error('That prompt id already exists.');
+        creatingPrompt.current = true;
+        try {
+          await authoring.create({ id, title, requestField: 'systemPrompt', tool: '', variable: '' });
+        } finally {
+          creatingPrompt.current = false;
+        }
+      },
+    ),
     refreshProject: async (input) => {
       if (!workspace.refresh) throw new Error('Open a local project first.');
-      if (input.action !== 'preview') requireIdleEditor();
-      return workspace.refresh(input, writing.dirty && doc ? { id: doc.rootId, text: writing.text } : undefined);
+      if (input.action !== 'preview') guardWorkspaceChange();
+      const result = await workspace.refresh(
+        input,
+        writing.dirty && doc ? { id: doc.rootId, text: writing.text } : undefined,
+      );
+      if (input.action !== 'preview') suspendTab();
+      return result;
     },
     editorDraft: writing,
     restoringDraft: () => writing.restoring || !!writer.current?.restoringAnnotation?.(),

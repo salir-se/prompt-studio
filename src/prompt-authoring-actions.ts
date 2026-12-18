@@ -76,6 +76,7 @@ export function createPromptAuthoringActions({
         const latest = await studioJson<WorkspaceProject>('/__studio/prompt-repo');
         if (!latest.open || latest.projectId !== project.projectId)
           throw new Error('A different project is open. Reopen your original project before creating this prompt.');
+        if (latest.documents.some((doc) => doc.id === input.id)) throw new Error('That prompt id already exists.');
         project = latest;
       }
       const variableDefinition =

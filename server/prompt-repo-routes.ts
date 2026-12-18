@@ -15,7 +15,7 @@ import {
   readProjectFile,
 } from '../src/prompt-repo/project-files';
 import { workspaceFiles } from '../src/prompt-repo/workspace-document';
-import { canUseLocalPaths, localSourcePaths, setSourceRoot } from './source-paths';
+import { checkout, directLocalRequest, canUseLocalPaths, localSourcePaths, setSourceRoot } from './source-paths';
 import { importStartup } from './import-startup';
 import { claudeStartup } from './claude-startup';
 import { refreshBody, refreshProject } from './project-refresh';
@@ -284,6 +284,15 @@ export function createPromptRepoHandler(options: {
         if (operation === '/import') {
           const repo = await MemoryRepository.importArchive(raw);
           await store.adopt(repo);
+          sendJson(res, 200, await describe());
+          return;
+        }
+        if (operation === '/open-local') {
+          const body = type({ '+': 'reject', path: 'string' })(raw);
+          if (body instanceof type.errors || !directLocalRequest(req, options.bindHost) || !(await checkout(body.path)))
+            throw new Error('Provide an absolute local Git checkout path on the standalone editor.');
+          await store.adopt(await MemoryRepository.local(body.path));
+          compatibilityToken = undefined;
           sendJson(res, 200, await describe());
           return;
         }

@@ -75,6 +75,8 @@ The catalog holds these commands. Every one runs in a tab, through the same func
 
 | Group | Commands |
 |---|---|
+| [Workspace and startup](#import-and-extend-a-loading-plan) | `listProjects`, `openLocalProject`, `resumeProject`, `previewClaudeStartup`, `importClaudeStartup` |
+| Saved loading plan | `createPrompt`, `getContextGraph`, `addContextStep` |
 | Project refresh | [`refreshProject`](#review-a-source-refresh) with `preview`, `apply` or `rollback` |
 | Documents | `listDocuments`, `openDocument`, `readDocument`, `editDocument`, `resetDocument`, `history` |
 | Configurations | `listConfigurations`, `createConfiguration`, `switchConfiguration` |
@@ -216,6 +218,41 @@ gateway with a scripted tab, or unit tests. Requirement summaries are Prompt Stu
 | `committed` and `rendered` completion levels | Not yet implemented |
 | Gateway-executed commands (no tab needed) | Not yet implemented |
 | Idempotent replay of a finished `commandId` | Not yet implemented (only in-flight duplicates are refused) |
+
+## Import and extend a loading plan
+
+**First visit.** Open a standalone Studio tab. Even the welcome screen can list, open and resume projects.
+Only use a local checkout the user authorized. A client holding the control token can open local repositories
+and read project content. Keep the token private. After a project switch, wait for the tab to be ready
+in `bun run ps targets` before sending another command.
+
+```sh
+bun run ps call openLocalProject --params '{"path":"/absolute/path/to/checkout"}' --json
+bun run ps call previewClaudeStartup --json
+```
+
+Check the returned launch folder and file list. To switch folders, preview again with
+`--params '{"folder":"packages/api/"}'` using a value from `folders`. Pass the exact `importParams`
+object from the chosen preview as the argument to `importClaudeStartup`. For example, with just one file
+and the project ID and revision from your own preview, the call looks like this.
+
+```sh
+bun run ps call importClaudeStartup --params '{"projectId":"SOURCE_ID","revision":0,"folder":"","paths":["CLAUDE.md"]}' --json
+```
+
+**Next visit.** Resume the imported workspace by its saved ID. A new prompt starts as a standalone
+document. To add it to the saved plan, use the graph’s current revision and an editable entry point.
+
+```sh
+bun run ps call listProjects --json
+bun run ps call resumeProject --params '{"projectId":"IMPORTED_ID"}' --json
+bun run ps call createPrompt --params '{"rootId":"review","title":"Review"}' --json
+bun run ps call getContextGraph --json
+bun run ps call addContextStep --params '{"projectId":"IMPORTED_ID","revision":2,"entryPoint":"claude","rootId":"review"}' --json
+```
+
+Omit `entryPoint` to start another sequence. These edits stay in Studio. The original checkout stays
+unchanged. If the team has updated the checkout since your last visit, review the changes below.
 
 ## Review a source refresh
 

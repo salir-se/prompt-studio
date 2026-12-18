@@ -41,7 +41,8 @@ const appRoot = path.resolve(import.meta.dirname, '../../..');
  * tab with `order-status` open, and a REAL MCP client that starts this repository's MCP server over stdio — the
  * same path Claude Code or Codex takes.
  */
-export const test = base.extend<{ agent: McpAgent }, { builtAssets: string }>({
+export const test = base.extend<{ agent: McpAgent; emptyWorkspace: boolean }, { builtAssets: string }>({
+  emptyWorkspace: [false, { option: true }],
   builtAssets: [
     async ({}, use) => {
       const directory = await mkdtemp(path.join(tmpdir(), 'studio-mcp-assets-'));
@@ -54,7 +55,7 @@ export const test = base.extend<{ agent: McpAgent }, { builtAssets: string }>({
     },
     { scope: 'worker', timeout: 150_000 },
   ],
-  agent: async ({ page, builtAssets }, use) => {
+  agent: async ({ page, builtAssets, emptyWorkspace }, use) => {
     const directory = await mkdtemp(path.join(tmpdir(), 'studio-mcp-'));
     const token = randomUUID();
     const server = spawn('bun', [path.join(import.meta.dirname, 'mcp-studio-server.ts')], {
@@ -68,7 +69,9 @@ export const test = base.extend<{ agent: McpAgent }, { builtAssets: string }>({
     server.stderr.on('data', (chunk) => {
       errors += chunk;
     });
-    server.stdin.end(JSON.stringify({ directory, token, staticDir: builtAssets, source: ORDER_STATUS_SOURCE }));
+    server.stdin.end(
+      JSON.stringify({ directory, token, emptyWorkspace, staticDir: builtAssets, source: ORDER_STATUS_SOURCE }),
+    );
     let client: Client | null = null;
     try {
       await expect
@@ -85,7 +88,7 @@ export const test = base.extend<{ agent: McpAgent }, { builtAssets: string }>({
         localStorage.setItem('prompt-studio:shortcut-tips:v1', 'false');
       });
       await page.goto(url[1]);
-      await expect(page.getByTestId('prompt-root-order-status')).toBeVisible({ timeout: 30_000 });
+      if (!emptyWorkspace) await expect(page.getByTestId('prompt-root-order-status')).toBeVisible({ timeout: 30_000 });
 
       const transport = new StdioClientTransport({
         command: 'bun',

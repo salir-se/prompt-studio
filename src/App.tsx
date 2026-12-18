@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Button } from '@prompt-studio/ui/button';
 import { useLinkEntry, useLinkGuard, useLinkParam, useLinkReady } from './hooks/studio-links';
+import { workspaceCommands } from './control/workspace-commands';
+import { connectWsControlChannel } from './control/ws-control-channel';
 import { type AppProps, StudioEditor } from './StudioEditor';
 import { useWorkspaceProject } from './hooks/use-workspace-project';
 import { PromptRepoPanel } from './prompt-repo/PromptRepoPanel';
@@ -13,6 +15,25 @@ export {
   resolveSessionSamplesForPreview,
 } from './hooks/use-variables-registry';
 export type { AppProps } from './StudioEditor';
+
+// The first visit has no editor or history provider yet. Only workspace actions are available.
+function WelcomeControl({ workspace }: { workspace: ReturnType<typeof useWorkspaceProject> }) {
+  const firstVisit = useRef(workspace);
+  useEffect(() => {
+    const state = { ready: true, projectId: null, projectName: null, documentId: null, view: null };
+    const commands = workspaceCommands(
+      firstVisit.current,
+      () => {},
+      () => channel.publishState({ ...state, ready: false }),
+    );
+    const channel = connectWsControlChannel(
+      (command) => commands[command],
+      () => state,
+    );
+    return () => channel.close();
+  }, []);
+  return null;
+}
 
 export function App(props: AppProps = {}): React.JSX.Element {
   const workspace = useWorkspaceProject();
@@ -64,6 +85,7 @@ export function App(props: AppProps = {}): React.JSX.Element {
   if (workspace.enabled && !workspace.project)
     return (
       <ShortcutEducation>
+        <WelcomeControl workspace={workspace} />
         <PromptRepoPanel workspace={workspace} presentation="welcome" onClose={() => undefined} />
       </ShortcutEducation>
     );

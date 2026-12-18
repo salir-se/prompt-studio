@@ -4,6 +4,230 @@
   "variables": [],
   "tools": [
     {
+      "name": "list_projects",
+      "description": "List saved Studio workspaces, including the active project. Use these ids for resume_project.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "open_local_project",
+      "description": "Open a separate working copy of a local Git checkout. Only use an absolute path explicitly authorized by the user.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["path"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "resume_project",
+      "description": "Switch to a saved Studio workspace by projectId. This does not refresh its source files.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["projectId"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "preview_claude_startup",
+      "description": "List importable project files at startup and on demand. Omit folder for the default launch folder. Review importParams before importing.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "folder": {
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "import_claude_startup",
+      "description": "Create a separate Studio project with the reviewed files and loading sequence. Pass the exact importParams returned by the preview.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "folder": {
+            "type": "string"
+          },
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "required": ["projectId", "revision", "folder", "paths"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "create_prompt",
+      "description": "Create and open a standalone system prompt with a new rootId. Use edit_document to fill it in.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "rootId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["rootId", "title"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "get_context_graph",
+      "description": "Read saved entry points, ordered sequences and branches, including the projectId and revision for add_context_step.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "add_context_step",
+      "description": "Append an unused document to the sequence starting at entryPoint. Omit entryPoint to start a new sequence. Only the Studio plan changes.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "rootId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "entryPoint": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["projectId", "revision", "rootId"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "refresh_project",
+      "description": "Preview incoming changes. Apply explicit decisions using the preview token or roll back using the latest history token.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserId": {
+            "description": "The editor tab to drive (from list_targets). Needed only when more than one tab is open.",
+            "type": "string"
+          },
+          "action": {
+            "type": "string",
+            "enum": ["preview", "apply", "rollback"]
+          },
+          "prefix": {
+            "type": "string",
+            "minLength": 1
+          },
+          "previous": {
+            "type": "string",
+            "minLength": 40
+          },
+          "token": {
+            "type": "string",
+            "minLength": 64
+          },
+          "decisions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "choice": {
+                  "type": "string",
+                  "enum": ["keep", "source", "git", "manual", "remove"]
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": ["source", "choice"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["action"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
       "name": "list_documents",
       "description": "Every editable document in the studio catalog (agent prompts, fragments, skills) with its loadability.",
       "inputSchema": {

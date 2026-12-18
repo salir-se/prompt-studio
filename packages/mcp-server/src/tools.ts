@@ -78,6 +78,113 @@ export interface ToolDefinition {
 
 export const TOOLS: readonly ToolDefinition[] = [
   {
+    name: 'list_projects',
+    title: 'List saved projects',
+    description: 'List saved Studio workspaces, including the active project. Use these ids for resume_project.',
+    inputSchema: { ...browserIdArg },
+    command: 'listProjects',
+    toArgs: (input) => input,
+  },
+  {
+    name: 'open_local_project',
+    title: 'Open a local checkout',
+    description:
+      'Open a separate working copy of a local Git checkout. Only use an absolute path explicitly authorized by the user.',
+    inputSchema: { ...browserIdArg, path: z.string().min(1) },
+    command: 'openLocalProject',
+    toArgs: (input) => input,
+  },
+  {
+    name: 'resume_project',
+    title: 'Resume a saved project',
+    description: 'Switch to a saved Studio workspace by projectId. This does not refresh its source files.',
+    inputSchema: { ...browserIdArg, projectId: z.string().min(1) },
+    command: 'resumeProject',
+    toArgs: (input) => input,
+  },
+  {
+    name: 'preview_claude_startup',
+    title: 'Preview Claude Code startup',
+    description:
+      'List importable project files at startup and on demand. Omit folder for the default launch folder. Review importParams before importing.',
+    inputSchema: { ...browserIdArg, folder: z.string().optional() },
+    command: 'previewClaudeStartup',
+    toArgs: (input) => input,
+  },
+  {
+    name: 'import_claude_startup',
+    title: 'Import Claude Code startup',
+    description:
+      'Create a separate Studio project with the reviewed files and loading sequence. Pass the exact importParams returned by the preview.',
+    inputSchema: {
+      ...browserIdArg,
+      projectId: z.string().min(1),
+      revision: z.number().int().nonnegative(),
+      folder: z.string(),
+      paths: z.array(z.string().min(1)),
+    },
+    command: 'importClaudeStartup',
+    toArgs: (input) => input,
+  },
+  {
+    name: 'create_prompt',
+    title: 'Create a standalone prompt',
+    description: 'Create and open a standalone system prompt with a new rootId. Use edit_document to fill it in.',
+    inputSchema: { ...browserIdArg, rootId: z.string().min(1), title: z.string().min(1) },
+    command: 'createPrompt',
+    toArgs: (input) => input,
+  },
+  {
+    name: 'get_context_graph',
+    title: 'Read the saved context graph',
+    description:
+      'Read saved entry points, ordered sequences and branches, including the projectId and revision for add_context_step.',
+    inputSchema: { ...browserIdArg },
+    command: 'getContextGraph',
+    toArgs: (input) => input,
+  },
+  {
+    name: 'add_context_step',
+    title: 'Add a context step',
+    description:
+      'Append an unused document to the sequence starting at entryPoint. Omit entryPoint to start a new sequence. Only the Studio plan changes.',
+    inputSchema: {
+      ...browserIdArg,
+      projectId: z.string().min(1),
+      revision: z.number().int().nonnegative(),
+      rootId: z.string().min(1),
+      entryPoint: z.string().min(1).optional(),
+    },
+    command: 'addContextStep',
+    toArgs: (input) => input,
+  },
+  {
+    name: 'refresh_project',
+    title: 'Refresh from Git and disk',
+    description:
+      'Preview incoming changes. Apply explicit decisions using the preview token or roll back using the latest history token.',
+    inputSchema: {
+      ...browserIdArg,
+      action: z.enum(['preview', 'apply', 'rollback']),
+      prefix: z.string().min(1).optional(),
+      previous: z.string().min(40).optional(),
+      token: z.string().min(64).optional(),
+      decisions: z
+        .array(
+          z
+            .object({
+              source: z.string().min(1),
+              choice: z.enum(['keep', 'source', 'git', 'manual', 'remove']),
+              text: z.string().optional(),
+            })
+            .strict(),
+        )
+        .optional(),
+    },
+    command: 'refreshProject',
+    toArgs: (input) => input,
+  },
+  {
     name: 'list_documents',
     title: 'List documents',
     description:
