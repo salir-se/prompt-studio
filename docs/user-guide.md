@@ -91,6 +91,13 @@ With several sequences, **Overview** shows them all. Choose one from the sequenc
 **Focus** on its steps and relationships. File effect counts and filters follow the visible
 sequence. Switch back to **Overview** to compare paths. Changing views keeps your edits.
 
+Use an **entry point** for an independent start, such as opening a new session. Use a **step**
+for the next file in order. A **branch** links a step to another path. For example, a skill
+can load when someone invokes it, or a request for review can start a delegated session.
+The source step shows the link. If the branch continues as a separate sequence, look above
+its first step for the source and trigger. A sequence can have more than one incoming link.
+Studio displays these triggers without running them.
+
 **Save sequence** saves the plan in the project's working copy. Opening and closing the dialog
 keeps your document draft and Graph selection. Click a prompt or skill to open it.
 The graph describes the author's plan. It does not record runs, load files or change model input.
