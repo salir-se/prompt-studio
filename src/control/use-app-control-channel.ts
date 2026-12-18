@@ -18,7 +18,7 @@ import { type ControlChannelHandle, connectWsControlChannel } from './ws-control
  * rebuilt into a ref here, and the once-connected channel resolves each incoming command through
  * that ref, so it always answers with current state and never reconnects.
  */
-export function useAppControlChannel(surface: AppCommandSurface): void {
+export function useAppControlChannel(surface: AppCommandSurface): () => void {
   const commandsRef = useRef<ReturnType<typeof buildAppCommands>>({} as ReturnType<typeof buildAppCommands>);
   commandsRef.current = buildAppCommands(surface);
   const restoring = useRef(surface.restoringDraft);
@@ -95,4 +95,8 @@ export function useAppControlChannel(surface: AppCommandSurface): void {
   useEffect(() => {
     channelRef.current?.publishResources(['events']);
   }, [events]);
+
+  // A project switch replaces this channel. Clear readiness before acknowledging
+  // the command so an immediate targets query cannot select the outgoing editor.
+  return () => channelRef.current?.publishState({ ...stateRef.current, ready: false });
 }

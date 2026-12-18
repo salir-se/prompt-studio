@@ -247,8 +247,9 @@ export function useWorkspaceProject() {
     }, false);
   }
   async function switchProject(
-    command: 'new' | 'open' | 'resume' | 'import' | 'preview-startup' | 'import-startup',
+    command: 'open-local' | 'new' | 'open' | 'resume' | 'import' | 'preview-startup' | 'import-startup',
     input: unknown,
+    onActivated?: (project: WorkspaceProject) => void,
   ): Promise<void> {
     await exclusive(async () => {
       const next = await projectCommand(command === 'preview-startup' ? 'open' : command, input);
@@ -256,7 +257,10 @@ export function useWorkspaceProject() {
       recovery.current = { revision: next.revision, patches: [] };
       blocked.current = false;
       setRecoveryBackups(recoveryBackupsFor(next.projectId, ownedKey(next.projectId)));
-      if (command === 'preview-startup') {
+      if (onActivated) {
+        remount();
+        onActivated(next);
+      } else if (command === 'preview-startup') {
         remount(new URLSearchParams({ project: next.projectId, dialog: 'startup' }));
       } else if (command === 'import-startup') {
         const first = next.definitions.documentGroups?.[0]?.documentIds[0];

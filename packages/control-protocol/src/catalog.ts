@@ -79,7 +79,75 @@ function command(
   };
 }
 
+const nonempty = { type: 'string', minLength: 1 } as const;
+
 export const COMMAND_CATALOG: readonly CommandDescriptor[] = [
+  command(
+    'listProjects',
+    'List saved Studio workspaces, including the active project. Use these ids for resumeProject.',
+    'none',
+    none,
+  ),
+  command(
+    'openLocalProject',
+    'Open a separate working copy of a local Git checkout. Only use an absolute path explicitly authorized by the user.',
+    'project',
+    { ...none, required: ['path'], properties: { path: nonempty } },
+  ),
+  command(
+    'resumeProject',
+    'Switch to a saved Studio workspace by projectId. This does not refresh its source files.',
+    'project',
+    { ...none, required: ['projectId'], properties: { projectId: nonempty } },
+  ),
+  command(
+    'previewClaudeStartup',
+    'List importable project files at startup and on demand. Omit folder for the default launch folder. Review importParams before importing.',
+    'none',
+    { ...none, required: [], properties: { folder: { type: 'string' } } },
+  ),
+  command(
+    'importClaudeStartup',
+    'Create a separate Studio project with the reviewed files and loading sequence. Pass the exact importParams returned by the preview.',
+    'project',
+    {
+      ...none,
+      required: ['projectId', 'revision', 'folder', 'paths'],
+      properties: {
+        projectId: nonempty,
+        revision: { type: 'integer', minimum: 0 },
+        folder: { type: 'string' },
+        paths: { type: 'array', items: nonempty },
+      },
+    },
+  ),
+  command(
+    'createPrompt',
+    'Create and open a standalone system prompt with a new rootId. Use editDocument to fill it in.',
+    'project',
+    { ...none, required: ['rootId', 'title'], properties: { rootId: nonempty, title: nonempty } },
+  ),
+  command(
+    'getContextGraph',
+    'Read saved entry points, ordered sequences and branches, including the projectId and revision for addContextStep.',
+    'none',
+    none,
+  ),
+  command(
+    'addContextStep',
+    'Append an unused document to the sequence starting at entryPoint. Omit entryPoint to start a new sequence. Only the Studio plan changes.',
+    'project',
+    {
+      ...none,
+      required: ['projectId', 'revision', 'rootId'],
+      properties: {
+        projectId: nonempty,
+        revision: { type: 'integer', minimum: 0 },
+        rootId: nonempty,
+        entryPoint: nonempty,
+      },
+    },
+  ),
   command(
     'refreshProject',
     'Review Git changes and imported startup files on disk, apply explicit decisions, or roll back the latest refresh.',

@@ -123,7 +123,7 @@ describe('validateParams', () => {
         'compareVersions',
       ]),
     );
-    expect(names).toHaveLength(37);
+    expect(names).toHaveLength(45);
     for (const command of COMMAND_CATALOG) {
       expect(command).toMatchObject({
         executor: 'browser',

@@ -1,4 +1,5 @@
 import { type } from 'arktype';
+import type { ClaudeStartup } from './claude-startup';
 import type { PromptRepoDocument } from './layout';
 import type { WorkspaceFile } from './workspace-document';
 import type { ProjectDefinitions } from './project-definitions';
@@ -81,6 +82,14 @@ export async function studioJson<T = unknown>(
     }
     throw error;
   }
+}
+
+export async function loadStartup(projectId: string, revision: number, folder: string, preview = '') {
+  const params = new URLSearchParams({ projectId, revision: String(revision), folder, preview });
+  const data = await studioJson<ClaudeStartup>('/__studio/prompt-repo/claude-startup?' + params);
+  if (![data?.startup, data?.later, data?.configuration, data?.warnings, data?.folders].every(Array.isArray))
+    throw new Error('Startup discovery is unavailable on this server.');
+  return data;
 }
 
 export async function loadPromptRepository(): Promise<OpenPromptRepo> {

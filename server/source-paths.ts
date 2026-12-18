@@ -8,8 +8,11 @@ import type { MemoryRepository } from '../src/prompt-repo/memory-repository';
 const loopback = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 
 export function canUseLocalPaths(repo: MemoryRepository, req: IncomingMessage, bindHost?: string) {
+  return !!repo.sourcePath && directLocalRequest(req, bindHost);
+}
+
+export function directLocalRequest(req: IncomingMessage, bindHost?: string) {
   return (
-    !!repo.sourcePath &&
     loopback.has(bindHost ?? '') &&
     loopback.has(req.socket.remoteAddress ?? '') &&
     req.headers['sec-fetch-site'] === 'same-origin' &&

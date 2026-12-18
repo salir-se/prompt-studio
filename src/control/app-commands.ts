@@ -49,6 +49,7 @@ export interface AppCommandSurface {
   readonly saveAnnotations?: (notes: readonly PromptAnnotation[]) => Promise<void>;
   /** Checks, findings and check proposals of the open prompt. */
   readonly verification?: VerificationCommandSurface;
+  readonly workspaceCommands?: Record<string, ControlHandler>;
   readonly refreshProject?: (input: import('../prompt-repo/refresh-types').RefreshRequest) => Promise<unknown>;
   readonly evaluation?: EvaluationCommandScope;
 }
@@ -100,6 +101,7 @@ export function buildAppCommands(surface: AppCommandSurface): Record<string, Con
     ...(surface.sections === undefined ? {} : buildSectionCommands(surface.sections)),
     ...(surface.design === undefined ? {} : buildDesignCommands(surface.design)),
     ...buildAnnotationCommands(surface),
+    ...surface.workspaceCommands,
     ...verification,
     ...buildEvaluationCommands(surface.evaluation),
     readEditorResource: (raw) => readEditorResource(surface, raw, verification?.getFindings),

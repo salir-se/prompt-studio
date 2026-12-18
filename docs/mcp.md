@@ -56,6 +56,12 @@ on MCP revision `2026-07-28`. Clients discover the manifest with `skills/list` o
 
 | Tool | What it does |
 |---|---|
+| `list_projects`, `resume_project` | Find and reopen a saved workspace by `projectId`. This ID is separate from configuration IDs. |
+| `open_local_project` | Open an authorized absolute local Git checkout `path` from the welcome screen or editor. |
+| `preview_claude_startup`, `import_claude_startup` | Preview a launch `folder`, review the startup and on-demand files and pass the returned `importParams` fields unchanged to import. |
+| `create_prompt` | Create and open a standalone system prompt with a new `rootId` and `title`. Use `edit_document` for its text. |
+| `get_context_graph`, `add_context_step` | Read the saved plan. Pass its `projectId` and `revision` with an unused document’s `rootId`. Include an editable `entryPoint` to append or omit it to start a sequence. |
+| `refresh_project` | [Compare Git and disk](remote-control.md#review-a-source-refresh) with `action` set to `preview`. Use the token and per-file decisions for `apply`, or the latest refresh token for `rollback`. |
 | `list_documents` | Lists every prompt and skill in the open project. |
 | `open_document` | Opens a document in the editor tab. |
 | `read_document` | Returns a document's text (the working copy when it is open). |
@@ -273,6 +279,17 @@ For another server, supply its own bearer with `--stdin` or `--bearer-env MY_MCP
 for an unauthenticated endpoint. Keep the Studio control token local. Use `--port` and `--token` to
 select the Studio instance. Bearer credentials stay in Studio server memory, so repeat registration
 with the credential after Studio restarts.
+
+## Starting from a checkout
+
+Keep a standalone Studio tab open. The welcome screen accepts workspace commands before a document exists.
+Use only checkout paths the user authorized. A client with the control token can open local projects,
+read their content and see draft text in refresh previews. Keep the token and results private.
+
+Follow the [three visits in the CLI guide](remote-control.md#import-and-extend-a-loading-plan) using
+the snake_case tools above with the same input fields. After switching projects or refreshing, check
+`list_targets` for a ready tab before continuing. Import creates a separate project. Changes to its graph
+stay in Studio and leave Claude Code’s behavior on disk unchanged.
 
 ## A typical session
 

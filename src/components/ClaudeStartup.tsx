@@ -2,16 +2,8 @@ import { useEffect, useState } from 'react';
 import { useInitialLink, useLinkPending, useLinkParam } from '../hooks/studio-links';
 import { Button } from '@prompt-studio/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@prompt-studio/ui/dialog';
-import { studioJson, type WorkspaceProject } from '../prompt-repo/prompt-repo-client';
+import { loadStartup as load, type WorkspaceProject } from '../prompt-repo/prompt-repo-client';
 import { startupImportFiles, type ClaudeStartup, type StartupFile } from '../prompt-repo/claude-startup';
-
-async function load(projectId: string, revision: number, folder: string, preview = '') {
-  const params = new URLSearchParams({ projectId, revision: String(revision), folder, preview });
-  const data = await studioJson<ClaudeStartup>('/__studio/prompt-repo/claude-startup?' + params);
-  if (![data?.startup, data?.later, data?.configuration, data?.warnings, data?.folders].every(Array.isArray))
-    throw new Error('Startup discovery is unavailable on this server.');
-  return data;
-}
 
 export function useClaudeStartup(project: WorkspaceProject | null, initialFolder: string | null) {
   const [folder, setFolder] = useState(initialFolder ?? '');

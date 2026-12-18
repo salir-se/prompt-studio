@@ -15,6 +15,15 @@ describe('TOOLS table', () => {
     const names = TOOLS.map((tool) => tool.name);
     expect(new Set(names).size).toBe(TOOLS.length);
     expect(names).toEqual([
+      'list_projects',
+      'open_local_project',
+      'resume_project',
+      'preview_claude_startup',
+      'import_claude_startup',
+      'create_prompt',
+      'get_context_graph',
+      'add_context_step',
+      'refresh_project',
       'list_documents',
       'open_document',
       'read_document',

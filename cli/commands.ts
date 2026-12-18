@@ -121,6 +121,17 @@ MCP settings (standalone Studio, no editor tab required):
                                               save the server and discover tools, optionally reading a bearer token
   mcp discover <name-or-id>                   refresh the saved tool catalog
 
+Standalone workspaces (run in one open tab, see "ps capabilities" for parameters):
+  call listProjects                           list saved projects and identify the active one
+  call openLocalProject --params JSON         open an authorized checkout by absolute path
+  call previewClaudeStartup [--params JSON]   inspect startup and on-demand files for a launch folder
+  call importClaudeStartup --params JSON      create a project from reviewed importParams
+  call resumeProject --params JSON            resume a saved workspace by projectId
+  call createPrompt --params JSON             create a standalone prompt by rootId and title
+  call getContextGraph                        read saved sequences and revision
+  call addContextStep --params JSON           start a sequence or append to an entryPoint
+  call refreshProject --params JSON           preview, apply or roll back source changes
+
 Editor commands (each runs in ONE open editor tab):
   docs                                        list every document in the catalog
   open <rootId> [--variant SYMBOL]            open a document in the editor
