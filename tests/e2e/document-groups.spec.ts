@@ -111,6 +111,7 @@ test('Explorer and control clients follow Git project order across prompts and s
       await expect(modal).toHaveCount(0);
       await page.reload();
       await graph.click();
+      expect(git('status', '--porcelain').toString()).toBe('');
       await expect(modal.getByRole('region', { name: 'Sequence from policy.md' })).toContainText('prompts/extra.md');
       await expect(links).toContainText('Router');
       await page.keyboard.press('Escape');
