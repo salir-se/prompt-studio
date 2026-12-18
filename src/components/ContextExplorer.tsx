@@ -55,6 +55,8 @@ interface ContextProps {
   onSelect: (root: CatalogRoot) => void;
   opener?: HTMLButtonElement;
   link?: URLSearchParams;
+  startupFiles?: ReadonlySet<string>;
+  onStartup?: (path?: string) => void;
   onClose: () => void;
   onSave: (definitions: ProjectDefinitions) => Promise<void>;
 }
@@ -69,6 +71,8 @@ export function ContextExplorer({
   onSave,
   opener,
   link,
+  startupFiles,
+  onStartup,
   onClose,
 }: ContextProps) {
   const current = project.definitions.contextGraph ?? emptyGraph;
@@ -222,14 +226,17 @@ export function ContextExplorer({
       );
     }
     const root = roots.get(id);
+    const path = paths.get(id);
+    const canPreview = !root && !!path && startupFiles?.has(path) && !!onStartup;
     return (
       <button
         type="button"
         className="min-w-0 flex-1 text-left enabled:hover:underline disabled:cursor-default"
         aria-current={selectedId === id ? 'page' : undefined}
-        disabled={!root || busy || root.loadability === 'inline' || root.loadability === 'external'}
+        disabled={busy || (!root && !canPreview) || root?.loadability === 'inline' || root?.loadability === 'external'}
         onClick={() => {
           if (root && close()) onSelect(root);
+          else if (canPreview && close()) onStartup(path);
         }}
       >
         <span className="block truncate text-sm font-semibold" title={title(id)}>
@@ -265,7 +272,12 @@ export function ContextExplorer({
               Loading plan · {project.name}
             </DialogDescription>
           </div>
-          <div className="flex min-w-0 max-w-full items-center gap-2">
+          <div className={'flex min-w-0 max-w-full items-center gap-2' + (onStartup ? ' flex-wrap' : '')}>
+            {onStartup && (
+              <Button variant="outline" type="button" disabled={dirty || busy} onClick={() => onStartup()}>
+                Claude Code startup
+              </Button>
+            )}
             {!showingEffects && sequences.length > 0 && picker([], 'Add entry point')}
             <Button type="button" disabled={!dirty || busy || !!issues.length} onClick={() => void save()}>
               {saving ? 'Saving…' : 'Save sequence'}

@@ -12,6 +12,7 @@ it.each([
   '/new',
   '/adopt',
   '/context',
+  '/startup',
   '/doc/order-status/context',
   '/doc/order-status/graph/output',
   '/doc/order-status/edit/output',

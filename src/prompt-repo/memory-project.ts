@@ -44,6 +44,7 @@ export class MemoryRepository {
   branch = 'main';
   remote?: string;
   sourcePath?: string;
+  openedWorktree = false;
   localSourceRoots: Record<string, string> = {};
   refreshHistory: RefreshEntry[] = [];
   baseCommit?: string;
@@ -377,6 +378,7 @@ export class MemoryRepository {
       await repo.initialize();
     }
     if (gitdir !== absolute && !requestedBranch) {
+      repo.openedWorktree = true;
       try {
         for (const relative of ['.prompt-studio', METADATA_PATH]) {
           if ((await files.lstat(path.join(absolute, relative))).isSymbolicLink())
@@ -526,6 +528,7 @@ export class MemoryRepository {
       branch: this.branch,
       remote: this.remote,
       sourcePath: this.sourcePath,
+      openedWorktree: this.openedWorktree,
       localSourceRoots: { ...this.localSourceRoots },
       refreshHistory: structuredClone(this.refreshHistory),
       baseCommit: this.baseCommit,
@@ -544,6 +547,7 @@ export class MemoryRepository {
       branch: data.branch,
       remote: data.remote,
       sourcePath: data.sourcePath,
+      openedWorktree: data.openedWorktree ?? false,
       localSourceRoots: { ...data.localSourceRoots },
       refreshHistory: structuredClone(data.refreshHistory ?? []),
       baseCommit: data.baseCommit,

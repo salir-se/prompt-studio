@@ -18,6 +18,7 @@ document already open in this tab. Include `/doc/<id>` to target a specific docu
 | App, model or MCP settings | `#/settings`, `#/models`, `#/mcp` |
 | Tools or variables | `#/tools`, `#/variables` |
 | Write, graph or design | `#/write`, `#/graph`, `#/design` |
+| Claude Code startup | `#/startup` |
 | Context graph | `#/context`, `#/doc/order-status/context` |
 | Notes, final prompt or history | `#/notes`, `#/final-prompt`, `#/history` |
 | Findings, checks or AI review | `#/verify`, `#/checks`, `#/verify/ai` |
@@ -80,6 +81,37 @@ submits a form, starts a paid run or grants access to the project.
 6. When ready to share, choose **Share**, connect GitHub, supply a **New branch** and **Pull request title**, and choose
    **Publish branch and open PR**. A project created locally first needs an existing GitHub repository URL.
    Review the returned PR link. Publishing is explicit; editing and saving never send work to GitHub by themselves.
+
+## Preview Claude Code startup
+
+Open a project, then choose **Claude Code startup** in Explorer. Studio lists the startup
+documents automatically, even in a repository with no `prompts/` folder. Choose a file to
+preview it. These read-only project documents keep their original paths. Studio does not
+duplicate them as editable prompts or overwrite your saved Context graph.
+
+**Launch folder** defaults to the project root. Try selecting `packages/api/`. Instructions
+from its project ancestors apply before the package instructions. A deeper directory’s
+instructions wait for access to that directory.
+
+- **At session start** shows expected instructions in logical order. Studio checks `CLAUDE.md`,
+  `.claude/CLAUDE.md`, `CLAUDE.local.md` and rules without path restrictions. It uses
+  `AGENTS.md` and `.claude/AGENTS.md` as a fallback when no Claude instructions apply on the
+  path to the launch folder. Relative Markdown imports follow their source up to four levels.
+- **Discovered at startup** distinguishes available skill and agent descriptions from full
+  instructions that load on invocation or delegation.
+- **On demand** includes path-scoped rules, nested instructions and explicit-only skills.
+  Studio shows known configuration filenames without executing hooks or commands.
+
+The preview uses the project copy. When you open a local checkout directly on loopback,
+Studio also checks untracked instruction names and rule files along the selected path.
+Files marked **Local only** stay outside the project archive and saved plan. A Markdown
+import cannot grant access to arbitrary untracked files. Studio skips symbolic links,
+absolute imports, files outside the project, and private Studio metadata.
+
+This is a prediction based on [Claude Code defaults](https://code.claude.com/docs/en/memory).
+Managed or personal instructions, memory, plugins, active settings and hooks can change
+a real session. Check `/context all` inside Claude Code to confirm loaded files.
+Choose **Design loading sequence** or **Open saved plan** to work on a manual plan separately.
 
 ## Trace how a project loads documents
 

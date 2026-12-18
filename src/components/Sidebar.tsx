@@ -10,6 +10,7 @@ import { Input } from '@prompt-studio/ui/input';
 import { TimelineScrollRegion } from '@prompt-studio/ui/timeline-scroll-region';
 import { useState } from 'react';
 import type { CatalogRoot, CatalogVariant, RootLoadability } from '../catalog/root-catalog';
+import type { ClaudeStartup } from '../prompt-repo/claude-startup';
 import type { WorkspaceProject } from '../prompt-repo/prompt-repo-client';
 import { documentPaths } from '../prompt-repo/document-paths';
 import { Workflow } from '@prompt-studio/ui/icons';
@@ -53,6 +54,8 @@ function RootRowContent({ root, path }: { root: CatalogRoot; path?: string }): R
 }
 
 export interface SidebarProps {
+  startup?: ClaudeStartup;
+  onStartup?: (opener: HTMLButtonElement, path?: string) => void;
   onOpenContext?: (opener: HTMLButtonElement) => void;
   project?: WorkspaceProject | null;
   catalog: readonly CatalogRoot[];
@@ -67,6 +70,8 @@ export interface SidebarProps {
 }
 
 export function Sidebar({
+  startup,
+  onStartup,
   onOpenContext,
   project,
   catalog,
@@ -81,6 +86,7 @@ export function Sidebar({
   const [query, setQuery] = useState('');
   const paths = new Map(project?.documents.map((doc) => [doc.id, documentPaths(project, doc)]));
   const search = query.trim().replaceAll('\\', '/').toLowerCase();
+  const instructions = startup?.startup.filter((row) => row.path.toLowerCase().includes(search)) ?? [];
   const matching = catalog.filter((root) =>
     [root.title, root.id, ...(paths.get(root.id) ?? [])].some((value) => value.toLowerCase().includes(search)),
   );
@@ -116,7 +122,11 @@ export function Sidebar({
           <h2 className="text-sm font-semibold">
             Documents{' '}
             <span className="font-normal text-muted-foreground" data-testid="prompt-root-count">
-              ({catalog.length})
+              (
+              {catalog.length +
+                (startup?.startup.filter((row) => !project?.documents.some((doc) => doc.path === row.path)).length ??
+                  0)}
+              )
             </span>
           </h2>
           <Input
@@ -140,7 +150,35 @@ export function Sidebar({
           </button>
         )}
         <div className="flex flex-col gap-4 p-3">
-          {matching.length === 0 && catalog.length > 0 && (
+          {startup && onStartup && (
+            <section aria-label="Claude Code startup" className="space-y-1">
+              <button
+                type="button"
+                className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-xs font-semibold hover:bg-muted"
+                aria-haspopup="dialog"
+                onClick={(event) => onStartup(event.currentTarget)}
+              >
+                <Workflow className="size-4" aria-hidden="true" />
+                Claude Code startup
+                <span aria-hidden="true" className="ml-auto">
+                  ›
+                </span>
+              </button>
+              {instructions.map((row) => (
+                <button
+                  type="button"
+                  key={row.path}
+                  className="block w-full truncate rounded-md px-2 py-1.5 text-left font-mono text-xs hover:bg-muted"
+                  aria-haspopup="dialog"
+                  title={row.path}
+                  onClick={(event) => onStartup(event.currentTarget, row.path)}
+                >
+                  {row.path}
+                </button>
+              ))}
+            </section>
+          )}
+          {matching.length === 0 && !instructions.length && (catalog.length > 0 || !!startup?.startup.length) && (
             <div className="space-y-2 rounded-lg bg-muted/50 p-3 text-sm">
               <p>No matching documents</p>
               <button type="button" onClick={() => setQuery('')} className="text-primary underline">
@@ -148,7 +186,7 @@ export function Sidebar({
               </button>
             </div>
           )}
-          {catalog.length === 0 && (
+          {catalog.length === 0 && !startup?.startup.length && (
             <button
               type="button"
               disabled={!canCreatePrompt}
