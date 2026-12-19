@@ -10,3 +10,4 @@
 
 - [ ] `bun run lint`, `bun run typecheck`, `bun run test`, and `bun run build` pass
 - [ ] User-visible changes are documented in `README.md` or `docs/` and in `CHANGELOG.md`
+- [ ] I checked `docs/README.md` and linked any records and indexes I added or updated.

@@ -19,6 +19,7 @@ Match the task to the keywords below. Before acting, read only the matching guid
 - [Find code, packages, repository layout](docs/development.md#repository-layout)
 - [UI, navigation, panels, draft preservation](docs/navigation-map.md#cross-screen-rules-to-preserve)
 - [Storage, migration, .design.json](docs/adr/001-clean-prompt-markdown.md)
+- [JTBD, user journeys, user stories, PRDs, ADRs](docs/README.md)
 - [Bug, issue triage, PR, pull request](docs/development.md#issues-and-pull-requests)
 - [Lint, tests, CI, Playwright](docs/development.md#checks)
 - [Release, package preview, publish](docs/publishing.md)

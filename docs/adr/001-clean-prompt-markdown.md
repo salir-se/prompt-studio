@@ -93,6 +93,7 @@ This standalone repository has no earlier ADR collection. The existing design sc
 
 ## References
 
+- [PRD-001 · Reasoning notes](../prd/001-reasoning-notes.md)
 - [Prompt design principles and compatibility](../prompt-design-principles.md)
 - [Design files and legacy reader](../../src/prompt-repo/workspace-document.ts)
 - [Repository persistence](../../src/prompt-repo/memory-project.ts)

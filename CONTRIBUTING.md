@@ -21,7 +21,8 @@ bun run dev
 ## Pull requests
 
 1. Fork the repository and create a branch from `main`.
-2. Keep the change focused on one problem. Unrelated refactors belong in their own pull request.
+2. Keep the change focused on one problem. Check the [product and architecture indexes](docs/README.md)
+   before coding. Unrelated refactors belong in their own pull request.
 3. Add or update tests. A bug fix starts with a test that fails for the reported reason. A feature has one
    outcome test that drives the real entry point.
 4. Do not delete, skip, or weaken an existing test to make the suite pass.
@@ -29,6 +30,7 @@ bun run dev
 6. For a user-visible change, update `README.md` or `docs/user-guide.md`, and add a line to `CHANGELOG.md` under
    **Unreleased**.
 7. For a UI change, include a screenshot of the affected screen in light and dark themes and at a 375 px width.
+8. Link the relevant records in the PR and update affected records and their indexes alongside the change.
 
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) (`fix: …`, `feat: …`,
 `docs: …`).
