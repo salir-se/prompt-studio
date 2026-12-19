@@ -11,3 +11,5 @@ model’s preference conflicts with a required behavior.
 
 **Related** [Comparing prompts](../user-guide.md#run-and-compare-prompts) and
 [preventing repeat failures](20261219-prevent-repeat-failures.md).
+
+**Journey** [Compare a rewrite](../user-journeys/20261219-compare-a-rewrite.md).

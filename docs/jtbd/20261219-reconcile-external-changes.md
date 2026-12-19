@@ -11,3 +11,5 @@ check any affected notes and recover my prior work if I made the wrong choice.
 
 **Related** [Review external changes](../user-guide.md#review-external-prompt-changes) and
 [recover a known-good version](20261219-recover-a-known-good-version.md).
+
+**Journey** [Reconcile Git and disk changes](../user-journeys/20261219-reconcile-git-and-disk.md).

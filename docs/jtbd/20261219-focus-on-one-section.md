@@ -10,3 +10,5 @@ passages need to change together and confirm that unrelated sections are untouch
 
 **Related** [Section identities](../prompt-design-principles.md#section-identities) and
 [preserving instruction intent](20261219-preserve-instruction-intent.md).
+
+**Journey** [Revise one section](../user-journeys/20261219-revise-one-section.md).

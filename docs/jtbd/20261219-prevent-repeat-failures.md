@@ -11,3 +11,5 @@ still catches the failure when I include the case in a larger suite.
 
 **Related** [Saving a suite](../remote-control.md#save-a-suite) and
 [reproducing the target environment](20261219-reproduce-the-target-environment.md).
+
+**Journey** [Save a timeout regression](../user-journeys/20261219-save-a-timeout-regression.md).

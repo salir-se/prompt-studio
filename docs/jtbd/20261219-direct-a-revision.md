@@ -11,3 +11,5 @@ required field. The other occurrence remains unchanged.
 
 **Related** [Requesting a change](../user-guide.md#ask-for-a-change) and
 [agent review comments](../mcp.md#review-comments).
+
+**Journey** [Request a targeted revision](../user-journeys/20261219-request-a-targeted-revision.md).

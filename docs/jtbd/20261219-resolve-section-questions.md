@@ -25,3 +25,5 @@ expects.
 [agent replies](../mcp.md#review-comments) provide context for the discussion.
 [Preserve instruction intent](20261219-preserve-instruction-intent.md) covers keeping the rationale
 once I have made a decision.
+
+**Journey** [Question a tracking rule](../user-journeys/20261219-question-a-tracking-rule.md).

@@ -11,3 +11,5 @@ private inputs and unrelated drafts local.
 
 **Related** [Sharing selected suites](../user-guide.md#share-selected-suites-through-git) and
 [connecting GitHub](../user-guide.md#connect-github).
+
+**Journey** [Share a reviewable change](../user-journeys/20261219-share-a-reviewable-change.md).

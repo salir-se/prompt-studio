@@ -11,3 +11,5 @@ is preserved.
 
 **Related** [Version history](../user-guide.md#project-workflow) and
 [the decision to store design metadata separately](../adr/20261201-clean-prompt-markdown.md).
+
+**Journey** [Restore a working prompt](../user-journeys/20261219-restore-a-working-prompt.md).

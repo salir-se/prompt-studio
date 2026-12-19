@@ -11,3 +11,5 @@ a request for a refund should be routed for review before any money moves.
 
 **Related** [Starting from an outcome](../guides/zero-to-hero.md#1-start-from-the-outcome) and
 [defining a reliable interface](20261219-define-a-reliable-interface.md).
+
+**Journey** [Draft a triage prompt](../user-journeys/20261219-draft-a-triage-prompt.md).

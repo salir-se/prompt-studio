@@ -11,3 +11,6 @@ sequence while keeping the rest of the project intact.
 
 **Related** [Local recovery](../user-guide.md#local-recovery) and
 [catching up with outside edits](20261219-reconcile-external-changes.md).
+
+**Journeys** [Extend a saved project](../user-journeys/20261219-extend-a-saved-project.md) and
+[Resume an interrupted draft](../user-journeys/20261219-resume-an-interrupted-draft.md).

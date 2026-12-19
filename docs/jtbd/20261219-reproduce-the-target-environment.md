@@ -11,3 +11,5 @@ from the target setup before I draw a conclusion.
 
 **Related** [Running prompts](../user-guide.md#run-and-compare-prompts) and
 [tools and contracts](../guides/zero-to-hero.md#4-contracts-and-tools).
+
+**Journey** [Simulate a tool timeout](../user-journeys/20261219-simulate-a-tool-timeout.md).

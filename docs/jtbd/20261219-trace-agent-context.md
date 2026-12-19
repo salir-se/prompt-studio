@@ -11,3 +11,5 @@ predictions from observations backed by a run.
 
 **Related** [File effects](../user-guide.md#record-how-a-file-affects-context) describe the information
 that crosses a boundary. [Predict startup context](20261219-predict-startup-context.md) covers the initial load.
+
+**Journey** [Trace a delegated review](../user-journeys/20261219-trace-a-delegated-review.md).

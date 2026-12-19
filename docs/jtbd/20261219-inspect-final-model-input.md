@@ -11,3 +11,5 @@ still contains its original placeholders.
 
 **Related** [Shared variables](../prompt-design-principles.md#shared-variables-and-tools) and
 [the project workflow](../user-guide.md#project-workflow).
+
+**Journey** [Preview a customer message](../user-journeys/20261219-preview-a-customer-message.md).

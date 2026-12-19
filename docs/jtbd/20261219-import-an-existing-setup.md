@@ -11,3 +11,5 @@ I can edit a copy and reopen it later with the original checkout untouched.
 
 **Related** [Predict startup context](20261219-predict-startup-context.md) identifies what I expect
 to find. [Project import](../user-guide.md#preview-claude-code-startup) describes the starting point.
+
+**Journey** [Import a local setup](../user-journeys/20261219-import-a-local-setup.md).

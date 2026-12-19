@@ -11,3 +11,5 @@ missing evidence and the passage it belongs to.
 
 **Related** [Checking individual paragraphs](../user-guide.md#check-individual-paragraphs) and
 [preserving instruction intent](20261219-preserve-instruction-intent.md).
+
+**Journey** [Audit an escalation rule](../user-journeys/20261219-audit-an-escalation-rule.md).

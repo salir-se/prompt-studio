@@ -11,3 +11,5 @@ value should be represented by `null`, an omitted field or an error.
 
 **Related** [Input and output contracts](../prompt-design-principles.md#input-and-output-contract-variants)
 and [resolving a design question](20261219-resolve-section-questions.md).
+
+**Journey** [Verify a tracking contract](../user-journeys/20261219-verify-a-tracking-contract.md).

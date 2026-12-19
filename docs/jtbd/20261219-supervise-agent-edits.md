@@ -10,3 +10,5 @@ unexpected edit, locate the affected section and redirect the agent before accep
 
 **Related** [Tab targeting](../remote-control.md#target-identity) and
 [following an agent across refreshes](../user-guide.md#follow-an-agent-across-refreshes).
+
+**Journey** [Supervise an agent edit](../user-journeys/20261219-supervise-an-agent-edit.md).

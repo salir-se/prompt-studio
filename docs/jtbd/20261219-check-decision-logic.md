@@ -11,3 +11,5 @@ explicit handoff, and I can point to the instruction that governs it.
 
 **Related** [Choosing a workflow](../guides/zero-to-hero.md#3-choose-an-architecture) and
 [defining a reliable interface](20261219-define-a-reliable-interface.md).
+
+**Journey** [Walk an order lookup](../user-journeys/20261219-walk-an-order-lookup.md).

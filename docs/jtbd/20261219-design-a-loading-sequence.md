@@ -11,3 +11,5 @@ without changing the running agent’s configuration.
 
 **Related** [Loading plans](../user-guide.md#trace-how-a-project-loads-documents) and
 [extending a plan through an agent](../remote-control.md#import-and-extend-a-loading-plan).
+
+**Journey** [Plan a conditional review](../user-journeys/20261219-plan-a-conditional-review.md).
