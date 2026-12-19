@@ -1,5 +1,9 @@
 # Architecture decision records
 
+**Perspective** · Engineering
+
+## Why did we choose this technical approach?
+
 Each ADR explains one technical choice, the alternatives considered, and the consequences.
 Follow the [record conventions](../README.md#how-to-add-a-record). Start a decision as **Proposed**.
 Record the date and outcome when it is accepted or rejected. If an accepted decision changes, add a

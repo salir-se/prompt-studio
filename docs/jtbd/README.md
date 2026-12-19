@@ -1,5 +1,9 @@
 # Jobs to be done
 
+**Perspective** · Motivation
+
+## Why does the user need something?
+
 Each record describes one situation, the outcome a person wants and how they would recognize
 success. These are goals for a later coverage review. Links to guides and related jobs give context.
 They do not establish how well the product meets a need.

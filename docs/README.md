@@ -2,13 +2,17 @@
 
 Start with the question the change raises. Each collection has an index with a short description of each file.
 
-| Question | Collection | What belongs in one file |
+| Document | Primary question | Perspective |
 | --- | --- | --- |
-| What is the person trying to accomplish, and why? | [Jobs to be done](jtbd/README.md) | One outcome in a specific situation |
-| How does the person reach that outcome? | [User journeys](user-journeys/README.md) | One path from trigger to outcome |
-| What can a person do, and how can we prove it? | [User stories](user-stories/README.md) | One independently testable behavior |
-| What must the product deliver? | [Product requirements](prd/README.md) | One capability and its boundaries |
-| Why did we choose this technical approach? | [Architecture decisions](adr/README.md) | One decision and its trade-offs |
+| [JTBD · Jobs to Be Done](jtbd/README.md) | Why does the user need something? | Motivation |
+| [User Journey](user-journeys/README.md) | How does the user achieve their goal? | Experience |
+| [PRD · Product Requirements Document](prd/README.md) | What should we build and why? | Product |
+| [User Story](user-stories/README.md) | What incremental value should we deliver? | Delivery |
+| [ADR · Architecture Decision Record](adr/README.md) | Why did we choose this technical approach? | Engineering |
+
+A job can lead to several journeys. A single journey may need several capabilities, and each
+capability can be delivered in small, independently testable stories. Link an ADR when a
+technical choice has consequences worth preserving. Keep each answer in its own record.
 
 ## During development
 
@@ -37,6 +41,9 @@ Start with the question the change raises. Each collection has an index with a s
 
 ## Example
 
-Follow [the job of preserving intent](jtbd/20261219-preserve-instruction-intent.md) through its journey,
-story and requirement to the storage decision. A change to the file format belongs in the decision record.
-A change to what the user sees belongs in the story and journey.
+An author needs to [preserve instruction intent](jtbd/20261219-preserve-instruction-intent.md).
+The [journey](user-journeys/20261219-revisit-a-saved-reason.md) follows the author back to the
+passage after reopening a project. The [PRD](prd/20261219-reasoning-notes.md) defines how notes
+stay outside normal model input. The [story](user-stories/20261219-save-a-reasoning-note.md)
+delivers saving and retrieving a note. The [ADR](adr/20261201-clean-prompt-markdown.md)
+explains why the design travels in a separate JSON file.

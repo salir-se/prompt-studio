@@ -23,5 +23,13 @@ AI review is an explicit exception to normal runs. The reviewer receives attache
 **Related** [Reasoning annotations](../prompt-design-principles.md#reasoning-annotations) and
 [the review exception](../user-guide.md#explain-a-passage-with-a-reasoning-note).
 
-**Verified by** [Save a reasoning note](../user-stories/20261219-save-a-reasoning-note.md)
-and [browser tests](../../tests/e2e/reasoning.spec.ts).
+**Verified by** [Reasoning note browser tests](../../tests/e2e/reasoning.spec.ts).
+
+## Delivery
+
+- [Save a reasoning note](../user-stories/20261219-save-a-reasoning-note.md)
+
+## Implementation
+
+- [src/design/annotations.ts](../../src/design/annotations.ts)
+- [src/prompt-repo/workspace-document.ts](../../src/prompt-repo/workspace-document.ts)
