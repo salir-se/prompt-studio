@@ -1,4 +1,4 @@
-# PRD-001 · Reasoning notes
+# PRD · Reasoning notes
 
 **Status** Implemented
 
@@ -18,10 +18,10 @@ Discussion threads and approval workflows are outside this capability.
 A rewrite can invalidate an anchor. Flag detached notes for manual reattachment. A whole-prompt
 AI review is an explicit exception to normal runs. The reviewer receives attached notes as criteria.
 
-**Depends on** [ADR-001 · Clean prompt Markdown](../adr/001-clean-prompt-markdown.md).
+**Depends on** [Clean prompt Markdown](../adr/20261201-clean-prompt-markdown.md).
 
 **Related** [Reasoning annotations](../prompt-design-principles.md#reasoning-annotations) and
 [the review exception](../user-guide.md#explain-a-passage-with-a-reasoning-note).
 
-**Verified by** [US-001 acceptance examples](../user-stories/001-save-a-reasoning-note.md)
+**Verified by** [Save a reasoning note](../user-stories/20261219-save-a-reasoning-note.md)
 and [browser tests](../../tests/e2e/reasoning.spec.ts).

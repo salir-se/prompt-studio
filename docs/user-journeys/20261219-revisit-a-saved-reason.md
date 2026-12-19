@@ -1,4 +1,4 @@
-# UJ-001 · Revisit a saved reason
+# UJ · Revisit a saved reason
 
 **Status** Implemented
 
@@ -11,7 +11,7 @@ An author wants a future maintainer to understand why the prompt limits answers 
 
 If later edits detach the note, select the replacement passage and choose **Attach to selection** in **Notes**.
 
-**Related** [JTBD-001](../jtbd/001-preserve-instruction-intent.md) and
+**Related** [Preserve instruction intent](../jtbd/20261219-preserve-instruction-intent.md) and
 [the annotation guide](../user-guide.md#explain-a-passage-with-a-reasoning-note).
 
-**Depends on** [US-001 · Save a reasoning note](../user-stories/001-save-a-reasoning-note.md).
+**Depends on** [Save a reasoning note](../user-stories/20261219-save-a-reasoning-note.md).

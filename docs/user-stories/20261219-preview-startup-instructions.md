@@ -1,4 +1,4 @@
-# US-002 · Preview startup instructions
+# US · Preview startup instructions
 
 **Status** Implemented
 
@@ -14,7 +14,7 @@ will apply before starting a session.
   **then** the list includes those instructions. I can see the UI agent under discovery
   and an agent from a sibling folder stays out of the preview.
 
-**Related** [UJ-002](../user-journeys/002-inspect-a-launch-folder.md) and
-[PRD-002 · Claude Code startup preview](../prd/002-claude-code-startup-preview.md).
+**Related** [Inspect a launch folder](../user-journeys/20261219-inspect-a-launch-folder.md) and
+[Claude Code startup preview](../prd/20261219-claude-code-startup-preview.md).
 
 **Verified by** [Startup browser tests](../../tests/e2e/claude-startup.spec.ts).

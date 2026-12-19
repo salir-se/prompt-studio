@@ -1,4 +1,4 @@
-# JTBD-002 · Predict startup context
+# JTBD · Predict startup context
 
 **Status** Implemented
 
@@ -8,5 +8,5 @@ would read if I started in a particular folder so I can choose where to launch i
 I know I have succeeded when I can name the instructions in order, identify what waits for a
 trigger, and explain how changing the starting folder affects the result.
 
-**Related** [Inspect a launch folder](../user-journeys/002-inspect-a-launch-folder.md) and
+**Related** [Inspect a launch folder](../user-journeys/20261219-inspect-a-launch-folder.md) and
 [the startup guide](../user-guide.md#preview-claude-code-startup).

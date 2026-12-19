@@ -33,13 +33,11 @@ it.each(collections)('keeps the %s collection discoverable and its record links 
 
   // When a contributor adds or moves a record
   const indexed = links(index);
-  const ids = new Set<string>();
   for (const name of readdirSync(dir).filter((name) => name.endsWith('.md') && name !== 'README.md')) {
-    // Then it has a stable, unique number, a direct index entry and working local links.
-    expect(name).toMatch(/^\d{3}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$/);
-    const id = name.slice(0, 3);
-    expect(ids, `Duplicate number in ${folder}/${name}`).not.toContain(id);
-    ids.add(id);
+    // Then the date and slug identify the record. Other records may share its date.
+    expect(name).toMatch(/^\d{8}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$/);
+    const date = `${name.slice(0, 4)}-${name.slice(4, 6)}-${name.slice(6, 8)}`;
+    expect(new Date(date).toJSON()?.slice(0, 10), `Invalid creation date in ${name}`).toBe(date);
     const record = resolve(dir, name);
     expect(indexed, `Add ${name} to ${folder}/README.md`).toContain(record);
     links(record);

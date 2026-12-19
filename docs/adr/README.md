@@ -7,5 +7,5 @@ successor and link the two records using **Supersedes** and **Superseded by**.
 
 | Decision | Status | Technology radar | What the record explains |
 | --- | --- | --- | --- |
-| [ADR-001 · Clean prompt Markdown](001-clean-prompt-markdown.md) | Accepted · 2026-12-01 | ADOPT | Why Markdown and its adjacent JSON design file must travel together. |
-| [ADR-002 · Trusted npm publication](002-npm-trusted-publishing.md) | Proposed · 2026-12-02 | ADOPT | Why the release workflow should authenticate to npm with OIDC and how to recover a failed publication. |
+| [Clean prompt Markdown](20261201-clean-prompt-markdown.md) | Accepted · 2026-12-01 | ADOPT | Why Markdown and its adjacent JSON design file must travel together. |
+| [Trusted npm publication](20261202-npm-trusted-publishing.md) | Proposed · 2026-12-02 | ADOPT | Why the release workflow should authenticate to npm with OIDC and how to recover a failed publication. |

@@ -1,4 +1,4 @@
-# US-001 · Save a reasoning note
+# US · Save a reasoning note
 
 **Status** Implemented
 
@@ -12,7 +12,7 @@ its purpose without changing what the model receives.
 - **Given** a plain prompt with no substitutions, **when** I add only a note and inspect the raw
   final prompt, **then** its text exactly matches the original input.
 
-**Related** [UJ-001](../user-journeys/001-revisit-a-saved-reason.md) and
-[PRD-001 · Reasoning notes](../prd/001-reasoning-notes.md).
+**Related** [Revisit a saved reason](../user-journeys/20261219-revisit-a-saved-reason.md) and
+[Reasoning notes](../prd/20261219-reasoning-notes.md).
 
 **Verified by** [Reasoning note browser tests](../../tests/e2e/reasoning.spec.ts).

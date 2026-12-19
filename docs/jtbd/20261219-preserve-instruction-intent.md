@@ -1,4 +1,4 @@
-# JTBD-001 · Preserve instruction intent
+# JTBD · Preserve instruction intent
 
 **Status** Implemented
 
@@ -8,5 +8,5 @@ whether to keep, change, or remove it without losing a requirement.
 I know I have succeeded when I can point to the exact passage and explain what would go wrong
 if I removed it. A reader of the resulting prompt receives only the instructions.
 
-**Related** [Revisit a saved reason](../user-journeys/001-revisit-a-saved-reason.md) and
+**Related** [Revisit a saved reason](../user-journeys/20261219-revisit-a-saved-reason.md) and
 [the reasoning principle](../prompt-design-principles.md#reasoning-annotations).

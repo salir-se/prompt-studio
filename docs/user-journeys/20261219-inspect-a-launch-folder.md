@@ -1,4 +1,4 @@
-# UJ-002 · Inspect a launch folder
+# UJ · Inspect a launch folder
 
 **Status** Implemented
 
@@ -13,7 +13,7 @@ A developer has a local Git checkout with root instructions and a nested UI proj
 
 If a skill is absent from the numbered list, check **Discovered at startup** for its invocation trigger.
 
-**Related** [JTBD-002](../jtbd/002-predict-startup-context.md) and
+**Related** [Predict startup context](../jtbd/20261219-predict-startup-context.md) and
 [the startup guide](../user-guide.md#preview-claude-code-startup).
 
-**Depends on** [US-002 · Preview startup instructions](../user-stories/002-preview-startup-instructions.md).
+**Depends on** [Preview startup instructions](../user-stories/20261219-preview-startup-instructions.md).

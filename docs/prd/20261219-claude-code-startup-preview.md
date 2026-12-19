@@ -1,4 +1,4 @@
-# PRD-002 · Claude Code startup preview
+# PRD · Claude Code startup preview
 
 **Status** Implemented
 
@@ -11,7 +11,7 @@ The preview must explain expected project context for a selected launch folder.
 - Show full startup instructions in order, with imports following their source. Distinguish
   discovered descriptions from instructions that wait for an invocation, delegation or path match.
 - Changing folders must recalculate the visible set. The nested project example in
-  [US-002](../user-stories/002-preview-startup-instructions.md) must pass for both folders.
+  [Preview startup instructions](../user-stories/20261219-preview-startup-instructions.md) must pass for both folders.
 
 Creating editable copies and designing a saved sequence are separate operations.
 Previewing must leave source files and the saved graph unchanged.

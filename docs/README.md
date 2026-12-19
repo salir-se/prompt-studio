@@ -23,9 +23,11 @@ Start with the question the change raises. Each collection has an index with a s
 ## How to add a record
 
 - Give each record one responsibility. If two parts could change or be accepted independently, split them.
-- Use the next unused `NNN-short-name.md` within that folder. Keep the ID stable. Numbers are independent
-  across collections. Start with one top-level heading containing the ID and title.
-  Add a link and a one-sentence description to the folder’s `README.md`.
+- Name the file `YYYYMMDD-short-name.md` using its creation date in UTC and a descriptive lowercase slug.
+  Records created on the same day share the date. The full path identifies each record. Keep it stable
+  across revisions. If the same subject already exists, update it or link a successor for a new decision.
+- Start with one top-level heading. Add a link and one-sentence description to the folder’s `README.md`.
+  Use the title as link text so readers can distinguish records created on the same day.
 - Put the authoritative statement in one file. Use relative Markdown links with a named relationship elsewhere.
   **Depends on** means a prerequisite. **Related** means useful context. **Verified by** points to
   executable evidence. Use **Supersedes** to preserve decision history.
@@ -34,6 +36,6 @@ Start with the question the change raises. Each collection has an index with a s
 
 ## Example
 
-Follow [the job of preserving intent](jtbd/001-preserve-instruction-intent.md) through its journey,
+Follow [the job of preserving intent](jtbd/20261219-preserve-instruction-intent.md) through its journey,
 story and requirement to the storage decision. A change to the file format belongs in the decision record.
 A change to what the user sees belongs in the story and journey.
