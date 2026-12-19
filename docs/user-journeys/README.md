@@ -1,10 +1,19 @@
 # User journeys
 
-Start with the situation you want to explore. Each journey follows one person from a trigger
-through a sequence of actions to a visible outcome, including a way to recover when a step fails.
+**Perspective** · Experience
 
-**Proposed** journeys describe scenarios to walk through in a future product review.
-**Implemented** marks the two paths with linked acceptance stories and browser tests.
+## How does the user achieve their goal?
+
+Start with the situation you want to explore. Each map follows one person from a trigger to a
+visible outcome. Read down the phases to follow their actions, including time away from Studio.
+Use the detours to see where they can recover, hand work to someone else or stop.
+
+**Proposed** maps describe experiences to explore in a walkthrough. **Implemented** marks the two
+current experiences with linked acceptance stories and browser tests. The tests cover specific
+behaviors. User questions and friction remain hypotheses, and the measures are proposals.
+
+The date and slug in a map's heading match its filename. The review date records the last
+editorial review. Owners and decision dates remain open until assigned.
 A job can have several paths. See the [jobs index](../jtbd/README.md) for the desired outcomes
 and the [record conventions](../README.md#how-to-add-a-record) for adding another path.
 

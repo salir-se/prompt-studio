@@ -1,27 +1,49 @@
-# UJ · Walk an order lookup
+# 20261219-walk-an-order-lookup · Walk an order lookup
 
-**Status** Proposed
+| Scope | Description |
+| --- | --- |
+| Primary user | Prompt designer reviewing the order assistant before connecting a service. |
+| Trigger | An order workflow is ready for its first review, including failed lookups. |
+| Job to be done | When a prompt branches on order data, I want to walk each path so I can catch decisions the agent would have to invent. See [Check the decision logic](../jtbd/20261219-check-decision-logic.md). |
+| Starting conditions | The designer can inspect the instructions and workflow and has examples for a valid order, missing identifier, unknown order and timeout. |
+| Success | The designer can explain the response, exit and handoff responsibility for each case without contacting the live service. |
+| Map status | Proposed experience · Owner unassigned · Last reviewed 2026-12-19 UTC |
 
-A designer is checking an order assistant before anyone runs it against a service.
+## Journey map
 
-## Steps
+User questions and friction are hypotheses.
 
-1. Open **Design** and trace the workflow with a valid order identifier. Locate the lookup and normal
-   response.
-2. Repeat the walkthrough with a missing identifier, an unknown order and a service timeout.
-3. For each path, compare the instruction governing the decision with the allowed output and exit
-   condition.
+| Phase | User action & touchpoint | Question or feeling | Friction | Evidence of progress |
+| --- | --- | --- | --- | --- |
+| Trace a valid order | In **Design**, follow the identifier through the lookup to the normal response. | What justifies returning the details? | The workflow may skip a prerequisite. | The designer identifies the required input and lookup result. |
+| Separate missing inputs from missing orders | Walk a request without an identifier and a lookup with an unknown order. | When should I ask for more information? | Both cases can sound like “order missing.” | Each case has a distinct decision point and a permitted response. |
+| Follow a timeout | Walk a service timeout and locate the fallback and its recipient. | Who takes over if the service fails? | A retry may lead back to the same decision. | A stopping condition and responsible person are clear. |
+| Check the exits | Compare each path with its governing instruction, allowed output and exit. | Could an agent still guess the next step? | A plausible diagram can conflict with the prompt. | The designer accounts for all four outcomes without a live call. |
 
-## Recovery
+## Detours and handoffs
 
-If a timeout has no exit, add an explicit fallback to the workflow and instructions, then walk that path
-again.
+| At which phase? | What happens? | What can the user do next? | Where does the journey resume or end? |
+| --- | --- | --- | --- |
+| Follow a timeout | The path has no exit. | Add an explicit fallback to both the workflow and instructions. | Walk the timeout again. |
+| Check the exits | The escalation rule is ambiguous. | Record the missing evidence and [audit the escalation rule](20261219-audit-an-escalation-rule.md). | Resume when the handoff is clear. |
 
-## Outcome
+## Measurement
 
-The designer can explain the response for each case and identify who handles the handoff. The
-walkthrough requires no live tool call.
+**Proposed measures** for an observed walkthrough.
 
-**Job** [Check the decision logic](../jtbd/20261219-check-decision-logic.md).
+- **Unit and cohort** — One designer per order workflow with all four examples. Start at the first walkthrough of a valid order. Exclude practice attempts. Allow 1 day per starter.
+- **Completion rate** — Share of distinct starters who explain all four exits and identify who handles each handoff within 1 day. Count only starters whose full observation window has elapsed.
+- **Time to value** — From the first walkthrough of a valid order to four explained exits with named handoff responsibilities. Report the median and 90th percentile among completers alongside the completion rate.
+- **Quality check** — Ask the designer to identify the first different decision for two failure cases. Check that no live tool ran.
+
+## Evidence and decisions
+
+| Observation or hypothesis | Source and date | Improvement or research question | Owner and next step |
+| --- | --- | --- | --- |
+| Hypothesis — Designers may merge an unknown order and a missing identifier into one failure. | Untested · 2026-12-19 | Would a pair of contrasting requests expose the distinction? | Unassigned · Observe which path designers take before and after the lookup. Decision date open. |
 
 **Related** [Workflow design](../guides/zero-to-hero.md#3-choose-an-architecture).
+
+## Delivery stories
+
+- [Apply a workflow pattern](../user-stories/20261219-apply-a-workflow-pattern.md)
