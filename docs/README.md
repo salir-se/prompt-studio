@@ -13,7 +13,7 @@ Start with the question the change raises. Each collection has an index with a s
 ## During development
 
 1. **Before coding**, search the indexes. Follow the links from the user’s job to the affected behavior.
-   If a need is still a hypothesis, mark it **Proposed** and name the evidence needed to confirm it.
+   Describe the outcome in the job and the evidence you would need to recognize success.
 2. **As behavior changes**, create or update the affected story and PRD in the same PR. Update the journey when
    the path changes, the job when the desired outcome changes, and the ADR collection when a consequential
    technical choice changes. A fix that restores documented behavior can link the existing story and regression test.
@@ -31,8 +31,9 @@ Start with the question the change raises. Each collection has an index with a s
 - Put the authoritative statement in one file. Use relative Markdown links with a named relationship elsewhere.
   **Depends on** means a prerequisite. **Related** means useful context. **Verified by** points to
   executable evidence. Use **Supersedes** to preserve decision history.
-- Distinguish observed behavior from planned work. Mark new product records **Proposed**, **In progress**,
-  or **Implemented**. Cite the source, test, or user report behind the claim. ADRs have their own lifecycle.
+- Keep jobs independent of implementation status. Assess product coverage separately against the
+  success criteria in each job. Mark journeys, stories and PRDs **Proposed**, **In progress**, or
+  **Implemented**. Cite the source, test, or user report behind the claim. ADRs have their own lifecycle.
 
 ## Example
 
