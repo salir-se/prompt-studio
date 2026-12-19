@@ -2,6 +2,9 @@
 
 Start with the question the change raises. Each collection has an index with a short description of each file.
 
+Follow the [product development flow](product-development-flow.md) from strategy to rollout.
+Use the outcome review to revisit the hypothesis, the user journey and the goals.
+
 | Document | Primary question | Perspective |
 | --- | --- | --- |
 | [JTBD · Jobs to Be Done](jtbd/README.md) | Why does the user need something? | Motivation |
