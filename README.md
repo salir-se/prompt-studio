@@ -222,6 +222,7 @@ contracts, architecture, checks and tests in Prompt Studio. The video has chapte
 
 ## Documentation
 
+- [Product and architecture records](docs/README.md) — jobs to be done, user journeys, stories, requirements and decisions.
 - [Use with your AI agent (MCP)](docs/mcp.md) — connect Claude Code, Codex, or any MCP client.
 - [User guide](docs/user-guide.md) — projects, writing, runs, evaluations, verification, GitHub, files and recovery.
 - [Prompt design principles and compatibility](docs/prompt-design-principles.md) — author prompts in other tools

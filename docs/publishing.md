@@ -117,7 +117,7 @@ cannot be overwritten; if the version already exists, inspect it instead of repe
 
 Manual recovery disables automatic provenance: npm records the dispatch's `GITHUB_SHA`, which identifies
 the newer workflow commit rather than an older checked-out release tag. The recovered package therefore
-has no npm provenance attestation. Normal tag pushes retain provenance. See [ADR-002](adr/002-npm-trusted-publishing.md).
+has no npm provenance attestation. Normal tag pushes retain provenance. See [the npm publishing decision](adr/20261202-npm-trusted-publishing.md).
 
 ## Stage a package for human approval
 

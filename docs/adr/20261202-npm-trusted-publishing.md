@@ -1,4 +1,4 @@
-# ADR-002: Use OIDC for npm release publication
+# ADR · Use OIDC for npm release publication
 
 **Date**: 2026-12-02
 **Status**: Proposed
