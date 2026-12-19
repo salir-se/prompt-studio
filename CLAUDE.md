@@ -7,6 +7,7 @@ Match the task to the keywords below. Before acting, read only the matching guid
 - Protect user drafts and unrelated work, use least privilege, and confirm destructive actions before proceeding.
 - Update project code and the affected docs, examples, and index entries in the same change.
 - Keep changes small, isolated, and reversible, with one responsibility per component (SRP).
+- Record every out-of-scope finding in a new or existing GitHub issue with evidence and impact. Prioritize the fix separately in the backlog.
 - Define expected behavior with Given/When/Then examples (BDD).
 - Write a failing test, make it pass with the smallest change, then refactor (TDD).
 - Choose the simplest solution (KISS), keep shared rules in one place (DRY), and build only what the task needs (YAGNI).
