@@ -1,9 +1,8 @@
 # Product and architecture records
 
-Start with the question the change raises. Each collection has an index with a short description of each file.
-
-Follow the [product development flow](product-development-flow.md) from strategy to rollout.
-Use the outcome review to revisit the hypothesis, the user journey and the goals.
+Our [development workflow](product-development-flow.md) uses five types of records.
+Choose the question your change raises and look for an existing answer in the matching index.
+Update only the records whose answers change.
 
 | Document | Primary question | Perspective |
 | --- | --- | --- |
@@ -41,12 +40,3 @@ technical choice has consequences worth preserving. Keep each answer in its own 
 - Keep jobs independent of implementation status. Assess product coverage separately against the
   success criteria in each job. Mark journeys, stories and PRDs **Proposed**, **In progress**, or
   **Implemented**. Cite the source, test, or user report behind the claim. ADRs have their own lifecycle.
-
-## Example
-
-An author needs to [preserve instruction intent](jtbd/20261219-preserve-instruction-intent.md).
-The [journey](user-journeys/20261219-revisit-a-saved-reason.md) follows the author back to the
-passage after reopening a project. The [PRD](prd/20261219-reasoning-notes.md) defines how notes
-stay outside normal model input. The [story](user-stories/20261219-save-a-reasoning-note.md)
-delivers saving and retrieving a note. The [ADR](adr/20261201-clean-prompt-markdown.md)
-explains why the design travels in a separate JSON file.

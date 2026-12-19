@@ -21,8 +21,9 @@ bun run dev
 ## Pull requests
 
 1. Fork the repository and create a branch from `main`.
-2. Keep the change focused on one problem. Use the [product development flow](docs/product-development-flow.md)
-   and the [record indexes](docs/README.md) to identify which decisions the change affects. Unrelated refactors belong in their own pull request.
+2. Keep the change focused on one problem. Check the [five record types](docs/README.md) and follow the
+   [development workflow](docs/product-development-flow.md). Update only the affected records.
+   Unrelated refactors belong in their own pull request.
 3. Add or update tests. A bug fix starts with a test that fails for the reported reason. A feature has one
    outcome test that drives the real entry point.
 4. Do not delete, skip, or weaken an existing test to make the suite pass.
