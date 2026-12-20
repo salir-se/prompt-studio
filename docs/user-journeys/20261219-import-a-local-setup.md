@@ -1,32 +1,52 @@
-# UJ · Import a local setup
+# 20261219-import-a-local-setup · Import a local setup
 
-**Status** Proposed
+| Scope | Description |
+| --- | --- |
+| Primary user | First-time Studio user with a local Git checkout and permission to save a project. |
+| Trigger | A developer needs to edit an existing review skill without disturbing the checkout. |
+| Job to be done | When I inherit an agent setup, I want to import an editable copy so I can work on its skills while preserving their sources. See [Bring an existing setup into Studio](../jtbd/20261219-import-an-existing-setup.md). |
+| Starting conditions | The checkout contains `CLAUDE.md` and a review skill but no `prompts/` directory. The developer can compare the original files locally. |
+| Success | The developer reopens a saved skill edit, traces it to the correct source and verifies that the source file is unchanged. |
+| Map status | Proposed experience · Owner unassigned · Last reviewed 2026-12-19 UTC |
 
-A developer opens Studio for the first time. Their local Git checkout includes `CLAUDE.md` and a review
-skill. It has no `prompts/` directory.
+## Journey map
 
-## Steps
+User questions and friction are hypotheses.
 
-1. Enter the checkout path under **Bring a project** and choose **Preview Claude Code import**.
-2. Choose the launch folder. Check the startup order, skill trigger and local-only exclusions before
-   importing.
-3. Choose **Import as project**. Inspect the saved **Context graph** and open the review skill in
-   **Write**.
-4. Check **Files on disk** against the original path. Save a small edit in Studio and compare the source
-   file on disk.
+| Phase | User action & touchpoint | Question or feeling | Friction | Evidence of progress |
+| --- | --- | --- | --- | --- |
+| Identify the source | Locate the review skill in the checkout and note its path and contents. | Which copy am I starting from? | The repository has no prompts directory. | The developer has a reference for comparison. |
+| Check what will transfer | Enter the path under **Bring a project**, choose **Preview Claude Code import** and select the launch folder. | Which files can I edit afterward? | Local-only instructions may appear in the preview. | The developer identifies the startup order, review trigger and exclusions. |
+| Open the imported skill | Choose **Import as project**, follow the **Context graph** to the skill in **Write** and inspect **Files on disk**. | Is this the right skill? | Several skills may share a name. | The displayed path matches the reference. |
+| Verify the copy | Save a small Studio edit, reopen the project and compare the file on disk. | Did the change stay in Studio? | A saved edit alone leaves the destination unclear. | The edit persists in Studio and the source still matches the original. |
 
-## Recovery
+## Detours and handoffs
 
-If an expected file is absent, recheck the launch folder and exclusions. A local-only file can appear in
-the preview without being eligible for import.
+| At which phase? | What happens? | What can the user do next? | Where does the journey resume or end? |
+| --- | --- | --- | --- |
+| Check what will transfer | An expected file is absent. | [Inspect the launch folder](20261219-inspect-a-launch-folder.md) and check exclusions. | Repeat the preview or stop if the essential file is local only. |
+| Open the imported skill | The source path differs from the original. | Leave the skill untouched and check the chosen checkout. | Return to Identify the source. |
 
-## Outcome
+## Measurement
 
-The developer has an editable project with a traceable source for the skill. The original file is
-unchanged.
+**Proposed measures** for an observed walkthrough.
 
-**Job** [Bring an existing setup into Studio](../jtbd/20261219-import-an-existing-setup.md).
+- **Unit and cohort** — One first-time developer per eligible checkout. Start at the first import preview. Exclude practice attempts. Allow 24 hours per starter.
+- **Completion rate** — Share of distinct starters who reopen the edit and verify its original source is unchanged within 24 hours. Count only starters whose full observation window has elapsed.
+- **Time to value** — From the first import preview to a reopened edit with a verified, unchanged source. Report the median and 90th percentile among completers alongside the completion rate.
+- **Quality check** — Compare file contents before and after the edit and ask the developer to explain one exclusion.
+
+## Evidence and decisions
+
+| Observation or hypothesis | Source and date | Improvement or research question | Owner and next step |
+| --- | --- | --- | --- |
+| Hypothesis — A developer may expect every previewed file to transfer. | Untested · 2026-12-19 | Would showing excluded paths before import help predict the saved project? | Unassigned · Ask developers to list editable files before importing and compare their predictions with the saved copy. Decision date open. |
 
 **Related** [Import rules](../user-guide.md#preview-claude-code-startup).
 
 **Next visit** [Extend a saved project](20261219-extend-a-saved-project.md).
+
+## Delivery stories
+
+- [Import a reviewed plan](../user-stories/20261219-import-a-reviewed-plan.md)
+- [Find the source of a document](../user-stories/20261219-find-a-source-file.md)
