@@ -7,12 +7,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
-- Preview committed source changes against Studio drafts in **Your prompts → Refresh from Git** or the CLI. Review paragraph and dependency changes, apply explicit decisions and roll back the latest refresh.
+- Focus the Context graph on one sequence. Inspect incoming triggers, learn how Studio suggests a plan and see where it saves changes. ([#84](https://github.com/salir-se/prompt-studio/pull/84), [#86](https://github.com/salir-se/prompt-studio/pull/86), [#88](https://github.com/salir-se/prompt-studio/pull/88))
+- Return to the selected sequence with browser Back or open the Context graph from a direct link. ([#89](https://github.com/salir-se/prompt-studio/pull/89))
+- [Preview Claude Code startup](docs/user-guide.md#preview-claude-code-startup) for a launch folder and import the selected setup as a separate editable project. The original checkout stays intact. ([#90](https://github.com/salir-se/prompt-studio/pull/90), [#93](https://github.com/salir-se/prompt-studio/pull/93))
+- Compare committed and uncommitted changes in an imported Claude Code project with **Your prompts → Project → Refresh from Git and disk**. Choose a version or merge each document. ([#94](https://github.com/salir-se/prompt-studio/pull/94))
+- Use the [CLI or MCP](docs/remote-control.md#import-and-extend-a-loading-plan) to import a startup plan, resume a project, create prompts, extend a sequence and review or roll back a refresh. ([#96](https://github.com/salir-se/prompt-studio/pull/96))
+- Preview committed source changes against Studio drafts in **Your prompts → Project → Refresh from Git** or the CLI. Review paragraph and dependency changes, apply explicit decisions and roll back the latest refresh.
 - Add inert file effects to the context graph. Filter host activity, parent context, delegated context and disabled steps without creating extra prompts.
 - Map source prefixes to sibling Git checkouts in **Files on disk → Local checkout → Source folders**. Unresolved references stay visible, and folder mappings stay on this computer.
 
 ### Fixed
 
+- Discover agents in the selected launch folder and its ancestors, exclude sibling agents and preserve delegated branches on import. ([#98](https://github.com/salir-se/prompt-studio/pull/98))
 - Keep soft-wrapped acronyms in their Markdown section and resolve adjacent label sections separately in paragraph coverage.
 
 ## [1.5.0] - 2026-12-17
