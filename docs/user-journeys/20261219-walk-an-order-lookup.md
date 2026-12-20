@@ -44,6 +44,10 @@ User questions and friction are hypotheses.
 
 **Related** [Workflow design](../guides/zero-to-hero.md#3-choose-an-architecture).
 
+## Product requirements
+
+- [Workflow design](../prd/20261219-workflow-design.md)
+
 ## Delivery stories
 
 - [Apply a workflow pattern](../user-stories/20261219-apply-a-workflow-pattern.md)

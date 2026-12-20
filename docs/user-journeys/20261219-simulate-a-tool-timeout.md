@@ -44,6 +44,13 @@ User questions and friction are hypotheses.
 
 **Related** [Run settings and tool bindings](../user-guide.md#run-and-compare-prompts).
 
+## Product requirements
+
+- [Project definitions](../prd/20261219-shared-definitions.md)
+- [Model connection testing](../prd/20261219-provider-connection.md)
+- [Tool execution bindings](../prd/20261219-tool-bindings.md)
+- [Single prompt runs](../prd/20261219-single-runs.md)
+
 ## Delivery stories
 
 - [Resolve definition conflicts](../user-stories/20261219-resolve-definition-conflicts.md)

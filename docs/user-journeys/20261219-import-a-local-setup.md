@@ -46,6 +46,11 @@ User questions and friction are hypotheses.
 
 **Next visit** [Extend a saved project](20261219-extend-a-saved-project.md).
 
+## Product requirements
+
+- [Import a Claude Code setup](../prd/20261219-startup-import.md)
+- [Document discovery](../prd/20261219-document-discovery.md)
+
 ## Delivery stories
 
 - [Import a reviewed plan](../user-stories/20261219-import-a-reviewed-plan.md)

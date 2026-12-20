@@ -44,6 +44,10 @@ User questions and friction are hypotheses.
 
 **Related** [Document version history](../user-guide.md#project-workflow).
 
+## Product requirements
+
+- [Document restoration](../prd/20261219-document-restoration.md)
+
 ## Delivery stories
 
 - [Restore one document](../user-stories/20261219-restore-one-document.md)

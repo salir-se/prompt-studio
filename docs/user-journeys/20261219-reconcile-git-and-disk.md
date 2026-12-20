@@ -46,6 +46,11 @@ User questions and friction are hypotheses.
 
 **Related** [Refresh boundaries](../user-guide.md#imported-claude-code-project).
 
+## Product requirements
+
+- [Document discovery](../prd/20261219-document-discovery.md)
+- [Source reconciliation](../prd/20261219-source-refresh.md)
+
 ## Delivery stories
 
 - [Find the source of a document](../user-stories/20261219-find-a-source-file.md)

@@ -45,6 +45,10 @@ User questions and friction are hypotheses.
 
 **Related** [Input and output contracts](../prompt-design-principles.md#input-and-output-contract-variants).
 
+## Product requirements
+
+- [Structured prompt contracts](../prd/20261219-structured-contracts.md)
+
 ## Delivery stories
 
 - [Validate an output example](../user-stories/20261219-validate-an-output-example.md)

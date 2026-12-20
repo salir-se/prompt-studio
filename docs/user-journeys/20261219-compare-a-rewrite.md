@@ -44,6 +44,11 @@ User questions and friction are hypotheses.
 
 **Related** [Comparing prompt versions](../user-guide.md#run-and-compare-prompts).
 
+## Product requirements
+
+- [Suite execution](../prd/20261219-suite-execution.md)
+- [Prompt version comparison](../prd/20261219-version-comparison.md)
+
 ## Delivery stories
 
 - [Run a regression suite](../user-stories/20261219-run-a-regression-suite.md)

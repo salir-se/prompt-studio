@@ -44,6 +44,11 @@ User questions and friction are hypotheses.
 
 **Related** [File effects](../user-guide.md#record-how-a-file-affects-context).
 
+## Product requirements
+
+- [Loading plans](../prd/20261219-loading-plans.md)
+- [File effects in context](../prd/20261219-context-effects.md)
+
 ## Delivery stories
 
 - [Focus on one sequence](../user-stories/20261219-focus-on-one-sequence.md)

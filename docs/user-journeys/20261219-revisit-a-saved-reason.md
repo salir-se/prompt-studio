@@ -48,6 +48,11 @@ User questions and friction are hypotheses.
 
 **Related** [Annotation guide](../user-guide.md#explain-a-passage-with-a-reasoning-note).
 
+## Product requirements
+
+- [Reasoning notes](../prd/20261219-reasoning-notes.md)
+- [Section feedback previews](../prd/20261219-section-feedback.md)
+
 ## Delivery stories
 
 - [Inspect section feedback](../user-stories/20261219-inspect-section-feedback.md)

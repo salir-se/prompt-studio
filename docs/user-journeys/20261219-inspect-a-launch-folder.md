@@ -43,6 +43,12 @@ User questions and friction are hypotheses.
 | After switching to `ui/`, the test checks the startup list for nested instructions and the discovery list for the reviewer. | [Startup browser test](../../tests/e2e/claude-startup.spec.ts) · Reviewed 2026-12-19 | Can a developer explain when the reviewer receives its instructions? | Unassigned · Include this distinction in the walkthrough. |
 | Hypothesis — Developers may mistake discovery for execution. | Untested · 2026-12-19 | Would a trigger beside each reviewer clarify the difference? | Unassigned · Ask developers to predict the first loaded files before switching folders. Decision date open. |
 
+## Product requirements
+
+- [Claude Code startup preview](../prd/20261219-claude-code-startup-preview.md)
+
+## Delivery stories
+
 **Depends on** [Preview startup instructions](../user-stories/20261219-preview-startup-instructions.md).
 
 **Related** [Startup guide](../user-guide.md#preview-claude-code-startup).

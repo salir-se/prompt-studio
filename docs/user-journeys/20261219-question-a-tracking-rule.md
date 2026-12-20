@@ -44,6 +44,13 @@ User questions and friction are hypotheses.
 
 **Related** [Agent review comments](../mcp.md#review-comments).
 
+## Product requirements
+
+- [Structured prompt contracts](../prd/20261219-structured-contracts.md)
+- [Passage review comments](../prd/20261219-review-comments.md)
+- [Reasoned answers to section questions](../prd/20261219-reasoned-section-answers.md) (proposed)
+- [Private draft recovery](../prd/20261219-draft-recovery.md)
+
 ## Delivery stories
 
 - [Validate an output example](../user-stories/20261219-validate-an-output-example.md)

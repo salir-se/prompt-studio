@@ -44,6 +44,14 @@ User questions and friction are hypotheses.
 
 **Related** [Reviewing a change](../user-guide.md#ask-for-a-change).
 
+## Product requirements
+
+- [Section editing](../prd/20261219-section-editing.md)
+- [Section feedback previews](../prd/20261219-section-feedback.md)
+- [Structured prompt contracts](../prd/20261219-structured-contracts.md)
+- [Passage review comments](../prd/20261219-review-comments.md)
+- [Agent change reports](../prd/20261219-review-change-reports.md)
+
 ## Delivery stories
 
 - [Delegate a section edit](../user-stories/20261219-delegate-a-section-edit.md)

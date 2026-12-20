@@ -45,6 +45,11 @@ User questions and friction are hypotheses.
 
 **Related** [Suite export boundaries](../user-guide.md#share-selected-suites-through-git).
 
+## Product requirements
+
+- [Sharing selected test suites](../prd/20261219-suite-sharing.md)
+- [GitHub publication](../prd/20261219-github-publication.md)
+
 ## Delivery stories
 
 - [Share one reviewed test suite](../user-stories/20261219-share-one-suite.md)
