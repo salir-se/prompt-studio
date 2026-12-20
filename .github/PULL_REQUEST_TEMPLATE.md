@@ -1,13 +1,34 @@
 ## What and why
 
-<!-- The problem this solves and for whom. Link the issue: "Fixes #123". -->
+<!-- Describe the user, the blocked task and the smallest useful change. Link the issue with Closes #123. -->
 
-## How it was tested
+## Review evidence
 
-<!-- Tests added or changed; manual steps. For UI changes, add screenshots (light, dark, 375 px). -->
+<!-- Complete each line. Keep each label at the start of its own line. -->
+<!-- Impact accepts internal or user-visible. -->
+Impact:
+
+<!-- Give the failing test and observed result, or the prior state for documentation and maintenance. -->
+Before:
+
+<!-- Give the passing checks, actual outcomes and any verification gaps. -->
+After:
+
+<!-- Link affected stories, PRDs and decisions, or explain why none changed. -->
+Records:
+
+<!-- Use changed or none. For nonvisual TSX or CSS edits, add the reason after none. -->
+UI:
+
+<!-- For UI changes, add a screenshot URL on each line. Otherwise remove the three lines. -->
+Light:
+Dark:
+375px:
 
 ## Checklist
 
-- [ ] `bun run lint`, `bun run typecheck`, `bun run test`, and `bun run build` pass
-- [ ] User-visible changes are documented in `README.md` or `docs/` and in `CHANGELOG.md`
-- [ ] I checked `docs/README.md` and linked any records and indexes I added or updated.
+- [ ] I checked the user goal and acceptance examples before implementation.
+- [ ] I ran lint, type checking, tests, build and the affected browser journeys.
+- [ ] I checked saved work and drafts where relevant.
+- [ ] I updated affected records, indexes, examples, usage docs and Unreleased where applicable.
+- [ ] I recorded follow-up findings and identified who will verify the outcome after delivery.

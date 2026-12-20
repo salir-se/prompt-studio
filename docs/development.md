@@ -152,3 +152,37 @@ To use the secrets, a maintainer:
 
 Edit secrets with `mise exec -- sops edit .env.secrets.json`. CI does not read this file; npm publication uses
 trusted publishing. Retire legacy local credentials after the OIDC publisher has been verified.
+
+## Review evidence
+
+Start with the [existing records](README.md) and agree on a Given/When/Then example in the story
+or issue. For a bug, reproduce it at the real entry point and run the regression test before
+changing the implementation. Keep the failing observation and the passing result in the PR.
+A separate failing commit is unnecessary. For documentation or maintenance, describe the prior
+state and how you checked the change.
+
+The [PR template](../.github/PULL_REQUEST_TEMPLATE.md) uses one line per field. For example, a
+test-only repair could include the following block.
+
+```text
+Closes #101
+Impact: internal
+Before: The isolated loopback test returned HTTP 500 without dist.
+After: The test passed in a clean checkout and the packaged editor still launched.
+Records: Test setup only. Product behavior is unchanged.
+UI: none
+```
+
+- Link the issue and the affected records. Use `Impact: user-visible` for changes users experience.
+  Add or revise a bullet under **Unreleased** and update the README or user guide.
+- Use `UI: changed` for visible interface changes. Supply links on the `Light:`, `Dark:` and `375px:`
+  lines. Markdown image links work. For a component or style refactor, explain the absence of a
+  visual change on the same line, for example `UI: none — extracted a helper`.
+- Use Conventional Commits for each non-merge commit. The contribution check runs on PR edits
+  and pushes. Automated Dependabot PRs keep their generated description and run the main CI suite.
+- Reviewers compare the evidence with the actual change. The check cannot establish test order,
+  interpret screenshots or decide whether the declared impact is accurate. If evidence is missing,
+  report the gap and repeat the check before merging.
+
+After delivery, the change author records observed results in the affected journey and opens a
+separate issue for new findings. Keep unobserved outcomes marked as hypotheses.
