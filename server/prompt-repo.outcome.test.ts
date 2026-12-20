@@ -75,6 +75,19 @@ afterEach(async () => {
 });
 
 describe('prompt repository outcome', () => {
+  it('explains why a preview can load but import from an unlisted origin fails', async () => {
+    // Given a browser on a different local port
+    const response = await fetch(baseUrl + '/__studio/prompt-repo/import-startup', {
+      method: 'POST',
+      headers: { origin: 'http://localhost:62001', [STUDIO_TOKEN_HEADER]: TOKEN },
+      body: '{}',
+    });
+    // When the server checks the browser address before processing the request
+    expect(response.status).toBe(403);
+    // Then clients can distinguish this rejection from an expired session
+    expect(await response.json()).toMatchObject({ ok: false, code: 'origin_denied' });
+  });
+
   it('keeps source mappings in local project recovery only and never follows an escaped or missing target', async () => {
     const review = path.join(root, 'review');
     const runtime = path.join(await realpath(root), 'runtime');
@@ -109,6 +122,12 @@ describe('prompt repository outcome', () => {
     const identity = { projectId: project.projectId, revision: project.revision, id: 'task' };
     const query = new URLSearchParams({ ...identity, revision: String(identity.revision) });
     const headers = { [STUDIO_TOKEN_HEADER]: TOKEN, 'sec-fetch-site': 'same-origin' };
+    // Given an open checkout, only a direct local browser can see its absolute root.
+    const current = async (extra = {}) =>
+      (await fetch(baseUrl + '/__studio/prompt-repo', { headers: { ...headers, ...extra } })).json();
+    expect((await current()).projectRoot).toBe(review);
+    expect(await current({ forwarded: 'for=localhost' })).not.toHaveProperty('projectRoot');
+    expect(project).not.toHaveProperty('projectRoot');
     const read = async (extra = {}) =>
       (
         await fetch(baseUrl + '/__studio/prompt-repo/source-paths?' + query, { headers: { ...headers, ...extra } })

@@ -10,6 +10,11 @@ As a developer, I want to turn the preview into an editable project so I can wor
   a different identity and retains the skill as a conditional branch.
 - **Given** a preview that excludes local instructions, **when** a client adds `CLAUDE.local.md` to the
   submitted paths, **then** Studio rejects the changed selection and asks for another preview.
+- **Given** a local checkout, **when** I select a nested launch folder, **then** the preview still
+  identifies the project root and shows the selected folder separately.
+- **Given** a browser address that Studio rejects, **when** I try to import, **then** I can see
+  why the request failed, how to recover and how to copy a report without sharing local paths,
+  prompt text or credentials. The preview stays open.
 
 **Requirement** [Import a Claude Code setup](../prd/20261219-startup-import.md).
 

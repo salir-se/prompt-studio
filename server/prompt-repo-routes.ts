@@ -114,12 +114,6 @@ export function createPromptRepoHandler(options: {
     ready ??= initialize();
     return ready;
   };
-  async function describe() {
-    syncRuntime();
-    return store.active
-      ? { ...(await store.active.describe()), files: await projectFileIndex(store.active) }
-      : { ok: true, open: false };
-  }
   function checkIdentity(body: { projectId?: string; revision?: number }, required = false) {
     const repo = store.active;
     if (!repo) throw new Error('Open a prompt project first.');
@@ -139,12 +133,26 @@ export function createPromptRepoHandler(options: {
       return Array.isArray(value) ? value[0] : value;
     };
     if (!validateOrigin(header('origin'), allowedOrigins)) {
-      sendJson(res, 403, { ok: false, error: 'Forbidden.' });
+      sendJson(res, 403, {
+        ok: false,
+        code: 'origin_denied',
+        error: 'Studio does not allow requests from this browser address. Open the address shown by the Studio server.',
+      });
       return true;
     }
     if (!validateToken(header(STUDIO_TOKEN_HEADER), studioToken)) {
       sendJson(res, 401, { ok: false, error: 'Unauthorized.' });
       return true;
+    }
+    async function describe() {
+      syncRuntime();
+      const repo = store.active;
+      if (!repo) return { ok: true, open: false };
+      return {
+        ...(await repo.describe()),
+        files: await projectFileIndex(repo),
+        ...(canUseLocalPaths(repo, req, options.bindHost) && { projectRoot: repo.sourcePath }),
+      };
     }
     const run = async () => {
       try {

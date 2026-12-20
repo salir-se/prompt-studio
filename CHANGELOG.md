@@ -18,6 +18,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Show the local project root and explain blocked [Claude Code startup imports](docs/user-guide.md#preview-claude-code-startup) with recovery steps and copyable error details.
 - Discover agents in the selected launch folder and its ancestors, exclude sibling agents and preserve delegated branches on import. ([#98](https://github.com/salir-se/prompt-studio/pull/98))
 - Keep soft-wrapped acronyms in their Markdown section and resolve adjacent label sections separately in paragraph coverage.
 

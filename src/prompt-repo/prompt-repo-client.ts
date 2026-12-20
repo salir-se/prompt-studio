@@ -40,6 +40,16 @@ function studioToken(): string {
 const sessionResponse = type({ ok: 'true', token: /^[\x21-\x7e]+$/, '+': 'reject' });
 const recoveryAdvice = 'Retry saving. If it still fails, export recovered changes before reopening Studio.';
 
+export class StudioRequestError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code?: string,
+  ) {
+    super(message);
+  }
+}
+
 export async function studioJson<T = unknown>(
   pathname: string,
   init: { method?: string; body?: string } = {},
@@ -72,8 +82,15 @@ export async function studioJson<T = unknown>(
     }
   }
   try {
+    if (!response.ok) {
+      const result = await response.json().catch(() => null);
+      throw new StudioRequestError(
+        result?.error ?? `Request failed (${response.status}).`,
+        response.status,
+        result?.code,
+      );
+    }
     const result = await response.json();
-    if (!response.ok) throw new Error(result.error ?? `Request failed (${response.status}).`);
     return result as T;
   } catch (error) {
     if (recovering) {
@@ -145,6 +162,7 @@ export async function sendPromptRepository(): Promise<{ readonly ok: boolean; re
 }
 
 export interface WorkspaceProject {
+  readonly projectRoot?: string;
   readonly refresh?: { startup?: boolean; history: import('./refresh-types').RefreshEntry[] };
   readonly files?: readonly string[];
   readonly ok: true;

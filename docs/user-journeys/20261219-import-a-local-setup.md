@@ -25,6 +25,7 @@ User questions and friction are hypotheses.
 | At which phase? | What happens? | What can the user do next? | Where does the journey resume or end? |
 | --- | --- | --- | --- |
 | Check what will transfer | An expected file is absent. | [Inspect the launch folder](20261219-inspect-a-launch-folder.md) and check exclusions. | Repeat the preview or stop if the essential file is local only. |
+| Check what will transfer | Studio rejects the browser address during import. | Check the root and launch folder. Open the trusted Studio address or share the error details with the operator. | Reopen the preview and retry the import. |
 | Open the imported skill | The source path differs from the original. | Leave the skill untouched and check the chosen checkout. | Return to Identify the source. |
 
 ## Measurement
@@ -41,6 +42,7 @@ User questions and friction are hypotheses.
 | Observation or hypothesis | Source and date | Improvement or research question | Owner and next step |
 | --- | --- | --- | --- |
 | Automated check — After switching away and resuming the imported project, the edited skill was readable and its source file was unchanged. | [Chromium with CLI and MCP](../../tests/e2e/startup-control.spec.ts) · 2026-12-20 | Can a participant verify this outcome unaided? | Change author · Record the walkthrough separately. |
+| A developer could preview CLAUDE.md but received only “Forbidden” on import through a forwarded port. | [Issue #117](https://github.com/salir-se/prompt-studio/issues/117) · 2026-12-20 | Can the developer identify the source folder and recover without losing their place? | Change author · Verify the next import through the configured browser address. |
 | Hypothesis — A developer may expect every previewed file to transfer. | Untested · 2026-12-19 | Would showing excluded paths before import help predict the saved project? | Change author · Ask developers to list editable files before importing and compare their predictions with the saved copy. Decision date open. |
 
 **Related** [Import rules](../user-guide.md#preview-claude-code-startup).

@@ -41,6 +41,38 @@ test('Claude project startup is automatic even without a prompts directory', asy
     await writeFile(path.join(dir, 'CLAUDE.local.md'), 'Local instructions');
     await openProject(1);
 
+    // Given the same checkout served at a browser address outside the configured origins
+    const alternate = origin.replace('127.0.0.1', 'localhost');
+    await page.goto(alternate);
+    await page.getByRole('button', { name: 'View startup sequence' }).click();
+    const rejected = page.getByRole('dialog', { name: 'Claude Code startup' });
+    await rejected.getByLabel('Launch folder').selectOption('ui/');
+    await expect(rejected).toContainText('ui/CLAUDE.md');
+
+    // When the preview succeeds but the import is refused
+    await rejected.getByRole('button', { name: 'Import as project' }).click();
+    const alert = rejected.getByRole('alert');
+    await expect(alert).toContainText('STUDIO_ALLOWED_ORIGINS');
+    await expect(alert).toContainText(alternate);
+    await expect(rejected.getByLabel('Launch folder')).toHaveValue('ui/');
+    await expect(rejected).toContainText(dir);
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: alternate });
+    const copy = rejected.getByRole('button', { name: 'Copy error details' });
+    await copy.click();
+    const report = await page.evaluate(() => navigator.clipboard.readText());
+    expect(report).toContain('HTTP 403');
+    expect(report).toContain('POST /__studio/prompt-repo/import-startup');
+    expect(report).toContain(alternate);
+    expect(report).not.toContain(dir);
+    expect(report).not.toContain('Local instructions');
+    expect(report).not.toContain((await page.locator('meta[name="studio-token"]').getAttribute('content'))!);
+    await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
+    await copy.click();
+    await expect(rejected.getByRole('textbox', { name: 'Error details' })).toHaveValue(report);
+
+    // Then reopening the permitted address shows the same root and allows the import
+    await page.goto(origin);
+    await expect(page.locator('.studio-save-status')).toContainText(dir);
     const sidebar = page.getByTestId('prompt-studio-sidebar');
     const startup = sidebar.getByRole('region', { name: 'Claude Code startup' });
     await expect(startup).toContainText('docs/check.md');

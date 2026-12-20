@@ -33,6 +33,12 @@ export function ProjectSaveStatus({
         <strong className="break-words">{project.name}</strong>
         <span className="rounded border border-border px-1.5 font-mono text-[11px]">{project.branch}</span>
         <span>{pending ? 'Saving changes…' : error ? 'Changes not saved' : 'Saved on this computer'}</span>
+        {project.projectRoot && (
+          <span className="min-w-0 max-w-full text-muted-foreground [overflow-wrap:anywhere]">
+            {project.refresh?.startup ? 'Source folder' : 'Project root'}{' '}
+            <code className="select-all text-foreground">{project.projectRoot}</code>
+          </span>
+        )}
         {error && (
           <>
             <span className="break-words text-destructive">{error}</span>
