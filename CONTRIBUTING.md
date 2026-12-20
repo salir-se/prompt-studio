@@ -9,6 +9,10 @@ Thank you for helping. This guide explains how to propose a change.
 - For a larger change, open an issue to discuss the problem before you write code. Describe who is blocked and
   what they are trying to do, not only the change you want.
 
+Follow the [product development flow](docs/product-development-flow.md) before implementation.
+Find the existing job, journey and requirement. Agree on a testable example in the story or issue.
+A fix that restores expected behavior can link its existing story.
+
 ## Development setup
 
 See [docs/development.md](docs/development.md). In short:
@@ -32,6 +36,10 @@ bun run dev
    **Unreleased**.
 7. For a UI change, include a screenshot of the affected screen in light and dark themes and at a 375 px width.
 8. Link the relevant records in the PR and update affected records and their indexes alongside the change.
+
+Complete the [review evidence](docs/development.md#review-evidence) in the PR template. Include
+the failing observation, passing result, issue and relevant records. Document the previous state
+for changes without a failing test. The change author follows up on any unverified user outcomes.
 
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) (`fix: …`, `feat: …`,
 `docs: …`).
