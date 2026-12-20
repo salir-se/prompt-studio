@@ -8,7 +8,7 @@
  * Real entrypoint: `src/release/main.ts` (what the compiled binary runs), started with no host override.
  */
 import { type ChildProcess, spawn } from 'node:child_process';
-import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { chmod, copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import net from 'node:net';
 import { networkInterfaces, tmpdir } from 'node:os';
 import path from 'node:path';
@@ -55,10 +55,15 @@ describe('installed prompt-studio command', () => {
     const opener = path.join(directory, 'xdg-open');
     await writeFile(opener, '#!/bin/sh\nexit 0\n');
     await chmod(opener, 0o755);
+    // Use the editor entry HTML even when the production build has not run.
+    const staticDir = path.join(directory, 'static');
+    await mkdir(staticDir);
+    await copyFile(path.join(APP, 'index.html'), path.join(staticDir, 'index.html'));
     const port = await freePort();
     const env = {
       ...process.env,
       HOME: directory,
+      STUDIO_STATIC_DIR: staticDir,
       STUDIO_PORT: String(port),
       PATH: `${directory}:${process.env.PATH}`,
     };
@@ -84,7 +89,10 @@ describe('installed prompt-studio command', () => {
 
     // Then: it binds 127.0.0.1, serves the editor there, and refuses the machine's network address
     expect(host).toBe('127.0.0.1');
-    expect((await request(port, '/')).status).toBe(200);
+    const response = await request(port, '/');
+    expect(response.status).toBe(200);
+    expect(response.body).toContain('<div id="root">');
+    expect(response.body).toMatch(/<meta name="studio-token" content="[^"]+"/);
     const external = externalIPv4();
     if (external) expect(await connects(external, port)).toBe(false);
   }, 30_000);
