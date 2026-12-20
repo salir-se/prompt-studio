@@ -56,6 +56,17 @@ Rebuild after frontend changes and reload the tab. Restart the server after serv
 
 ## Issues and pull requests
 
+Use [Universal Issue Triage](../.agents/skills/universal-issue-triage/SKILL.md) for GitHub issues.
+Invoke `$universal-issue-triage` in Codex or `/universal-issue-triage` in Claude Code.
+Both use the same [GitHub adapter](../.agents/skills/universal-issue-triage/references/platform-github.md).
+
+Start with the issue and its discussion. Identify what the reporter was trying to do and
+where progress stopped. Distinguish the reported symptoms from what you reproduced.
+If you tested a different setup, describe the difference. Record supporting evidence,
+remaining uncertainty and one next action in a single triage update. Keep credentials,
+private paths and prompt contents out of GitHub. Publish only when authorized.
+Hand off confirmed work to the implementation workflow separately.
+
 Reproduce the reported workflow and update the issue with the expected and observed behavior before
 editing the implementation. Keep one pull request per issue. Start a bug fix with a failing regression
 test. For changes to saved work, reopen the project and check the result, including any unsaved drafts

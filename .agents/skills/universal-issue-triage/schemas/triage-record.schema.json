@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/universal-issue-triage/triage-record.schema.json",
+  "title": "Universal Issue Triage Graph Record",
+  "type": "object",
+  "required": ["triageGraph"],
+  "properties": {
+    "triageGraph": {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "runId",
+        "itemReference",
+        "platform",
+        "itemFingerprint",
+        "graph",
+        "problem",
+        "evidence",
+        "clarification",
+        "diagnostics",
+        "causality",
+        "scope",
+        "design",
+        "solution",
+        "readiness",
+        "nextAction",
+        "publication"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "4.0"
+        },
+        "runId": {
+          "type": "string"
+        },
+        "itemReference": {
+          "type": "string"
+        },
+        "platform": {
+          "type": "string"
+        },
+        "itemFingerprint": {
+          "type": "string"
+        },
+        "analyzedRevision": {
+          "type": "string"
+        },
+        "executionMode": {
+          "enum": ["single-call", "guided-loop", "graph"]
+        },
+        "graph": {
+          "type": "object"
+        },
+        "problem": {
+          "type": "object",
+          "required": [
+            "observation",
+            "actor",
+            "situation",
+            "desiredProgress",
+            "interruptedStep",
+            "exactJourney",
+            "successOutcome"
+          ],
+          "additionalProperties": true
+        },
+        "evidence": {
+          "type": "object"
+        },
+        "clarification": {
+          "type": "object"
+        },
+        "diagnostics": {
+          "type": "object"
+        },
+        "causality": {
+          "type": "object"
+        },
+        "scope": {
+          "type": "object"
+        },
+        "design": {
+          "type": "object"
+        },
+        "solution": {
+          "type": "object"
+        },
+        "readiness": {
+          "type": "object",
+          "required": ["state", "reason"],
+          "properties": {
+            "state": {
+              "enum": [
+                "needs-clarification",
+                "needs-diagnostic-authorization",
+                "ready-for-exact-reproduction",
+                "ready-for-causal-investigation",
+                "investigating",
+                "hypothesis-ready",
+                "needs-human-decision",
+                "ready-for-change-planning",
+                "ready-for-permanent-fix-approval",
+                "resolved-with-guidance",
+                "blocked"
+              ]
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": true
+        },
+        "nextAction": {
+          "type": "object",
+          "required": ["action", "ownerRole", "requiredCapability"],
+          "additionalProperties": true
+        },
+        "publication": {
+          "type": "object",
+          "required": ["mode", "published"],
+          "properties": {
+            "mode": {
+              "enum": ["edit-existing", "append-update", "external-record", "output-only"]
+            },
+            "published": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": false
+}

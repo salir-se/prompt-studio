@@ -1,0 +1,21 @@
+nodeResult:
+  nodeId: problem-framing
+  nodeVersion: "4.0"
+  inputFingerprint: ""
+  status: complete
+
+  facts: []
+  inferences: []
+  contradictions: []
+  unknowns: []
+  retractions: []
+
+  output: {}
+
+  limitations: []
+  requiredFollowUp: []
+
+  nextAction:
+    action: ""
+    ownerRole: orchestrator
+    requiredCapability: none

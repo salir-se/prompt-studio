@@ -1,0 +1,16 @@
+diagnosticRequest:
+  purpose: "State the one uncertainty this diagnostic will remove."
+  environment: ""
+  tenantOrProjectScope: ""
+  actorOrRecordScope: ""
+  timeRange: ""
+  readOperations: []
+  prohibitedData:
+    - secrets
+    - credentials
+    - unrelated personal data
+  expectedEvidence: ""
+  proves: ""
+  doesNotProve: ""
+  cleanupRequired: false
+  approvalRequired: true

@@ -21,6 +21,7 @@ Match the task to the keywords below. Before acting, read only the matching guid
 - [UI, navigation, panels, draft preservation](docs/navigation-map.md#cross-screen-rules-to-preserve)
 - [Storage, migration, .design.json](docs/adr/20261201-clean-prompt-markdown.md)
 - [JTBD, user journeys, user stories, PRDs, ADRs](docs/README.md)
+- [Triage a GitHub issue or reproduce a bug](.agents/skills/universal-issue-triage/SKILL.md)
 - [Bug, issue triage, PR, pull request](docs/development.md#issues-and-pull-requests)
 - [Split a branch into a PR train, stacked pull requests](.claude/skills/slice-pr-train/SKILL.md)
 - [Lint, tests, CI, Playwright](docs/development.md#checks)

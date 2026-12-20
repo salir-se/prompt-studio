@@ -1,0 +1,32 @@
+system:
+  platform: other
+  itemReference: "WORK-123"
+  repositoryRevision: unknown
+
+capabilities:
+  readItem: true
+  readThread: true
+  searchItems: false
+  searchCode: false
+  readDocumentation: false
+  readBuildsAndTests: false
+  runLocalTests: false
+  runExactJourney: false
+  runReadOnlyAdminDiagnostic: false
+  requestPrivilegedDiagnostic: false
+  addPublicationRecord: false
+  editPublicationRecord: false
+  updateItemDescription: false
+  updateMetadata: false
+  createRelatedItem: false
+  startImplementation: false
+
+publication:
+  preferredMode: output-only
+  canonicalRecordReference: null
+
+constraints:
+  allowedEnvironments: []
+  allowedTenantsOrProjects: []
+  prohibitedData: []
+  exclusiveResources: []

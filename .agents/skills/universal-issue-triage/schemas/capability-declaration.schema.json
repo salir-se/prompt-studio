@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/universal-issue-triage/capability-declaration.schema.json",
+  "title": "Issue Triage Capability Declaration",
+  "type": "object",
+  "required": ["system", "capabilities", "publication", "constraints"],
+  "properties": {
+    "system": {
+      "type": "object",
+      "required": ["platform", "itemReference", "repositoryRevision"],
+      "properties": {
+        "platform": {
+          "type": "string",
+          "minLength": 1
+        },
+        "itemReference": {
+          "type": "string",
+          "minLength": 1
+        },
+        "repositoryRevision": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "capabilities": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "boolean"
+      }
+    },
+    "publication": {
+      "type": "object",
+      "required": ["preferredMode"],
+      "properties": {
+        "preferredMode": {
+          "enum": ["edit-existing", "append-update", "external-record", "output-only"]
+        },
+        "canonicalRecordReference": {
+          "type": ["string", "null"]
+        }
+      },
+      "additionalProperties": true
+    },
+    "constraints": {
+      "type": "object",
+      "properties": {
+        "allowedEnvironments": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "allowedTenantsOrProjects": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "prohibitedData": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "exclusiveResources": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": false
+}
