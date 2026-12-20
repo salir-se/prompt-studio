@@ -17,6 +17,8 @@ came from.
 An unavailable source mapping cannot supply a reliable local path. Showing or copying a path must leave
 document contents untouched.
 
+**Related decision** [Keep checkout mappings local](../adr/20261220-local-mappings.md) (proposed).
+
 ## Delivery
 
 - [Find the source of a document](../user-stories/20261219-find-a-source-file.md)

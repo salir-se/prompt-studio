@@ -18,6 +18,8 @@ multi-document project.
 Ambiguous forks and stale revisions make an automatic rewrite unsafe. Refuse an unsafe append. Saving
 the graph neither runs the agent nor rewrites its instructions.
 
+**Related decision** [Represent loading plans as project data](../adr/20261220-declared-plans.md) (proposed).
+
 ## Delivery
 
 - [Append a step to one sequence](../user-stories/20261219-append-a-step.md)
