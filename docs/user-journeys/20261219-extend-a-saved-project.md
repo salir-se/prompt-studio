@@ -7,7 +7,7 @@
 | Job to be done | When I return to a saved project, I want to add one review prompt so I can use it in the intended context without rebuilding the setup. See [Resume interrupted work](../jtbd/20261219-resume-interrupted-work.md). |
 | Starting conditions | The imported project is saved locally. The author knows whether the review should stand alone or join a particular sequence. |
 | Success | On reopening the same project, the author finds the prompt in the intended position or standalone, with the original steps still in order. |
-| Map status | Proposed experience · Owner unassigned · Last reviewed 2026-12-19 UTC |
+| Map status | Proposed experience · Owner [change author](README.md#run-the-walkthrough) · Last reviewed 2026-12-20 UTC |
 
 ## Journey map
 
@@ -41,7 +41,8 @@ User questions and friction are hypotheses.
 
 | Observation or hypothesis | Source and date | Improvement or research question | Owner and next step |
 | --- | --- | --- | --- |
-| Hypothesis — Authors may assume that creating a prompt adds it to the active sequence. | Untested · 2026-12-19 | Would a placement summary help authors notice an unintended step? | Unassigned · Observe one standalone task and one sequence task. Decision date open. |
+| Automated check — After reload, both sequences had the saved order and the review prompt retained its edited text. | [Chromium with CLI and MCP](../../tests/e2e/startup-control.spec.ts) · 2026-12-20 | Can a participant verify this outcome unaided? | Change author · Record the walkthrough separately. |
+| Hypothesis — Authors may assume that creating a prompt adds it to the active sequence. | Untested · 2026-12-19 | Would a placement summary help authors notice an unintended step? | Change author · Observe one standalone task and one sequence task. Decision date open. |
 
 **Previous visit** [Import a local setup](20261219-import-a-local-setup.md).
 

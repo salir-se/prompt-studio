@@ -23,6 +23,30 @@ and the [record conventions](../README.md#how-to-add-a-record) for adding anothe
 2. **Next visit** · [Extend a saved project](20261219-extend-a-saved-project.md) with a new prompt.
 3. **After a break** · [Reconcile Git and disk changes](20261219-reconcile-git-and-disk.md) with the saved copy.
 
+### Run the walkthrough
+
+The author of a change affecting these visits owns the follow-up. A reviewer observes a participant
+using a disposable checkout. Record the revision, date and observer in the linked issue. Use the
+same Studio project across all visits. Give the participant a goal and record any hints separately.
+
+1. Provide a Git checkout with `CLAUDE.md`, `CLAUDE.local.md` and a review skill. Ask the participant
+   to edit a copy of the skill and explain which files remain private. Compare the source before
+   and after reopening.
+2. Ask them to add a review step and keep another task independent. Reopen the project. Compare the
+   saved sequence and prompt text with their stated intent.
+3. Commit a change to the original instructions, then edit the file again without committing.
+   Ask them to choose a version and explain the choice. Compare the reopened text, saved plan,
+   commit and working file with the expected results.
+
+For each visit, record the starting state, elapsed time, success or stopping point, help given and
+unexpected behavior. Keep participant details and source text private. Use each map’s observation
+window before reporting rates. Add a dated result, decision and follow-up owner to **Evidence and
+decisions**. If the result contradicts a hypothesis, update the affected requirement and story.
+
+Run `bun run test:e2e -- startup-control.spec.ts claude-startup.spec.ts` for the automated checks.
+A browser test can confirm saved state. Only participant observations can answer the questions
+about understanding and independent completion.
+
 ## Understand an existing agent setup
 
 | Journey | What happens | Status |

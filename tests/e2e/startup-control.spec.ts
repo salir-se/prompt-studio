@@ -13,8 +13,9 @@ test('CLI and MCP import from welcome, resume a plan, then review Git and disk t
   const cli = <T = unknown>(command: string, params: unknown = {}) =>
     agent.cli<T>('call', command, '--params', JSON.stringify(params));
   const ready = async () =>
-    expect.poll(async () => (await agent.json<{ ready: boolean }[]>('list_targets'))[0]?.ready).toBe(true);
+    expect.poll(async () => (await agent.json<{ ready: boolean }[]>('list_targets'))[0]?.ready ?? false).toBe(true);
   try {
+    // Given a checkout with shared instructions, a skill and private guidance
     const file = path.join(dir, 'CLAUDE.md');
     const skill = path.join(dir, '.claude/skills/demo');
     await mkdir(skill, { recursive: true });
@@ -35,12 +36,16 @@ test('CLI and MCP import from welcome, resume a plan, then review Git and disk t
     await expect(agent.call('import_claude_startup', { ...importParams, paths: ['CLAUDE.local.md'] })).rejects.toThrow(
       /sequence changed/,
     );
+    // When the reviewed setup becomes a new project
     const imported = await cli<{ projectId: string }>('importClaudeStartup', importParams);
     expect(imported.projectId).not.toBe(source.projectId);
     await ready();
     expect(await cli('listProjects')).toContainEqual(
       expect.objectContaining({ projectId: imported.projectId, active: true }),
     );
+    await agent.call('open_document', { rootId: 'demo' });
+    await agent.call('edit_document', { rootId: 'demo', text: 'Studio skill' });
+    // Then the saved skill edit survives a return visit and the source stays intact
     await agent.call('resume_project', { projectId: source.projectId });
     await ready();
     await cli('resumeProject', { projectId: imported.projectId });
@@ -51,6 +56,11 @@ test('CLI and MCP import from welcome, resume a plan, then review Git and disk t
         'get_context_graph',
       );
     const before = await graph();
+    expect(before.projectId).toBe(imported.projectId);
+    expect(await agent.call('read_document', { rootId: 'demo' })).toContain('Studio skill');
+    expect(await readFile(path.join(skill, 'SKILL.md'), 'utf8')).toBe('On demand');
+
+    // When the author extends one sequence and creates a separate entry point
     const prompt = { rootId: 'review', title: 'Review' };
     await agent.call('create_prompt', prompt);
     await expect(agent.call('create_prompt', prompt)).rejects.toThrow(/already exists/);
@@ -82,6 +92,19 @@ test('CLI and MCP import from welcome, resume a plan, then review Git and disk t
       .poll(() => cli('getContextGraph'))
       .toMatchObject({ sequences: [{ steps: ['claude', 'review'] }, { steps: ['extra'] }] });
 
+    // Then both paths and the edited prompt survive the next visit
+    const plan = await graph();
+    const checkSavedPlan = async () => {
+      const current = await graph();
+      expect(current.projectId).toBe(imported.projectId);
+      expect(current.sequences).toEqual(plan.sequences);
+      expect(await agent.call('read_document', { rootId: 'review' })).toContain('Double-check the requirements.');
+    };
+    await page.reload();
+    await ready();
+    await checkSavedPlan();
+
+    // When the checkout has diverging committed and working versions
     await writeFile(file, 'Committed');
     git('commit', '-qam', 'Team change');
     await writeFile(file, 'Working copy');
@@ -93,7 +116,13 @@ test('CLI and MCP import from welcome, resume a plan, then review Git and disk t
       decisions: [{ source: 'CLAUDE.md', choice: 'git' }],
     });
     await ready();
+    // Then the selected version persists without replacing the saved plan or either source
+    await page.reload();
+    await ready();
+    await checkSavedPlan();
     expect(await agent.call('read_document', { rootId: 'claude' })).toContain('Committed');
+    expect(git('show', 'HEAD:CLAUDE.md').toString()).toBe('Committed');
+    expect(await readFile(file, 'utf8')).toBe('Working copy');
     await agent.call('refresh_project', { action: 'rollback', token: report.token });
     await ready();
     expect(await agent.call('read_document', { rootId: 'claude' })).toContain('Base');
