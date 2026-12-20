@@ -7,7 +7,7 @@
 | Job to be done | When a source changes while I am away, I want to compare each contribution so I can keep the intended rule without losing anyone’s work. See [Catch up after time away](../jtbd/20261219-reconcile-external-changes.md). |
 | Starting conditions | The last reviewed text, Studio edit, committed version and working file are available for the same document. |
 | Success | The author can justify the resulting rule and each rejected edit, verify the saved design and confirm the commit and working file are intact. |
-| Map status | Proposed experience · Owner unassigned · Last reviewed 2026-12-19 UTC |
+| Map status | Proposed experience · Owner [change author](README.md#run-the-walkthrough) · Last reviewed 2026-12-20 UTC |
 
 ## Journey map
 
@@ -40,7 +40,8 @@ User questions and friction are hypotheses.
 
 | Observation or hypothesis | Source and date | Improvement or research question | Owner and next step |
 | --- | --- | --- | --- |
-| Hypothesis — Authors may mistake the disk version for the last commit. | Untested · 2026-12-19 | Would separate comparisons against the last reviewed text help? | Unassigned · Ask authors to identify a change present only on disk before applying the refresh. Decision date open. |
+| Automated check — After refresh and reload, Studio showed the committed version. The working file, commit and loading sequences were intact. | [Chromium with CLI and MCP](../../tests/e2e/startup-control.spec.ts) · 2026-12-20 | Can a participant verify this outcome unaided? | Change author · Record the walkthrough separately. |
+| Hypothesis — Authors may mistake the disk version for the last commit. | Untested · 2026-12-19 | Would separate comparisons against the last reviewed text help? | Change author · Ask authors to identify a change present only on disk before applying the refresh. Decision date open. |
 
 **Previous visit** [Extend a saved project](20261219-extend-a-saved-project.md).
 

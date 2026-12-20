@@ -7,7 +7,7 @@
 | Job to be done | When I inherit an agent setup, I want to import an editable copy so I can work on its skills while preserving their sources. See [Bring an existing setup into Studio](../jtbd/20261219-import-an-existing-setup.md). |
 | Starting conditions | The checkout contains `CLAUDE.md` and a review skill but no `prompts/` directory. The developer can compare the original files locally. |
 | Success | The developer reopens a saved skill edit, traces it to the correct source and verifies that the source file is unchanged. |
-| Map status | Proposed experience · Owner unassigned · Last reviewed 2026-12-19 UTC |
+| Map status | Proposed experience · Owner [change author](README.md#run-the-walkthrough) · Last reviewed 2026-12-20 UTC |
 
 ## Journey map
 
@@ -40,7 +40,8 @@ User questions and friction are hypotheses.
 
 | Observation or hypothesis | Source and date | Improvement or research question | Owner and next step |
 | --- | --- | --- | --- |
-| Hypothesis — A developer may expect every previewed file to transfer. | Untested · 2026-12-19 | Would showing excluded paths before import help predict the saved project? | Unassigned · Ask developers to list editable files before importing and compare their predictions with the saved copy. Decision date open. |
+| Automated check — After switching away and resuming the imported project, the edited skill was readable and its source file was unchanged. | [Chromium with CLI and MCP](../../tests/e2e/startup-control.spec.ts) · 2026-12-20 | Can a participant verify this outcome unaided? | Change author · Record the walkthrough separately. |
+| Hypothesis — A developer may expect every previewed file to transfer. | Untested · 2026-12-19 | Would showing excluded paths before import help predict the saved project? | Change author · Ask developers to list editable files before importing and compare their predictions with the saved copy. Decision date open. |
 
 **Related** [Import rules](../user-guide.md#preview-claude-code-startup).
 
