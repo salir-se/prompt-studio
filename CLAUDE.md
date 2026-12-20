@@ -12,6 +12,7 @@ Match the task to the keywords below. Before acting, read only the matching guid
 - Write a failing test, make it pass with the smallest change, then refactor (TDD).
 - Choose the simplest solution (KISS), keep shared rules in one place (DRY), and build only what the task needs (YAGNI).
 - Test normal, edge, and failure cases through affected entry points and report any failures or gaps in verification.
+- [Clean up workspaces and artifacts](docs/development.md#workspace-housekeeping) after checks and merges. Preserve drafts and report anything left behind.
 
 ## Developing Prompt Studio
 

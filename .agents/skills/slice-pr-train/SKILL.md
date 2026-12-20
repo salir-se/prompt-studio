@@ -4,4 +4,4 @@ description: Split an existing oversized branch or pull request into focused, de
 ---
 
 Follow the [shared PR train procedure](../../../.claude/skills/slice-pr-train/SKILL.md).
-It contains the project checks, branch layout, verification steps and merge rules.
+It contains the project checks, branch layout, verification steps, merge rules and workspace cleanup.

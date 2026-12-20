@@ -75,6 +75,50 @@ that should survive navigation.
 Follow [CONTRIBUTING.md](../CONTRIBUTING.md) for documentation, changelog, and review requirements.
 For UI changes, include screenshots in light and dark themes and at a width of 375 px.
 
+## Workspace housekeeping
+
+Keep the primary checkout. Record each temporary path, branch and purpose when you create it.
+Use `git worktree list --porcelain` to check registered worktrees. Track independent clones and
+exported source trees separately because Git omits them from that list.
+
+### During a run
+
+- Use one shared Playwright browser cache per user across worktrees. Install the required revision
+  once. Keep the same cache path when tests use an isolated home directory.
+- Create scratch directories with `mktemp -d` or `mkdtemp`. Register cleanup immediately with
+  a shell exit trap, `finally` or a test teardown hook. Stop child processes, keep useful failure
+  evidence, then remove only that run’s scratch files on success, failure or cancellation.
+  After a crash, check the recorded paths for leftovers.
+- Validate the replacement before retiring a build. Keep the latest successful build per target,
+  published assets and unique recordings or inputs. Remove superseded builds, duplicate downloads
+  and reproducible recording intermediates. Inspect ignored files too. `.output/` can contain
+  saved Studio projects, drafts and release evidence.
+
+### After a merge
+
+1. Fetch the default branch and confirm the PR merged. Move dependent PRs first. Keep branches
+   needed for verification, review or rollback.
+2. Check for active processes, locks, stashes, local commits, staged and unstaged changes,
+   untracked files and ignored data. Review `git -C "$worktree" status --short --ignored`
+   before removal. Compare independent copies with the recorded commit.
+   Preserve unique changes and verify they can be recovered before removing a copy.
+3. From the primary checkout, retire each clean, unused worktree and merged local branch.
+   The following example assumes a normal merge into `main` and an up-to-date primary
+   checkout on `main`. Set `worktree` and `branch` to the verified path and local branch.
+
+   ```sh
+   test "$(git -C "$worktree" symbolic-ref --short HEAD)" = "$branch" &&
+     git merge-base --is-ancestor "refs/heads/$branch" origin/main &&
+     git worktree remove "$worktree" &&
+     git branch -d -- "$branch"
+   ```
+
+   For a branch without a worktree, check ancestry before running `git branch -d`.
+   If ancestry is unclear after a squash or rebase, or Git refuses removal, keep the branch
+   for review. Avoid forced deletion and leave remote branches alone.
+4. Verify `git worktree list`, `git branch --merged origin/main` and the recorded scratch paths.
+   Report what was removed and why anything remains.
+
 ## Checks
 
 `bun run ci` covers the static checks, app and package tests, and build. Run the affected Playwright

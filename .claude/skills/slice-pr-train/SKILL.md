@@ -22,7 +22,11 @@ branch directly. Keep a single coherent change together.
 
 ## Build from the bottom
 
-Use a clean worktree. Start the first branch at the recorded merge base so you can verify the
+Use a clean worktree. Follow [workspace housekeeping](../../../docs/development.md#workspace-housekeeping)
+from the first check. Track each PR’s branch, worktree and scratch paths. Share browser downloads
+and arrange cleanup on failed checks as well as successful ones.
+
+Start the first branch at the recorded merge base so you can verify the
 split against the original tree. The following example assumes two already separated commits,
 oldest first. Set the three variables to the recorded commits before running it.
 
@@ -65,3 +69,14 @@ default branch. Retain the original PR until the complete replacement is verifie
 3. Recheck the new diff and CI for the updated base and head. Repeat from the bottom. Keep parent
    branches available until their children have moved. Verify each issue and the final combined
    behavior on the default branch. Report any remaining work or unverified outcomes.
+
+## Retire the train
+
+After each merge, wait until the child has moved and its new diff is verified. Then follow the
+[post-merge checks](../../../docs/development.md#after-a-merge) for the parent worktree and local
+branch. Keep the original branch until the complete replacement is verified. Preserve any
+workspace with active users or unverified changes. Never force removal to finish a train.
+
+After the final PR, check the recorded paths for independent copies and build or recording
+intermediates. Verify the remaining worktrees and branches. Include removals and retained items
+with reasons in the handoff.
