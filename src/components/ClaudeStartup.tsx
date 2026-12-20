@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useInitialLink, useLinkPending, useLinkParam } from '../hooks/studio-links';
+import { StartupError } from './StartupError';
 import { Button } from '@prompt-studio/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@prompt-studio/ui/dialog';
 import { loadStartup as load, type WorkspaceProject } from '../prompt-repo/prompt-repo-client';
@@ -7,7 +8,7 @@ import { startupImportFiles, type ClaudeStartup, type StartupFile } from '../pro
 
 export function useClaudeStartup(project: WorkspaceProject | null, initialFolder: string | null) {
   const [folder, setFolder] = useState(initialFolder ?? '');
-  const [data, setData] = useState<{ key: string; value?: ClaudeStartup; error?: string }>();
+  const [data, setData] = useState<{ key: string; value?: ClaudeStartup; error?: Error }>();
   const id = project?.files ? project.projectId : undefined;
   const revision = project?.revision;
   const key = JSON.stringify([id, revision, folder]);
@@ -18,15 +19,15 @@ export function useClaudeStartup(project: WorkspaceProject | null, initialFolder
       .then((value) => {
         if (active) setData({ key, value });
       })
-      .catch(() => {
-        if (active) setData({ key, error: 'Could not check the project instructions.' });
+      .catch((error) => {
+        if (active) setData({ key, error });
       });
     return () => {
       active = false;
     };
   }, [id, revision, folder, key]);
   const plan = data?.key === key ? data.value : undefined;
-  const error = !id ? 'This project has no file index.' : data?.key === key ? data.error : undefined;
+  const error = !id ? new Error('This project has no file index.') : data?.key === key ? data.error : undefined;
   return {
     plan,
     error,
@@ -54,17 +55,17 @@ export function StartupGraph({
 }) {
   const { plan, error, setFolder } = model;
   const [importing, setImporting] = useState(false);
-  const [importError, setImportError] = useState('');
+  const [importError, setImportError] = useState<Error>();
   const eligible = plan && startupImportFiles(plan);
   const paths = eligible ? [...eligible.startup, ...eligible.later].map((row) => row.path) : [];
   async function importProject() {
     if (!plan || importing) return;
     setImporting(true);
-    setImportError('');
+    setImportError(undefined);
     try {
       await onImport(plan.folder, paths);
     } catch (cause) {
-      setImportError(cause instanceof Error ? cause.message : 'Could not import this sequence.');
+      setImportError(cause instanceof Error ? cause : new Error('Could not import this sequence.'));
       setImporting(false);
     }
   }
@@ -77,7 +78,7 @@ export function StartupGraph({
   useLinkParam('launch', plan?.folder || undefined);
   useLinkParam('instruction', position ? String(position) : undefined);
   const [preview, setPreview] = useState<{ path: string; text: string }>();
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<Error>();
   const { projectId, revision } = project;
   useEffect(() => {
     if (!path || !plan) return;
@@ -85,18 +86,18 @@ export function StartupGraph({
     void load(projectId, revision, plan.folder, path)
       .then((result) => {
         if (!current) return;
-        if (!result.preview) setFailed(true);
+        if (!result.preview) setFailed(new Error('Check the file location, size and encoding.'));
         else setPreview(result.preview);
       })
-      .catch(() => {
-        if (current) setFailed(true);
+      .catch((error) => {
+        if (current) setFailed(error);
       });
     return () => {
       current = false;
     };
   }, [projectId, revision, plan, path]);
   function show(next?: string) {
-    setFailed(false);
+    setFailed(undefined);
     setPreview(undefined);
     setPath(next ?? '');
   }
@@ -161,14 +162,14 @@ export function StartupGraph({
         </header>
         <div key={path ?? plan?.folder} className="min-h-0 flex-1 overflow-auto bg-muted/25 p-4 sm:p-6">
           {error ? (
-            <p role="alert">{error}</p>
+            <StartupError error={error} action="discovery" />
           ) : !plan ? (
             <p role="status">Checking project files…</p>
           ) : path ? (
             <div className="space-y-3">
               <h3 className="font-mono text-sm [overflow-wrap:anywhere]">{path}</h3>
               {failed ? (
-                <p role="alert">Could not preview this file. Check its location, size and encoding.</p>
+                <StartupError error={failed} action="preview" />
               ) : preview?.path === path ? (
                 <pre className="whitespace-pre-wrap rounded-xl border bg-card p-4 text-sm leading-relaxed [overflow-wrap:anywhere]">
                   {preview.text}
@@ -179,6 +180,19 @@ export function StartupGraph({
             </div>
           ) : (
             <div className="space-y-5">
+              {project.refresh && (
+                <div className="text-sm [overflow-wrap:anywhere]">
+                  <span className="mr-3 font-semibold">
+                    {project.refresh.startup ? 'Source folder' : 'Project root'}
+                  </span>
+                  {project.projectRoot ? (
+                    <code className="select-all">{project.projectRoot}</code>
+                  ) : (
+                    <span>Open Studio directly on the host computer to see the local folder.</span>
+                  )}
+                </div>
+              )}
+              {importError && <StartupError error={importError} action="import" plan={plan} />}
               <div className="flex flex-wrap items-center gap-3">
                 <label htmlFor="launch-folder" className="text-sm font-semibold">
                   Launch folder
@@ -189,7 +203,7 @@ export function StartupGraph({
                   value={plan.folder}
                   disabled={importing}
                   onChange={(event) => {
-                    setImportError('');
+                    setImportError(undefined);
                     setFolder(event.target.value);
                   }}
                 >
@@ -266,11 +280,6 @@ export function StartupGraph({
               <p>
                 Original files stay unchanged.{paths.length < documents.length && ' Local instructions stay private.'}
               </p>
-              {importError && (
-                <p role="alert" className="text-destructive">
-                  {importError}
-                </p>
-              )}
             </div>
             <Button type="button" disabled={!paths.length || importing} onClick={() => void importProject()}>
               {importing ? 'Importing…' : 'Import as project'}

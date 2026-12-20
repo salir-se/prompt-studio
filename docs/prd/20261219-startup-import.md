@@ -13,6 +13,10 @@ checkout.
   `CLAUDE.local.md`.
 - Create a distinct project and keep the original available. Importing must leave the source checkout
   untouched.
+- Distinguish the local source root from the launch folder. Respect the same local access checks
+  as **Files on disk**. Keep the root out of exported projects and copied error reports.
+- Keep the preview open on failure. Explain a rejected browser address and offer a copyable
+  report with the failed operation and recovery steps. Allow manual copying if clipboard access fails.
 
 ## Risks and boundaries
 

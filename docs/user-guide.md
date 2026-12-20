@@ -86,8 +86,11 @@ submits a form, starts a paid run or grants access to the project.
 
 On first launch, enter a local Git repository path under **Bring a project** and choose
 **Preview Claude Code import**. In an open project, choose **Claude Code startup** in Explorer.
-Studio lists the startup
-documents automatically, even in a repository with no `prompts/` folder. Choose a file to
+For a local checkout, check **Project root** in the project bar or startup preview.
+**Launch folder** selects a directory inside that checkout. After import, **Source folder**
+identifies the checkout that supplied the copies.
+
+Studio lists the startup documents automatically, even in a repository with no `prompts/` folder. Choose a file to
 preview it. Previewing keeps the files read-only and leaves your saved Context graph unchanged.
 
 Choose **Import as project** to create and open a separate local project for the selected
@@ -102,6 +105,23 @@ can [review later changes from Git and disk](#review-external-prompt-changes). Y
 available under recent projects. Local-only files, `CLAUDE.local.md`, host settings and
 unrelated repository files are excluded. Relative references in the Markdown keep their
 original spelling. Studio does not rewrite them to point to the imported copies.
+
+If Studio blocks an import with **HTTP 403** because the browser address is not allowed,
+open the address printed by the Studio server. If you use port forwarding, the server
+operator can add the exact trusted browser origin (scheme, host and port) to the
+comma-separated `STUDIO_ALLOWED_ORIGINS` list, keep existing trusted addresses and
+restart Studio. Reload the tab and retry. **Copy error details** includes the browser
+address and steps to reproduce the failure. Review the address before sharing.
+If clipboard access fails, select and copy the report manually.
+
+<details>
+<summary>Example of a blocked startup import</summary>
+
+![Studio identifies the checkout and explains how to retry the import](images/startup-light.png)
+
+[Dark theme](images/startup-dark.png) · [375 px screen](images/startup-375px.png)
+
+</details>
 
 On later visits, reopen the saved project under **Recent projects**. Choose **New prompt**
 to create a standalone prompt. To include it in a sequence, open **Context graph**, choose
