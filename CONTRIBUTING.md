@@ -41,6 +41,9 @@ Complete the [review evidence](docs/development.md#review-evidence) in the PR te
 the failing observation, passing result, issue and relevant records. Document the previous state
 for changes without a failing test. The change author follows up on any unverified user outcomes.
 
+Follow [workspace housekeeping](docs/development.md#workspace-housekeeping) when running checks
+and retiring merged worktrees and local branches.
+
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) (`fix: …`, `feat: …`,
 `docs: …`).
 
