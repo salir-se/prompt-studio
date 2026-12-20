@@ -1,0 +1,6 @@
+interface:
+  display_name: "Universal Issue Triage"
+  short_description: "Evidence-led triage across issue trackers"
+  default_prompt: "Triage the supplied work item. Investigate the user job, exact journey, evidence, hypotheses, scope, and next action. Use Clear Technical English. Do not implement the fix."
+policy:
+  allow_implicit_invocation: true

@@ -1,0 +1,15 @@
+hypothesis:
+  id: H1
+  causalTarget: "Why does the system produce the observed behavior?"
+  statement: "A possible cause is ..."
+  status: untested
+  observationsExplained: []
+  observationsNotExplained: []
+  evidenceFor: []
+  evidenceAgainst: []
+  assumptions: []
+  verificationSteps:
+    - "Perform one discriminating check."
+  expectedIfTrue: "The predicted observable result occurs."
+  expectedIfFalse: "The predicted observable result does not occur."
+  safetyLimits: []

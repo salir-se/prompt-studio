@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/universal-issue-triage/hypothesis.schema.json",
+  "title": "Issue Triage Hypothesis",
+  "type": "object",
+  "required": ["hypothesis"],
+  "properties": {
+    "hypothesis": {
+      "type": "object",
+      "required": [
+        "id",
+        "causalTarget",
+        "statement",
+        "status",
+        "observationsExplained",
+        "observationsNotExplained",
+        "evidenceFor",
+        "evidenceAgainst",
+        "assumptions",
+        "verificationSteps",
+        "expectedIfTrue",
+        "expectedIfFalse",
+        "safetyLimits"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "causalTarget": {
+          "type": "string",
+          "minLength": 1
+        },
+        "statement": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "enum": ["untested", "supported", "rejected", "confirmed"]
+        },
+        "observationsExplained": {
+          "type": "array"
+        },
+        "observationsNotExplained": {
+          "type": "array"
+        },
+        "evidenceFor": {
+          "type": "array"
+        },
+        "evidenceAgainst": {
+          "type": "array"
+        },
+        "assumptions": {
+          "type": "array"
+        },
+        "verificationSteps": {
+          "type": "array",
+          "minItems": 1
+        },
+        "expectedIfTrue": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expectedIfFalse": {
+          "type": "string",
+          "minLength": 1
+        },
+        "safetyLimits": {
+          "type": "array"
+        }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": false
+}
