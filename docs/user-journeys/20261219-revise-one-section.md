@@ -44,6 +44,12 @@ User questions and friction are hypotheses.
 
 **Related** [Section identities](../prompt-design-principles.md#section-identities).
 
+## Product requirements
+
+- [Section editing](../prd/20261219-section-editing.md)
+- [Section feedback previews](../prd/20261219-section-feedback.md)
+- [Editor navigation and deep links](../prd/20261219-editor-navigation.md)
+
 ## Delivery stories
 
 - [Edit a parent section](../user-stories/20261219-edit-a-parent-section.md)

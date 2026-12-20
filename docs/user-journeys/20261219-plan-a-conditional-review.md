@@ -44,6 +44,11 @@ User questions and friction are hypotheses.
 
 **Related** [Planning a sequence](../user-guide.md#trace-how-a-project-loads-documents).
 
+## Product requirements
+
+- [Loading plans](../prd/20261219-loading-plans.md)
+- [Editor navigation and deep links](../prd/20261219-editor-navigation.md)
+
 ## Delivery stories
 
 - [Append a step to one sequence](../user-stories/20261219-append-a-step.md)

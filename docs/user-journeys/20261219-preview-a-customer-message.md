@@ -44,6 +44,12 @@ User questions and friction are hypotheses.
 
 **Related** [Sample previews](../user-guide.md#project-workflow).
 
+## Product requirements
+
+- [Project definitions](../prd/20261219-shared-definitions.md)
+- [Final prompt preview](../prd/20261219-final-prompt-preview.md)
+- [Single prompt runs](../prd/20261219-single-runs.md)
+
 ## Delivery stories
 
 - [Resolve definition conflicts](../user-stories/20261219-resolve-definition-conflicts.md)

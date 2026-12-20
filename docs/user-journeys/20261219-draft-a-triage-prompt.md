@@ -44,6 +44,10 @@ User questions and friction are hypotheses.
 
 **Related** [Starting from an outcome](../guides/zero-to-hero.md#1-start-from-the-outcome).
 
+## Product requirements
+
+- [Standalone prompt creation](../prd/20261219-prompt-creation.md)
+
 ## Delivery stories
 
 - [Create a standalone prompt](../user-stories/20261219-create-a-standalone-prompt.md)

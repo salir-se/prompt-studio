@@ -50,6 +50,13 @@ User questions and friction are hypotheses.
 
 **Next visit** [Reconcile Git and disk changes](20261219-reconcile-git-and-disk.md).
 
+## Product requirements
+
+- [Project resumption](../prd/20261219-project-resumption.md)
+- [Document discovery](../prd/20261219-document-discovery.md)
+- [Loading plans](../prd/20261219-loading-plans.md)
+- [Standalone prompt creation](../prd/20261219-prompt-creation.md)
+
 ## Delivery stories
 
 - [Reopen an existing project](../user-stories/20261219-reopen-a-project.md)

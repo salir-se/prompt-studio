@@ -45,6 +45,11 @@ User questions and friction are hypotheses.
 
 **Related** [Saving reusable cases](../remote-control.md#save-a-suite).
 
+## Product requirements
+
+- [Regression suite authoring](../prd/20261219-regression-suites.md)
+- [Suite execution](../prd/20261219-suite-execution.md)
+
 ## Delivery stories
 
 - [Save a regression case](../user-stories/20261219-save-a-regression-case.md)

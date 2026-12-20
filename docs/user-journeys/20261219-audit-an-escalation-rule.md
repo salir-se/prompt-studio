@@ -44,6 +44,12 @@ User questions and friction are hypotheses.
 
 **Related** [Paragraph coverage](../user-guide.md#check-individual-paragraphs).
 
+## Product requirements
+
+- [Review of proposed checks](../prd/20261219-verification-proposals.md)
+- [Paragraph coverage](../prd/20261219-paragraph-coverage.md)
+- [AI review of a saved prompt](../prd/20261219-saved-profile-review.md)
+
 ## Delivery stories
 
 - [Decide on an agent’s proposed check](../user-stories/20261219-decide-on-a-check.md)

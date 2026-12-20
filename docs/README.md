@@ -26,6 +26,11 @@ technical choice has consequences worth preserving. Keep each answer in its own 
 3. **Before review**, check the records against the product and tests. Include links to the affected records
    in the PR. Run `bun run test scripts/documentation-collections.test.ts` to check the indexes and local file links.
 
+Link each journey to its job, the product requirements that cover it and the stories that deliver it.
+Link each story back to its journey and requirement, and list the story in that PRD. For an implemented
+story, link a test under **Verified by**. The collection checks verify the links. Reviewers still need
+to compare the assertions with each acceptance example.
+
 ## How to add a record
 
 - Give each record one responsibility. If two parts could change or be accepted independently, split them.

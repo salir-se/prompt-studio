@@ -44,6 +44,12 @@ User questions and friction are hypotheses.
 
 **Related** [Targeting the correct tab](../remote-control.md#target-identity).
 
+## Product requirements
+
+- [Document discovery](../prd/20261219-document-discovery.md)
+- [Section editing](../prd/20261219-section-editing.md)
+- [Live editor control](../prd/20261219-live-editor-control.md)
+
 ## Delivery stories
 
 - [Follow project order](../user-stories/20261219-follow-project-order.md)

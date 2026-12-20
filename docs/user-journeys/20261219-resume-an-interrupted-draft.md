@@ -44,6 +44,10 @@ User questions and friction are hypotheses.
 
 **Related** [Draft recovery after a reload](../user-guide.md#follow-an-agent-across-refreshes).
 
+## Product requirements
+
+- [Private draft recovery](../prd/20261219-draft-recovery.md)
+
 ## Delivery stories
 
 - [Protect a stale writing draft](../user-stories/20261219-protect-a-stale-draft.md)
