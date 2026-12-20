@@ -16,6 +16,8 @@ Maintainers need to distinguish discovery, execution and information actually in
 Descriptions are plans. Recording an effect cannot execute a file, collect a trace or prove what an
 agent observed.
 
+**Related decision** [Represent loading plans as project data](../adr/20261220-declared-plans.md) (proposed).
+
 ## Delivery
 
 - [Record a delegated file effect](../user-stories/20261219-record-a-delegated-effect.md)

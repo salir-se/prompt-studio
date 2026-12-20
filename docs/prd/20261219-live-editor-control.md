@@ -16,6 +16,8 @@ Authors supervising a coding agent need the browser and the client to agree on w
 A disconnected editor cannot confirm a write. Report failure if the target is unavailable. A live edit
 does not publish a branch.
 
+**Related decision** [Run control commands in the selected editor](../adr/20261220-editor-command-routing.md) (proposed).
+
 ## Delivery
 
 - [Watch a connected agent edit](../user-stories/20261219-watch-an-agent-edit.md)

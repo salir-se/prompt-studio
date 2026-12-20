@@ -21,6 +21,8 @@ The import does not capture host configuration.
 
 **Depends on** [Claude Code startup preview](20261219-claude-code-startup-preview.md).
 
+**Related decision** [Import into a separate project](../adr/20261220-startup-copies.md) (proposed).
+
 ## Delivery
 
 - [Import a reviewed plan](../user-stories/20261219-import-a-reviewed-plan.md)

@@ -19,6 +19,8 @@ Returning authors need to review upstream changes against a local working copy t
 Do not write reviewed edits into the checkout. Refuse incomplete or stale decisions, and prevent
 rollback from overwriting subsequent work.
 
+**Related decision** [Apply a reviewed refresh against a known baseline](../adr/20261220-reviewed-refresh.md) (proposed).
+
 ## Delivery
 
 - [Choose between Git and disk edits](../user-stories/20261219-review-competing-edits.md)
