@@ -38,6 +38,7 @@ type Story = StoryObj<typeof meta>;
 export const Editing: Story = {};
 export const SourcePreview: Story = {
   args: {
+    referencedBy: 'skills/summary/SKILL.md → Review the evidence',
     editor: {
       ...editor,
       dirty: false,

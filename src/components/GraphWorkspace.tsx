@@ -1,12 +1,13 @@
 import { FocusScope } from '@radix-ui/react-focus-scope';
 import { PromptGraphCanvas, type PromptGraphCanvasProps } from '@prompt-studio/prompt-graph-ui';
 import type { PromptAnnotation, PromptGraphNode } from '@prompt-studio/prompts';
-import { Button } from '@prompt-studio/ui/button';
 import type { ReactNode } from 'react';
 import type { CatalogRoot } from '../catalog/root-catalog';
 import { useMediaQuery } from '../hooks/use-media-query';
 import type { ProjectTool } from '../prompt-repo/project-definitions';
+import { GraphBackHeader } from './GraphBackHeader';
 import { Inspector } from './Inspector';
+import { BADGE_OUTLINE_CLASSES, cn } from './ui-classes';
 
 export function GraphWorkspace({
   notesBySection,
@@ -79,15 +80,11 @@ export function GraphWorkspace({
             className="absolute inset-y-0 right-0 z-10 w-[min(420px,100%)] shrink-0 overflow-x-hidden overflow-y-auto border-l border-border bg-card shadow-lg xl:static xl:shadow-none"
             data-testid="prompt-studio-inspector"
           >
-            {!fileEditor && onCloseInspector && (
-              <header className="sticky top-0 z-10 border-b border-border bg-card p-2">
-                <Button type="button" variant="ghost" size="sm" onClick={closeInspector}>
-                  Back to graph
-                </Button>
-              </header>
-            )}
             {fileEditor ?? (
               <>
+                <GraphBackHeader onBack={onCloseInspector && closeInspector}>
+                  <span className={cn(BADGE_OUTLINE_CLASSES, 'font-mono uppercase')}>{selectedNode?.kind}</span>
+                </GraphBackHeader>
                 <Inspector
                   notes={
                     selectedNode?.data.kind === 'section' ? notesBySection?.get(selectedNode.data.node.id) : undefined

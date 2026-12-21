@@ -68,6 +68,8 @@ submits a form, starts a paid run or grants access to the project.
    bring the root back into the corner after panning. Studio remembers zoom and manual positions
    separately for each layout in this tab. **Auto arrange** in the same menu resets manual positions in the current layout.
 
+   Select **×** (Back to graph) in the upper-right corner of node details, source previews
+   and file editors to return to the selected node. Studio asks before discarding unsaved file edits.
    Selecting a node or closing its details keeps your zoom level. If the details panel
    narrows the graph and would hide the node, Studio shifts it into view.
 
@@ -456,7 +458,9 @@ document during import.
 - **Found** opens the editable project file.
 - **Source** opens a read-only preview from the checkout. For a link such as
   `docs/development.md#repository-layout`, Studio opens `docs/development.md` and highlights the
-  heading when it finds a match. Close the preview to leave the project unchanged.
+  heading when it finds a match. Hover over the highlight or focus it with Tab to see the line
+  number, link target and referring document and section. Escape dismisses the tooltip.
+  Select **×** to leave the project unchanged.
 - **Import into project** copies the previewed file to the same relative path in Studio.
   You can edit the copy immediately. The checkout stays unchanged. All links to that path now use the copy.
   If the original changes before import, reopen the preview to review the latest contents.

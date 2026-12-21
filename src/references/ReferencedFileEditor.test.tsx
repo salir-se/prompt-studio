@@ -37,6 +37,13 @@ it('shows the linked heading in a read-only checkout preview and only imports on
   expect(preview.textContent).toBe(text);
   expect(preview.querySelector('mark')?.nextSibling?.textContent).toBe('\nKeep drafts.');
   expect(screen.queryByRole('button', { name: 'Save file' })).toBeNull();
+  const back = screen.getByRole('button', { name: 'Back to graph' });
+  expect(back).toHaveAttribute('title', 'Back to graph');
+  expect(back).toHaveTextContent(/^$/);
+  expect(back.closest('header')).toHaveTextContent('Source checkout · Read-only');
+  expect(screen.queryByRole('button', { name: 'Close file' })).toBeNull();
+  fireEvent.click(back);
+  expect(editor.close).toHaveBeenCalledOnce();
   // Then Ctrl+S is inert and importing requires the explicit action
   fireEvent.keyDown(preview, { key: 's', ctrlKey: true });
   expect(editor.save).not.toHaveBeenCalled();
@@ -45,8 +52,11 @@ it('shows the linked heading in a read-only checkout preview and only imports on
   expect(editor.importSource).toHaveBeenCalledOnce();
   rerender(<ReferencedFileEditor editor={{ ...editor, saving: true }} />);
   expect(screen.getByRole('button', { name: 'Importing…' })).toBeDisabled();
-  expect(screen.getByRole('button', { name: 'Close file' })).toBeDisabled();
+  expect(back).toBeDisabled();
   rerender(<ReferencedFileEditor editor={{ ...editor, source: undefined }} />);
   expect(screen.getByRole('textbox', { name: 'Referenced file contents' })).toHaveFocus();
   expect(screen.getByRole('button', { name: 'Save file' })).toBeVisible();
+  const close = screen.getByRole('button', { name: 'Back to graph' });
+  expect(close).toBeEnabled();
+  expect(close.closest('header')).toHaveTextContent('Referenced project file');
 });
