@@ -6,6 +6,13 @@ As a developer, I want to turn the preview into an editable project so I can wor
 
 ## Acceptance examples
 
+- **Given** a prompt with an eligible `@path` import and a Markdown link to a tracked guide,
+  **when** I import the project, **then** Graph opens an editable copy of the import and lets me
+  preview the guide at the linked heading without changing the project.
+- **Given** a guide preview, **when** I import the file, edit it and reload, **then** I see my
+  changes in Studio and the original guide stays unchanged.
+- **Given** a graph of linked files, **when** I choose Radial and inspect a node, **then** the root
+  starts at the upper left and opening the inspector preserves my zoom.
 - **Given** a preview with a root prompt and a skill, **when** I import it, **then** the new project has
   a different identity and retains the skill as a conditional branch.
 - **Given** a preview that excludes local instructions, **when** a client adds `CLAUDE.local.md` to the
@@ -26,3 +33,4 @@ As a developer, I want to turn the preview into an editable project so I can wor
 
 - [tests/e2e/startup-control.spec.ts](../../tests/e2e/startup-control.spec.ts)
 - [tests/e2e/claude-startup.spec.ts](../../tests/e2e/claude-startup.spec.ts)
+- [tests/e2e/graph-drag.spec.ts](../../tests/e2e/graph-drag.spec.ts)

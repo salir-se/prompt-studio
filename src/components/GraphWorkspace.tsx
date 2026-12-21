@@ -43,11 +43,11 @@ export function GraphWorkspace({
   }
   return (
     <div className="relative flex h-full min-h-0 min-w-0">
-      <div className="studio-graph-area relative min-w-0 flex-1" inert={narrow && detailsOpen}>
+      <div className="studio-graph-area @container relative min-w-0 flex-1" inert={narrow && detailsOpen}>
         {canvas.model.nodes.length > 0 && (
           <p className="studio-graph-help pointer-events-none absolute top-3 left-3 z-10 max-w-[calc(100%-1.5rem)] rounded-md border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
-            Drag a node header to arrange. Select to inspect.{' '}
-            <span className="hidden md:inline">Arrow keys move a selected node.</span>
+            <span className="hidden @min-[460px]:inline">Drag a node header to arrange. </span>Select to inspect.{' '}
+            <span className="hidden @min-[680px]:inline">Arrow keys move a selected node.</span>
           </p>
         )}
         <PromptGraphCanvas {...canvas} />

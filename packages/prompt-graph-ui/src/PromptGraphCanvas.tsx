@@ -38,7 +38,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
  */
 import type { OpenSectionVerification, SectionVerificationCoverage } from './VerificationCoverage';
 import {
-  ArrangeIcon,
   ChevronsDownIcon,
   ChevronsUpIcon,
   CONTROLS_THEME_STYLE,
@@ -54,15 +53,19 @@ import { LabelledEdge } from './LabelledEdge';
 import { closestFacingHandles } from './facing-handles';
 import { layoutGraph, referenceLabelCenter } from './layout';
 import { groupTools, TOOL_GROUP_ID } from './group-tools';
+import { groupFiles } from './group-files';
 import { selectionPath } from './selection-path';
 import { useCanvasLayout } from './use-canvas-layout';
-import { type GraphSession, useGraphSession } from './use-graph-session';
+import { radialLayout } from './radial-layout';
+import { GraphLayoutControl } from './graph-layout-control';
+import { type GraphLayout, type GraphSession, useGraphSession } from './use-graph-session';
 import { writeSession } from './session-store';
 
 const EDGE_TYPES = { labelled: LabelledEdge };
 
 export interface PromptGraphCanvasProps {
   model: PromptGraphModel;
+  fileResolutions?: ReadonlyMap<string, { state: string; path?: string }>;
   /** A stable tab, project and document key, supplied only for a visible graph. */
   graphSessionKey?: string;
   selectedNodeId?: string;
@@ -148,6 +151,7 @@ function Canvas(props: PromptGraphCanvasProps & { initial: GraphSession }) {
     initial,
     graphSessionKey,
     model: sourceModel,
+    fileResolutions,
     selectedNodeId: sourceSelection,
     onSelectNode,
     onInspectTool,
@@ -161,10 +165,21 @@ function Canvas(props: PromptGraphCanvasProps & { initial: GraphSession }) {
     onRemoveSection,
     onMoveSection,
   } = props;
+  const [mode, setMode] = useState<GraphLayout>(initial.layout ?? 'columns');
+  const radial = mode === 'radial';
   const [toolsGrouped, setToolsGrouped] = useState(initial.toolsGrouped ?? false);
-  const model = useMemo(() => (toolsGrouped ? groupTools(sourceModel) : sourceModel), [toolsGrouped, sourceModel]);
-  const showingGroup = model !== sourceModel;
-  const selectedNodeId = showingGroup && sourceSelection?.startsWith('tool:') ? TOOL_GROUP_ID : sourceSelection;
+  const [expandedFileGroups, setExpandedFileGroups] = useState(initial.expandedFileGroups);
+  const toolModel = useMemo(() => (toolsGrouped ? groupTools(sourceModel) : sourceModel), [toolsGrouped, sourceModel]);
+  const { model, groups, groupByMember } = useMemo(
+    () => groupFiles(toolModel, expandedFileGroups, fileResolutions),
+    [toolModel, expandedFileGroups, fileResolutions],
+  );
+  const showingTools = toolModel !== sourceModel;
+  const selectedNodeId =
+    showingTools && sourceSelection?.startsWith('tool:')
+      ? TOOL_GROUP_ID
+      : sourceSelection && (groupByMember.get(sourceSelection) ?? sourceSelection);
+  const compactReferences = expandedFileGroups !== undefined && sourceModel.nodes.some((node) => node.kind === 'file');
   const controlledSelection = Object.hasOwn(props, 'selectedNodeId');
   // Ancestor-path highlight (left-to-right selection readout): `selectionPath` (pure, no React/xyflow
   // — see its own module doc) walks `selectedNodeId`'s ancestry back to the root(s) it descends from.
@@ -174,19 +189,49 @@ function Canvas(props: PromptGraphCanvasProps & { initial: GraphSession }) {
   // own contract), which both memos already treat as "no highlight at all" — the same as before this
   // feature existed.
   const container = useRef<HTMLDivElement>(null);
+  const layoutTrigger = useRef<HTMLButtonElement>(null);
   const flow = useRef<ReactFlowInstance<PromptFlowNode> | null>(null);
+  const fitGraph = useCallback(() => {
+    const instance = flow.current;
+    const canvas = container.current;
+    if (!instance || !canvas) return;
+    if (!radial) {
+      void instance.fitView(FIT_VIEW_OPTIONS);
+      return;
+    }
+    const bounds = instance.getNodesBounds(instance.getNodes());
+    if (!bounds.width || !bounds.height || !canvas.clientWidth || !canvas.clientHeight) return;
+    // Reserve the left control rail and the top row for hints.
+    const left = 52;
+    const top = 64;
+    const zoom = Math.max(
+      CANVAS_MIN_ZOOM,
+      Math.min(
+        CANVAS_MAX_ZOOM,
+        (canvas.clientWidth - left - 24) / bounds.width,
+        (canvas.clientHeight - top - 28) / bounds.height,
+      ),
+    );
+    void instance.setViewport({ x: left - bounds.x * zoom, y: top - bounds.y * zoom, zoom });
+  }, [radial]);
   // Refit only when switching projections. Preserve a restored or manually adjusted viewport.
-  const previouslyGrouped = useRef(showingGroup);
+  const projection = `${showingTools}:${compactReferences}:${groups.size}`;
+  const previousProjection = useRef(projection);
   useEffect(() => {
-    if (previouslyGrouped.current === showingGroup) return;
-    previouslyGrouped.current = showingGroup;
-    void flow.current?.fitView(FIT_VIEW_OPTIONS);
-  }, [showingGroup]);
+    if (previousProjection.current === projection) return;
+    previousProjection.current = projection;
+    const frame = requestAnimationFrame(fitGraph);
+    return () => cancelAnimationFrame(frame);
+  }, [projection, fitGraph]);
   const [edgeLabelWidths, setEdgeLabelWidths] = useState<ReadonlyMap<string, number>>(new Map());
   const onLabelWidth = useCallback((id: string, width: number) => {
     setEdgeLabelWidths((previous) => (previous.get(id) === width ? previous : new Map(previous).set(id, width)));
   }, []);
-  const viewport = useRef<Viewport | undefined>(initial.viewport);
+  const viewports = useRef<Record<GraphLayout, Viewport | undefined>>({
+    columns: initial.viewport,
+    radial: initial.radial?.viewport,
+  });
+  const viewport = viewports.current[mode];
   const [arranging, setArranging] = useState(false);
   const [resizedNodes, setResizedNodes] = useState(initial.resized);
   const nodeMeasurements = useMemo(
@@ -198,20 +243,30 @@ function Canvas(props: PromptGraphCanvasProps & { initial: GraphSession }) {
   );
   const hasNodes = model.nodes.length > 0;
   useEffect(() => {
-    if (!hasNodes || !container.current) return;
-    // A host inspector can shrink the canvas after its initial fit.
-    let restored = !!initial.viewport;
+    const canvas = container.current;
+    if (!hasNodes || !canvas) return;
+    // Opening the inspector narrows the canvas. Keep the user's scale and pan
+    // only as far as necessary to reveal a selection clipped by the new edge.
+    let width = canvas.clientWidth;
     const resize = new ResizeObserver(() => {
-      // The first observation reports mount dimensions, before any user resize.
-      if (restored) {
-        restored = false;
-        return;
-      }
-      void flow.current?.fitView(FIT_VIEW_OPTIONS);
+      const previousWidth = width;
+      width = canvas.clientWidth;
+      const instance = flow.current;
+      if (!instance || !width || width >= previousWidth) return;
+      const selected = canvas.querySelector('.react-flow__node.selected');
+      if (!selected) return;
+      const bounds = selected.getBoundingClientRect();
+      const frame = canvas.getBoundingClientRect();
+      if (bounds.right <= frame.right || bounds.left >= frame.left + previousWidth) return;
+      const margin = 12;
+      const shift = Math.min(bounds.right - frame.right + margin, bounds.left - frame.left - margin);
+      if (shift <= 0) return;
+      const current = instance.getViewport();
+      void instance.setViewport({ ...current, x: current.x - shift });
     });
-    resize.observe(container.current);
+    resize.observe(canvas);
     return () => resize.disconnect();
-  }, [hasNodes, initial.viewport]);
+  }, [hasNodes]);
   const selectionHighlight = useMemo(() => selectionPath(model, selectedNodeId), [model, selectedNodeId]);
 
   // Collapse changes automatic spacing and the bounds used by native edge handles.
@@ -228,12 +283,14 @@ function Canvas(props: PromptGraphCanvasProps & { initial: GraphSession }) {
 
   const handleCollapseAll = useCallback(() => {
     setToolsGrouped(true);
+    setExpandedFileGroups(new Set());
     const sectionNodeIds = model.nodes.filter((node) => node.kind === 'section').map((node) => node.id);
     setCollapsedByNodeId(new Map(sectionNodeIds.map((nodeId) => [nodeId, true])));
   }, [model]);
 
   const handleExpandAll = useCallback(() => {
     setToolsGrouped(false);
+    setExpandedFileGroups(undefined);
     setCollapsedByNodeId(new Map());
   }, []);
 
@@ -251,26 +308,45 @@ function Canvas(props: PromptGraphCanvasProps & { initial: GraphSession }) {
   }, [collapsedByNodeId]);
 
   const automaticPositions = useMemo(
-    () => layoutGraph(model, collapsedNodeIds, { ...nodeMeasurements, edgeLabelWidths }),
-    [model, collapsedNodeIds, nodeMeasurements, edgeLabelWidths],
+    () =>
+      radial
+        ? radialLayout(model, collapsedNodeIds, nodeMeasurements)
+        : layoutGraph(model, collapsedNodeIds, { ...nodeMeasurements, edgeLabelWidths, compactReferences }),
+    [radial, model, collapsedNodeIds, nodeMeasurements, edgeLabelWidths, compactReferences],
   );
-  // Hidden tools still own their manual positions.
-  const layout = useCanvasLayout(sourceModel, automaticPositions, initial.positions);
+  // Hidden tools and files still own their manual positions.
+  const layout = useCanvasLayout(sourceModel, automaticPositions, initial, mode);
   // Programmatic zoom updates the visible transform before React can commit a
   // second render. Enqueue the snapshot from the gesture itself for immediate reloads.
   const saveGraph = useCallback(() => {
     if (!graphSessionKey || arranging || !container.current?.clientWidth) return;
     void writeSession(graphSessionKey, {
-      viewport: viewport.current,
-      positions: layout.manualPositions,
+      viewport: viewports.current.columns,
+      positions: layout.columns,
+      ...(radial && { layout: mode }),
+      ...((radial || viewports.current.radial || layout.radial.size) && {
+        radial: { positions: layout.radial, viewport: viewports.current.radial },
+      }),
       resized: resizedNodes,
       collapsed: collapsedByNodeId,
       ...(toolsGrouped && { toolsGrouped }),
+      ...(expandedFileGroups && { expandedFileGroups }),
     } satisfies GraphSession);
-  }, [graphSessionKey, arranging, layout.manualPositions, resizedNodes, collapsedByNodeId, toolsGrouped]);
+  }, [
+    graphSessionKey,
+    arranging,
+    layout.columns,
+    layout.radial,
+    mode,
+    radial,
+    resizedNodes,
+    collapsedByNodeId,
+    toolsGrouped,
+    expandedFileGroups,
+  ]);
   useEffect(saveGraph, [saveGraph]);
   const positions = layout.positions;
-  const labelX = referenceLabelCenter(model, automaticPositions, nodeMeasurements.nodeWidths);
+  const labelX = radial ? undefined : referenceLabelCenter(model, automaticPositions, nodeMeasurements.nodeWidths);
 
   const sectionAnchorById = useMemo(() => {
     const ids = model.nodes.filter((node) => node.kind === 'section').map((node) => node.id);
@@ -315,14 +391,19 @@ function Canvas(props: PromptGraphCanvasProps & { initial: GraphSession }) {
           onOpenVerification,
           openCommentsBySection,
         );
-        if (node.id === TOOL_GROUP_ID)
+        if (radial && node.kind === 'root') return { ...flowNode, draggable: false };
+        const group = groups.get(node.id);
+        if (group && flowNode.type === 'label') flowNode.data.fileGroup = group;
+        if (node.id === TOOL_GROUP_ID || group)
           return {
             ...flowNode,
             draggable: false,
             selectable: false,
             focusable: true,
             ariaRole: 'button' as const,
-            ariaLabel: node.label,
+            ariaLabel: group
+              ? [`Expand ${node.label}`, group.state, ...group.paths].filter(Boolean).join(', ')
+              : node.label,
             className: 'cursor-pointer',
           };
         const resized = resizedNodes.get(node.id);
@@ -337,6 +418,8 @@ function Canvas(props: PromptGraphCanvasProps & { initial: GraphSession }) {
       }),
     [
       model,
+      radial,
+      groups,
       positions,
       selectedNodeId,
       selectionHighlight,
@@ -370,14 +453,34 @@ function Canvas(props: PromptGraphCanvasProps & { initial: GraphSession }) {
         return {
           ...toFlowEdge(edge, selectionHighlight.edgeIds.has(edge.id), hasSelection),
           ...(source && target ? closestFacingHandles(source, target) : {}),
-          data: { labelX: layout.moved ? undefined : labelX, compact: layout.moved, onLabelWidth, nodeBounds },
+          data: {
+            labelX: layout.moved ? undefined : labelX,
+            compact: radial || layout.moved,
+            curved: radial,
+            onLabelWidth: radial ? undefined : onLabelWidth,
+            nodeBounds,
+          },
         };
       }),
-    [model, selectionHighlight, hasSelection, labelX, onLabelWidth, nodeBounds, boundsById, layout.moved],
+    [model, selectionHighlight, hasSelection, labelX, onLabelWidth, nodeBounds, boundsById, layout.moved, radial],
   );
+
+  function expandFiles(id: string, focus = false) {
+    const group = groups.get(id);
+    if (!group) return;
+    setExpandedFileGroups((previous) => new Set(previous).add(id));
+    if (focus) {
+      const target =
+        sourceSelection && group.memberIds.includes(sourceSelection) ? sourceSelection : group.memberIds[0];
+      requestAnimationFrame(() =>
+        container.current?.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(target)}"]`)?.focus(),
+      );
+    }
+  }
 
   const handleNodeClick: NodeMouseHandler<PromptFlowNode> = (_event, node) => {
     if (node.id === TOOL_GROUP_ID) return setToolsGrouped(false);
+    if (groups.has(node.id)) return expandFiles(node.id);
     if (node.type === 'label' && node.data.kind === 'tool' && onInspectTool) return onInspectTool(node.id);
     onSelectNode?.(node.id);
     if (node.type === 'label' && node.data.kind === 'file') onEditNode?.(node.id);
@@ -393,6 +496,7 @@ function Canvas(props: PromptGraphCanvasProps & { initial: GraphSession }) {
   // wrapper the node event bubbles through), making every toggle also lurch the viewport a zoom
   // step.
   const handleNodeDoubleClick: NodeMouseHandler<PromptFlowNode> = (_event, node) => {
+    if (groups.has(node.id)) return;
     if (node.type === 'section') {
       handleToggleCollapse(node.id);
     } else if (node.type === 'label' && (node.data.kind === 'root' || node.data.kind === 'file')) {
@@ -419,25 +523,27 @@ function Canvas(props: PromptGraphCanvasProps & { initial: GraphSession }) {
       onKeyDownCapture={(event) => {
         if (!(event.target instanceof Element) || !event.target.matches('.react-flow__node')) return;
         const id = event.target.getAttribute('data-id');
-        if (event.key !== 'Enter' && !(id === TOOL_GROUP_ID && event.key === ' ')) return;
+        if (event.key !== 'Enter' && !(event.key === ' ' && id && (id === TOOL_GROUP_ID || groups.has(id)))) return;
         const node = model.nodes.find((node) => node.id === id);
         if (!node) return;
         event.preventDefault();
         event.stopPropagation();
         if (id === TOOL_GROUP_ID) return setToolsGrouped(false);
+        if (groups.has(node.id)) return expandFiles(node.id, true);
         if (node.kind === 'tool' && onInspectTool) return onInspectTool(node.id);
         onSelectNode?.(node.id);
         if (node.kind === 'file') onEditNode?.(node.id);
       }}
-      className="h-full w-full"
+      className="relative h-full w-full"
       data-testid="prompt-graph-canvas"
       style={CONTROLS_THEME_STYLE}
     >
-      <ReactFlowProvider>
+      <ReactFlowProvider key={mode}>
         <ReactFlow
           onViewportChange={({ zoom }) => container.current?.toggleAttribute('data-zoomed-out', zoom < 1)}
           onInit={(instance) => {
             flow.current = instance;
+            if (radial && !viewport) fitGraph();
             container.current?.toggleAttribute('data-zoomed-out', instance.getZoom() < 1);
           }}
           nodes={nodes}
@@ -478,15 +584,11 @@ function Canvas(props: PromptGraphCanvasProps & { initial: GraphSession }) {
           elementsSelectable
           minZoom={CANVAS_MIN_ZOOM}
           maxZoom={CANVAS_MAX_ZOOM}
-          defaultViewport={initial.viewport}
-          onMove={
-            graphSessionKey
-              ? (event, next) => {
-                  viewport.current = next;
-                  if (!event) saveGraph();
-                }
-              : undefined
-          }
+          defaultViewport={viewport}
+          onMove={(event, next) => {
+            viewports.current[mode] = next;
+            if (!event) saveGraph();
+          }}
           onMoveEnd={
             graphSessionKey
               ? (event) => {
@@ -495,19 +597,33 @@ function Canvas(props: PromptGraphCanvasProps & { initial: GraphSession }) {
                 }
               : undefined
           }
-          fitView={!initial.viewport}
+          fitView={!radial && !viewport}
           fitViewOptions={FIT_VIEW_OPTIONS}
         >
           <Background />
-          <Controls showInteractive={false}>
-            <ControlButton
-              onClick={layout.arrange}
-              disabled={!layout.moved}
-              title="Auto arrange graph"
-              aria-label="Auto arrange graph"
-            >
-              <ArrangeIcon />
-            </ControlButton>
+          <Controls showInteractive={false} showFitView={!radial}>
+            {radial && (
+              <ControlButton
+                className="react-flow__controls-fitview"
+                onClick={fitGraph}
+                title="Fit view"
+                aria-label="Fit view"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <path d="M3 9V3H9 M15 3H21V9 M21 15V21H15 M9 21H3V15" />
+                </svg>
+              </ControlButton>
+            )}
+            <GraphLayoutControl
+              triggerRef={layoutTrigger}
+              mode={mode}
+              moved={layout.moved}
+              onArrange={layout.arrange}
+              onChange={(next) => {
+                viewports.current[mode] = flow.current?.getViewport() ?? viewports.current[mode];
+                setMode(next);
+              }}
+            />
             <ControlButton onClick={handleCollapseAll} title="Collapse all sections" aria-label="Collapse all sections">
               <ChevronsUpIcon />
             </ControlButton>

@@ -23,6 +23,32 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 describe('durable workspace drafts', () => {
+  it('imports the previewed source into the active revision without remounting the graph', async () => {
+    // Given a previewed file and a queued edit
+    document.head.insertAdjacentHTML('beforeend', '<meta name="studio-workspace" content="true">');
+    vi.mocked(studioJson).mockResolvedValue(initial);
+    const hook = renderHook(() => useWorkspaceProject());
+    await waitFor(() => expect(hook.result.current.loading).toBe(false));
+    const preview = { id: 'claude', path: 'docs/guide.md', expectedHash: 'abc' };
+    vi.mocked(projectCommand)
+      .mockResolvedValueOnce({ ...initial, revision: 1 })
+      .mockResolvedValueOnce({ ...initial, revision: 2, files: [preview.path] });
+    // When importing immediately after an edit
+    await act(async () => {
+      await Promise.all([hook.result.current.draft({ documents: [] }), hook.result.current.importReference(preview)]);
+    });
+    // Then the copy is saved against the new revision, without losing the open graph
+    expect(projectCommand).toHaveBeenLastCalledWith('import-reference', { ...preview, projectId: 'one', revision: 1 });
+    expect(hook.result.current.project?.files).toEqual([preview.path]);
+    expect(hook.result.current.exportRecovery()).toEqual(expect.objectContaining({ revision: 2, patches: [] }));
+    expect(hook.result.current.generation).toBe(0);
+    vi.mocked(projectCommand).mockRejectedValueOnce(new Error('Source changed'));
+    await act(async () => {
+      await expect(hook.result.current.importReference(preview)).rejects.toThrow('Source changed');
+    });
+    expect(hook.result.current.project?.revision).toBe(2);
+    expect(hook.result.current.busy).toBe(false);
+  });
   it('fences project export with the editor identity and revision', async () => {
     document.head.insertAdjacentHTML('beforeend', '<meta name="studio-workspace" content="true">');
     vi.mocked(studioJson).mockResolvedValue(initial);
@@ -384,4 +410,21 @@ it('retries a failed edit without remounting an active repair workspace when req
   expect(hook.result.current.project?.revision).toBe(1);
   expect(hook.result.current.exportRecovery().patches).toHaveLength(0);
   expect(hook.result.current.generation).toBe(0);
+});
+
+it('checks existing local Claude projects for automatic imports on reload before accepting drafts', async () => {
+  document.head.insertAdjacentHTML('beforeend', '<meta name="studio-workspace" content="true">');
+  const saved = {
+    ...initial,
+    projectRoot: '/checkout',
+    refresh: { startup: true, history: [] },
+    documents: [{ id: 'claude', title: 'Claude', path: 'prompts/claude.md', text: '[Guide](@docs/a.md)' }],
+  };
+  vi.mocked(studioJson).mockResolvedValue(saved);
+  vi.mocked(projectCommand).mockResolvedValueOnce({ ...saved, revision: 1, files: ['docs/a.md'] });
+  const hook = renderHook(() => useWorkspaceProject());
+  await waitFor(() => expect(hook.result.current.loading).toBe(false));
+  expect(projectCommand).toHaveBeenCalledWith('import-dependencies', { projectId: 'one', revision: 0 });
+  expect(hook.result.current.project?.files).toContain('docs/a.md');
+  expect(hook.result.current.exportRecovery().revision).toBe(1);
 });

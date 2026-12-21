@@ -12,8 +12,11 @@ const editor = {
   error: undefined,
   saved: false,
   active: true,
+  source: undefined,
   change: fn(),
   open: fn(async () => undefined),
+  openSource: fn(async () => undefined),
+  importSource: fn(async () => undefined),
   save: fn(async () => undefined),
   discard: fn(),
   close: fn(),
@@ -33,6 +36,16 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const Editing: Story = {};
+export const SourcePreview: Story = {
+  args: {
+    editor: {
+      ...editor,
+      dirty: false,
+      draft: editor.file.text,
+      source: { id: 'summary', projectId: 'example', path: editor.file.path, fragment: 'evidence' },
+    },
+  },
+};
 export const Saving: Story = { args: { editor: { ...editor, saving: true } } };
 export const Saved: Story = { args: { editor: { ...editor, dirty: false, saved: true } } };
 export const Loading: Story = { args: { editor: { ...editor, file: undefined, dirty: false, loading: true } } };

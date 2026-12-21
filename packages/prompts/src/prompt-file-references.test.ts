@@ -100,3 +100,36 @@ it('#2525: deduplicates unscoped paths without discovering masked examples', () 
   expect(graph.nodes.filter((node) => node.kind === 'file').map((node) => node.id)).toEqual(['file:shared.md']);
   expect(graph.edges.filter((edge) => edge.kind === 'references')).toHaveLength(1);
 });
+
+it('treats a Markdown destination starting with @ as an explicit load of the same file', () => {
+  // Given both spellings of a dependency and ordinary Markdown links
+  const text =
+    '# Setup\n[Vocabulary](docs/ps-vocabulary.md)\n[PS vocabulary, feature names](@docs/ps-vocabulary.md)\n[Guide](@docs/guide.md#start "Details")\n[Email](mailto:a@example.com) [Web](@https://example.com)';
+  // When the graph is projected
+  const graph = toGraphModel(parsePromptTree({ key: 'task', text, toolNames: [] }));
+  // Then each file has one canonical path and an explicit load edge
+  expect(graph.nodes.filter((node) => node.kind === 'file').map((node) => node.data)).toEqual([
+    { kind: 'file', path: 'docs/ps-vocabulary.md', loadBeforeBody: true },
+    { kind: 'file', path: 'docs/guide.md#start', loadBeforeBody: true },
+  ]);
+  expect(graph.edges.filter((edge) => edge.kind === 'references').map((edge) => edge.label)).toEqual([
+    'Load before prompt',
+    'Load before prompt',
+  ]);
+  expect(graph.nodes[0]?.data).toMatchObject({ tree: { text } });
+});
+
+it('applies the @ marker only at the beginning of a Markdown destination', () => {
+  // Given ordinary paths with literal @ characters and destinations without a local file
+  const text = '[Scope](./@scope/readme.md) [Person](docs/a@b.md) [Self](@#heading) [Empty](@) [Web](@//example.com)';
+  // When extracting references, then preserve ordinary paths and skip non-file links
+  expect(extractPromptFileReferences(text)).toEqual([
+    { path: './@scope/readme.md', loadBeforeBody: false },
+    { path: 'docs/a@b.md', loadBeforeBody: false },
+  ]);
+});
+
+it('matches escaped spaces in @ loads and skips inline code and comments', () => {
+  const text = 'Read @Design\\ Docs/guide.md and `see @skip.md` <!-- [Example](@skip.md) -->';
+  expect(extractPromptFileReferences(text)).toEqual([{ path: 'Design Docs/guide.md', loadBeforeBody: true }]);
+});

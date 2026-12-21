@@ -9,6 +9,8 @@ checkout.
 
 - Import the ordered startup documents and eligible on-demand files as separate prompts or skills with
   original source paths.
+- Follow eligible explicit `@path` imports at startup and when applying edits. Resolve ordinary links
+  from the original document location and allow read-only inspection before copying a file.
 - Preserve the startup order and record conditional branches. Exclude local-only instructions, including
   `CLAUDE.local.md`.
 - Create a distinct project and keep the original available. Importing must leave the source checkout
@@ -34,4 +36,6 @@ The import does not capture host configuration.
 ## Implementation
 
 - [server/import-startup.ts](../../server/import-startup.ts)
+- [server/source-references.ts](../../server/source-references.ts)
+- [server/import-dependencies.ts](../../server/import-dependencies.ts)
 - [src/prompt-repo/claude-startup.ts](../../src/prompt-repo/claude-startup.ts)

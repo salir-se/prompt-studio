@@ -60,7 +60,22 @@ submits a form, starts a paid run or grants access to the project.
    If a link becomes unavailable, rediscover the original tool or use **Change MCP source** to choose a new match.
    **Browse MCP tools** opens a discovered schema for review. If the name is taken, Studio suggests a free name
    such as `list_targets_2`. Review or edit it before saving. The existing project tool stays unchanged.
-   In **Graph**, **Collapse all sections** groups two or more referenced tools into one node with a count. Click the group or press Enter on it to reveal the tools while keeping sections collapsed. **Expand all sections** restores both sections and tools.
+   In **Graph**, a small corner triangle marks toolbar buttons with more options. Hover over
+   **Graph layout** below **Fit view** in the lower-left toolbar, or click, tap or press Enter.
+   Choose **Columns** or **Radial** from the options that open to the right.
+   Columns reads left to right. Radial places the document at the upper left and fans sections out
+   clockwise in Markdown order. Files, variables and tools share the outer arc. Use **Fit view** to
+   bring the root back into the corner after panning. Studio remembers zoom and manual positions
+   separately for each layout in this tab. **Auto arrange** in the same menu resets manual positions in the current layout.
+
+   Selecting a node or closing its details keeps your zoom level. If the details panel
+   narrows the graph and would hide the node, Studio shifts it into view.
+
+   **Collapse all sections** groups two or more referenced tools into one node with a count.
+   It also groups file links when the same sections reference them in the same way and their file statuses match.
+   For example, two links to headings in the same file appear as **1 file · 2 links**.
+   Hover over a group to see its paths. Click it or press Enter or Space to reveal just that group.
+   **Expand all sections** restores every section, file and tool. Collapsing one section leaves file links alone.
 
    Click a tool or focus it and press Enter. The right panel shows its project definition, matching MCP servers, input schemas and the sections that reference it. Inspecting a tool makes no tool calls.
    In **App settings → MCP servers**, register an HTTP(S) endpoint and discover its tools. **Run → Tool responses**
@@ -96,7 +111,8 @@ preview it. Previewing keeps the files read-only and leaves your saved Context g
 Choose **Import as project** to create and open a separate local project for the selected
 launch folder. Studio copies the listed Markdown into editable prompts and skills, records
 their original paths under **Files on disk** and opens the saved **Context graph**. Select
-a step or branch to edit its copy in Write. The numbered steps preserve startup order.
+a step or branch to edit its copy in Write. Studio commits these copies to a new in-memory Git repository
+and saves it locally. The numbered steps preserve startup order.
 Skills, agents and conditional instructions appear as branches with their triggers. If only
 on-demand files are available, Studio opens the first document without inventing a startup step.
 
@@ -105,6 +121,9 @@ can [review later changes from Git and disk](#review-external-prompt-changes). Y
 available under recent projects. Local-only files, `CLAUDE.local.md`, host settings and
 unrelated repository files are excluded. Relative references in the Markdown keep their
 original spelling. Studio does not rewrite them to point to the imported copies.
+For example, importing `CLAUDE.md` creates `prompts/claude.md`. Studio includes eligible
+`@path` imports automatically. An ordinary link such as `[Guide](docs/development.md)`
+stays available for preview without copying the guide.
 
 If Studio blocks an import with **HTTP 403** because the browser address is not allowed,
 open the address printed by the Studio server. If you use port forwarding, the server
@@ -430,10 +449,34 @@ expires. It is never included in project files, browser storage, recovery snapsh
 
 ## Files and recovery
 
-Graph resolves Markdown links against files in the open Studio project. A file can exist in the source
-checkout and still appear as **Missing** in an imported copy. Check that the project contains the linked
-file at the expected relative path. For a link such as `docs/development.md#repository-layout`, Studio
-looks up `docs/development.md`. **Found** confirms the file exists, without checking the heading.
+Graph checks the Studio project first. For a local Claude Code import, it also checks the original
+Git checkout. It uses the original document location for relative links, even when Studio moved the
+document during import.
+
+- **Found** opens the editable project file.
+- **Source** opens a read-only preview from the checkout. For a link such as
+  `docs/development.md#repository-layout`, Studio opens `docs/development.md` and highlights the
+  heading when it finds a match. Close the preview to leave the project unchanged.
+- **Import into project** copies the previewed file to the same relative path in Studio.
+  You can edit the copy immediately. The checkout stays unchanged. All links to that path now use the copy.
+  If the original changes before import, reopen the preview to review the latest contents.
+- **Ambiguous** lets you choose between matching paths. **Source unavailable** lets you retry the lookup.
+- **Missing** means Studio found no eligible match. Check the path and whether Git tracks the file.
+
+Source previews require a direct local connection. Studio checks links in the saved document and reads
+the current checkout contents of files tracked at HEAD. Supported text files must be at most 1 MiB.
+Studio skips symbolic links, private configuration, untracked files and paths outside the checkout.
+
+In Claude Code projects, Studio treats `[Vocabulary](@docs/ps-vocabulary.md)` like
+`@docs/ps-vocabulary.md`. Graph marks the link **Load before prompt**. Studio resolves it
+relative to the original file, follows up to four levels of imports and skips code examples.
+Markdown included in the startup sequence opens as an editable prompt. Other eligible
+dependencies keep their original paths in the project.
+
+When you apply edits or reopen a linked local project, Studio copies missing eligible
+`@` dependencies into the project draft. **Save** records the copies in project history.
+Studio preserves existing copies and leaves the original checkout and link text unchanged.
+Removing an `@` link leaves its project copy in place.
 
 Explorer shows the filename below each document title. Search by title, filename, or path.
 In **Write → Markdown**, open **…** beside Notes for **Files on disk**, **Workflow steps**

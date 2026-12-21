@@ -540,7 +540,7 @@ function Editor({
     designSection: designSectionId,
     verification: verificationWorkspace.target,
     edit: selection.editingNodeId,
-    file: referenceEditor.file?.path,
+    file: referenceEditor.source ? undefined : referenceEditor.file?.path,
     explorer: explorer.drawer ? (explorer.open ? 'open' : undefined) : explorer.open ? undefined : 'closed',
     dialog: startupView
       ? 'startup'
@@ -827,6 +827,7 @@ function Editor({
             <div className={doc && view === 'graph' ? 'min-h-0 flex-1 overflow-hidden' : 'hidden'}>
               <ProjectGraphWorkspace
                 key={view}
+                visible={view === 'graph'}
                 graphSessionKey={view === 'graph' ? documentSessionKey : undefined}
                 inspectorHidden={activePanel !== null}
                 onCloseInspector={() => selection.selectNode(undefined)}

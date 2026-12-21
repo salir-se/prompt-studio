@@ -16,6 +16,8 @@ import {
 } from '../src/prompt-repo/project-files';
 import { workspaceFiles } from '../src/prompt-repo/workspace-document';
 import { checkout, directLocalRequest, canUseLocalPaths, localSourcePaths, setSourceRoot } from './source-paths';
+import { importReference, sourceFile, sourceReferences } from './source-references';
+import { importDependencies } from './import-dependencies';
 import { importStartup } from './import-startup';
 import { claudeStartup } from './claude-startup';
 import { refreshBody, refreshProject } from './project-refresh';
@@ -46,6 +48,13 @@ const saveBody = type({
   'mutationId?': type('string').narrow((value) => /^[A-Za-z0-9_-]{1,128}$/.test(value)),
 });
 const startupBody = type({ '+': 'reject', ...identity, folder: 'string', paths: 'string[]' });
+const referenceBody = type({
+  '+': 'reject',
+  ...identity,
+  id: 'string > 0',
+  path: 'string > 0',
+  expectedHash: 'string > 0',
+});
 const restoreBody = type({ '+': 'reject', ...identity, path: 'string', commit: 'string' });
 const publishBody = type({
   '+': 'reject',
@@ -154,6 +163,14 @@ export function createPromptRepoHandler(options: {
         ...(canUseLocalPaths(repo, req, options.bindHost) && { projectRoot: repo.sourcePath }),
       };
     }
+    function allowSource(repo: MemoryRepository) {
+      if (canUseLocalPaths(repo, req, options.bindHost) && repo.startupSource) return true;
+      sendJson(res, 403, {
+        ok: false,
+        error: 'Source references require a local Claude Code import and a direct connection.',
+      });
+      return false;
+    }
     const run = async () => {
       try {
         ready ??= initialize();
@@ -176,12 +193,32 @@ export function createPromptRepoHandler(options: {
             });
             return;
           }
-          if (['/export', '/history', '/file', '/source-paths', '/claude-startup'].includes(operation)) {
+          if (
+            [
+              '/export',
+              '/history',
+              '/file',
+              '/source-paths',
+              '/claude-startup',
+              '/source-references',
+              '/source-file',
+            ].includes(operation)
+          ) {
             const projectId = url.searchParams.get('projectId');
             const revision = url.searchParams.get('revision');
             if (!projectId || revision === null || !/^\d+$/.test(revision) || !Number.isSafeInteger(Number(revision)))
               throw new Error('Supply the project and saved revision.');
             const requested = checkIdentity({ projectId, revision: Number(revision) }, true);
+            if (operation === '/source-references' || operation === '/source-file') {
+              if (!allowSource(requested)) return;
+              const id = url.searchParams.get('id');
+              const result =
+                operation === '/source-references'
+                  ? await sourceReferences(requested, id)
+                  : await sourceFile(requested, id, url.searchParams.get('path') ?? '');
+              sendJson(res, 200, { ok: true, ...result });
+              return;
+            }
             if (operation === '/claude-startup') {
               const preview = await claudeStartup(
                 requested,
@@ -221,6 +258,31 @@ export function createPromptRepoHandler(options: {
           return;
         }
         const raw = await readJson(req);
+        if (operation === '/import-dependencies') {
+          const body = type({ '+': 'reject', projectId: 'string', revision: 'number.integer >= 0' })(raw);
+          if (body instanceof type.errors) throw new Error('Choose a project and revision.');
+          const active = checkIdentity(body, true);
+          if (!allowSource(active)) return;
+          const repo = active.copy();
+          if (await importDependencies(repo)) {
+            repo.revision++;
+            await store.adopt(repo);
+          }
+          sendJson(res, 200, await describe());
+          return;
+        }
+        if (operation === '/import-reference') {
+          const body = referenceBody(raw);
+          if (body instanceof type.errors) throw new Error('Choose a referenced file and preview it before importing.');
+          const active = checkIdentity(body, true);
+          if (!allowSource(active)) return;
+          const repo = active.copy();
+          await importReference(repo, body);
+          await importDependencies(repo, { edited: [body.path] });
+          await store.adopt(repo);
+          sendJson(res, 200, await describe());
+          return;
+        }
         if (operation === '/import-startup') {
           const body = startupBody(raw);
           if (body instanceof type.errors) throw new Error('Choose a startup sequence to import.');
@@ -246,6 +308,7 @@ export function createPromptRepoHandler(options: {
           const report = await refreshProject(repo, body, options.workspaceDir);
           if (report) sendJson(res, 200, { ok: true, report });
           else {
+            if (body.action === 'apply') await importDependencies(repo);
             await store.adopt(repo);
             sendJson(res, 200, await describe());
           }
@@ -338,6 +401,8 @@ export function createPromptRepoHandler(options: {
           if (body.files) await editProjectFiles(repo, body.files);
           if (body.documents !== undefined || body.definitions !== undefined)
             await repo.patch(body.documents ?? [], body.definitions);
+          if (repo.startupSource && canUseLocalPaths(repo, req, options.bindHost))
+            await importDependencies(repo, { edited: body.files?.map((file) => file.path) });
           const commit = operation === '/save' ? await repo.commit(body.message ?? 'Save prompts') : undefined;
           if (body.documents === undefined && body.definitions === undefined) {
             repo.revision++;

@@ -46,6 +46,26 @@ function recoveryBackupsFor(projectId: string, ownedKey: string): RecoveryBackup
     });
 }
 
+// Only reconcile a saved local project before accepting new edits. An automatic
+// revision change must never invalidate a pending browser recovery.
+async function withDependencies(project: WorkspaceProject, backups: RecoveryBackup[]) {
+  if (
+    !project.refresh?.startup ||
+    !project.projectRoot ||
+    backups.length ||
+    !project.documents.some((doc) => doc.text.includes('@'))
+  )
+    return project;
+  try {
+    return await projectCommand('import-dependencies', { projectId: project.projectId, revision: project.revision });
+  } catch {
+    // The checkout may have moved or another tab may have completed the import.
+    const current = await studioJson<WorkspaceProject>('/__studio/prompt-repo');
+    if (current.projectId !== project.projectId) throw new Error('The active project changed. Reload to continue.');
+    return current;
+  }
+}
+
 /** Serial durable drafts, with project-scoped recovery until the server acknowledges them. */
 export function useWorkspaceProject() {
   const enabled = typeof document !== 'undefined' && !!document.querySelector('meta[name="studio-workspace"]');
@@ -85,13 +105,16 @@ export function useWorkspaceProject() {
     const request = ++loadGeneration.current;
     setLoading(true);
     try {
-      const next = await studioJson<WorkspaceProject | { open: false }>('/__studio/prompt-repo');
+      let next = await studioJson<WorkspaceProject | { open: false }>('/__studio/prompt-repo');
       if (request !== loadGeneration.current) return;
       if (next.open) {
+        const backups = recoveryBackupsFor(next.projectId, ownedKey(next.projectId));
+        next = await withDependencies(next, backups);
+        if (request !== loadGeneration.current) return;
         accept(next);
         recovery.current = { revision: next.revision, patches: [] };
         blocked.current = false;
-        setRecoveryBackups(recoveryBackupsFor(next.projectId, ownedKey(next.projectId)));
+        setRecoveryBackups(backups);
         setError(null);
       }
     } catch (cause) {
@@ -252,11 +275,13 @@ export function useWorkspaceProject() {
     onActivated?: (project: WorkspaceProject) => void,
   ): Promise<void> {
     await exclusive(async () => {
-      const next = await projectCommand(command === 'preview-startup' ? 'open' : command, input);
+      let next = await projectCommand(command === 'preview-startup' ? 'open' : command, input);
+      const backups = recoveryBackupsFor(next.projectId, ownedKey(next.projectId));
+      if (command === 'resume') next = await withDependencies(next, backups);
       accept(next);
       recovery.current = { revision: next.revision, patches: [] };
       blocked.current = false;
-      setRecoveryBackups(recoveryBackupsFor(next.projectId, ownedKey(next.projectId)));
+      setRecoveryBackups(backups);
       if (onActivated) {
         remount();
         onActivated(next);
@@ -327,6 +352,16 @@ export function useWorkspaceProject() {
       return { projectId, revision: next.revision, history: next.refresh?.history };
     });
   }
+  async function importReference(input: { id: string; path: string; expectedHash: string }): Promise<void> {
+    await exclusive(async () => {
+      if (!current.current || current.current.projectId !== project?.projectId)
+        throw new Error('Reopen the original project and preview the file again.');
+      const { projectId, revision } = current.current;
+      const next = await projectCommand('import-reference', { ...input, projectId, revision });
+      accept(next);
+      recovery.current.revision = next.revision;
+    });
+  }
   async function restore(path: string, commit: string): Promise<void> {
     await exclusive(async () => {
       if (!current.current) throw new Error('Open a project first.');
@@ -377,6 +412,7 @@ export function useWorkspaceProject() {
     keepSavedVersion,
     reopenOriginalProject,
     refresh,
+    importReference,
     switchProject,
     save,
     restore,
@@ -386,6 +422,7 @@ export function useWorkspaceProject() {
   };
 }
 type Controller = ReturnType<typeof useWorkspaceProject>;
-type OptionalFeatures = 'initialEntry' | 'refresh' | 'recoveryBackups' | 'recoverBackup' | 'removeRecoveryBackup';
+type OptionalFeatures =
+  'initialEntry' | 'refresh' | 'importReference' | 'recoveryBackups' | 'recoverBackup' | 'removeRecoveryBackup';
 export type WorkspaceProjectController = Omit<Controller, OptionalFeatures> &
   Partial<Pick<Controller, OptionalFeatures>>;

@@ -153,3 +153,126 @@ test('Claude project startup is automatic even without a prompts directory', asy
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('preview a linked source file and import an editable copy from Graph', async ({ page, agent }) => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'studio-source-reference-'));
+  try {
+    // Given a startup instruction that links to a guide outside the imported project
+    const guide = path.join(dir, 'docs/guide.md');
+    const original = '# Setup\n\nOriginal instructions.\n';
+    await mkdir(path.dirname(guide));
+    await writeFile(guide, original);
+    await writeFile(path.join(dir, 'CLAUDE.md'), '# Instructions\n\nSee [Setup](docs/guide.md#setup).\n');
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: dir });
+    git('init', '-q');
+    git('add', '.');
+    git('-c', 'user.name=Tester', '-c', 'user.email=test@example.com', 'commit', '-qm', 'Initial guide');
+    await agent.call('open_local_project', { path: dir });
+    await page.getByRole('button', { name: 'View startup sequence' }).click();
+    await page.getByRole('button', { name: 'Import as project' }).click();
+    const graph = page.getByRole('dialog', { name: 'Context graph' });
+    await graph.getByRole('button', { name: /prompts\/claude\.md/ }).click();
+    await expect(page.getByRole('textbox', { name: 'Prompt markdown' })).toHaveValue(/docs\/guide\.md#setup/);
+    await page.keyboard.press('Alt+2');
+    const node = page.locator('.react-flow__node[data-id="file:docs/guide.md#setup"]');
+    await expect(node).toContainText('Source: docs/guide.md#setup');
+    const project = () =>
+      page.evaluate(async () => {
+        const token = document.querySelector('meta[name="studio-token"]')?.getAttribute('content') ?? '';
+        const response = await fetch('/__studio/prompt-repo', { headers: { 'x-studio-token': token } });
+        if (!response.ok) throw new Error(`Project readback failed (${response.status}).`);
+        const { projectId, revision, files } = await response.json();
+        return { projectId, revision, files };
+      });
+    const before = await project();
+    expect(before.files).not.toContain('docs/guide.md');
+
+    // When the user previews the guide, Studio leaves the project unchanged
+    await node.click();
+    const contents = page.getByRole('textbox', { name: 'Referenced file contents' });
+    const preview = page.getByRole('region', { name: 'Source file contents' });
+    await expect(preview).toHaveText(original);
+    await expect(preview.locator('mark')).toHaveText('# Setup');
+    await expect(contents).toHaveCount(0);
+    expect(await project()).toEqual(before);
+
+    // Then only the explicitly imported copy can be edited and survives a reload
+    await page.getByRole('button', { name: 'Import into project' }).click();
+    await expect(contents).toBeEditable();
+    await expect(contents).toHaveValue(original);
+    expect((await project()).files).toContain('docs/guide.md');
+    await contents.fill('# Setup\n\nStudio edits.\n');
+    await page.getByRole('button', { name: 'Save file', exact: true }).click();
+    await expect(page.getByRole('region', { name: 'Referenced file editor' })).toContainText('Saved on this computer');
+    await page.getByRole('button', { name: 'Close file' }).click();
+    await expect(contents).toHaveCount(0);
+    await page.reload();
+    await expect(node).toContainText('Found: docs/guide.md#setup');
+    await node.click();
+    await expect(contents).toBeEditable();
+    await expect(contents).toHaveValue(/Studio edits\./);
+    expect(await readFile(guide, 'utf8')).toBe(original);
+    expect(git('status', '--porcelain').toString()).toBe('');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('automatically import @ references at startup and when applying edits to CLAUDE.md', async ({ page, agent }) => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'studio-auto-reference-'));
+  try {
+    // Given one explicit Markdown import and one ordinary link in the same section
+    const text = '# Project\n\n[PS vocabulary, feature names](@docs/ps-vocabulary.md)\n\n[Guide](docs/guide.md)\n';
+    await mkdir(path.join(dir, 'docs'));
+    await writeFile(path.join(dir, 'CLAUDE.md'), text);
+    await writeFile(path.join(dir, 'docs/ps-vocabulary.md'), 'Project vocabulary');
+    await writeFile(path.join(dir, 'docs/guide.md'), 'Reference only');
+    await writeFile(path.join(dir, 'docs/check.md'), 'Check the output');
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: dir });
+    git('init', '-q');
+    git('add', '.');
+    git('-c', 'user.name=Tester', '-c', 'user.email=test@example.com', 'commit', '-qm', 'Project instructions');
+    await agent.call('open_local_project', { path: dir });
+    await page.getByRole('button', { name: 'View startup sequence' }).click();
+    const startup = page.getByRole('region', { name: 'Startup instructions' });
+    await expect(startup).toContainText('docs/ps-vocabulary.md');
+    await expect(startup).not.toContainText('docs/guide.md');
+
+    // When importing startup, Graph opens the vocabulary's editable prompt directly
+    await page.getByRole('button', { name: 'Import as project' }).click();
+    const graph = page.getByRole('dialog', { name: 'Context graph' });
+    await graph.getByRole('button', { name: /prompts\/claude\.md/ }).click();
+    const editor = page.getByRole('textbox', { name: 'Prompt markdown' });
+    await expect(editor).toHaveValue(text);
+    await page.keyboard.press('Alt+2');
+    const file = (name: string) => page.locator(`.react-flow__node[data-id="file:docs/${name}.md"]`);
+    await expect(file('guide')).toContainText('Source: docs/guide.md');
+    await expect(file('ps-vocabulary')).toContainText('Found: docs/ps-vocabulary.md');
+    await file('ps-vocabulary').click();
+    const contents = page.getByRole('textbox', { name: 'Referenced file contents' });
+    await expect(page.getByRole('heading', { name: 'prompts/ps-vocabulary.md' })).toBeVisible();
+    await expect(contents).toBeEditable();
+    await expect(contents).toHaveValue('Project vocabulary');
+    await page.getByRole('button', { name: 'Close file' }).click();
+    await expect(contents).toHaveCount(0);
+
+    // Then applying a new @ reference imports only that file, without altering the checkout
+    await page.keyboard.press('Alt+1');
+    await editor.fill(text + '\n@docs/check.md\n');
+    const apply = page.getByRole('button', { name: 'Apply changes' });
+    await apply.click();
+    await expect(apply).toBeDisabled();
+    await page.keyboard.press('Alt+2');
+    await expect(file('check')).toContainText('Found: docs/check.md');
+    await page.reload();
+    await expect(file('guide')).toContainText('Source: docs/guide.md');
+    await expect(file('check')).toContainText('Found: docs/check.md');
+    await file('check').click();
+    await expect(page.getByRole('heading', { name: 'docs/check.md' })).toBeVisible();
+    await expect(contents).toBeEditable();
+    await expect(contents).toHaveValue('Check the output');
+    expect(git('status', '--porcelain').toString()).toBe('');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

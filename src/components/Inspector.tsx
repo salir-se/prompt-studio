@@ -144,8 +144,9 @@ export function Inspector({
         {node.data.kind === 'tool' && <ToolDetails name={node.data.name} projectTools={projectTools} />}
         {node.data.kind === 'file' && (
           <p className="text-xs text-muted-foreground">
-            {node.data.loadBeforeBody ? 'Load before prompt body (@ reference).' : 'Referenced file.'} Loading is
-            performed by the host running this prompt.
+            {node.data.loadBeforeBody
+              ? 'Load before prompt (@). Studio automatically copies eligible files into Claude Code projects.'
+              : 'Referenced file. Loading is performed by the host running this prompt.'}
           </p>
         )}
         <div className="flex flex-col gap-1">

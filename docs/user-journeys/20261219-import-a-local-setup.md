@@ -27,6 +27,7 @@ User questions and friction are hypotheses.
 | Check what will transfer | An expected file is absent. | [Inspect the launch folder](20261219-inspect-a-launch-folder.md) and check exclusions. | Repeat the preview or stop if the essential file is local only. |
 | Check what will transfer | Studio rejects the browser address during import. | Check the root and launch folder. Open the trusted Studio address or share the error details with the operator. | Reopen the preview and retry the import. |
 | Open the imported skill | The source path differs from the original. | Leave the skill untouched and check the chosen checkout. | Return to Identify the source. |
+| Open the imported skill | A linked guide is still in the checkout. | Open the Source node in Graph. Choose **Import into project** to edit a copy. | Verify the copy. |
 
 ## Measurement
 
@@ -41,6 +42,7 @@ User questions and friction are hypotheses.
 
 | Observation or hypothesis | Source and date | Improvement or research question | Owner and next step |
 | --- | --- | --- | --- |
+| Automated check — Previewing a link left the project revision unchanged. An edit to the imported guide survived reload and the checkout stayed clean. | [Chromium source preview and import](../../tests/e2e/claude-startup.spec.ts) · 2026-12-21 | Can a developer distinguish Source from Found before opening a file? | Change author · Check during the next walkthrough. |
 | Automated check — After switching away and resuming the imported project, the edited skill was readable and its source file was unchanged. | [Chromium with CLI and MCP](../../tests/e2e/startup-control.spec.ts) · 2026-12-20 | Can a participant verify this outcome unaided? | Change author · Record the walkthrough separately. |
 | A developer could preview CLAUDE.md but received only “Forbidden” on import through a forwarded port. | [Issue #117](https://github.com/salir-se/prompt-studio/issues/117) · 2026-12-20 | Can the developer identify the source folder and recover without losing their place? | Change author · Verify the next import through the configured browser address. |
 | Hypothesis — A developer may expect every previewed file to transfer. | Untested · 2026-12-19 | Would showing excluded paths before import help predict the saved project? | Change author · Ask developers to list editable files before importing and compare their predictions with the saved copy. Decision date open. |

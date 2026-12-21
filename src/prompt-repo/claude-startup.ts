@@ -1,5 +1,6 @@
 export interface StartupFile {
   path: string;
+  importDepth?: number;
   reason: string;
   local?: boolean;
   metadata?: boolean;

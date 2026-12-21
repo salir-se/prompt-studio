@@ -1,6 +1,6 @@
 import { lstat, readFile, readdir } from 'node:fs/promises';
-import { posix } from 'node:path';
-import { fromMarkdown } from 'mdast-util-from-markdown';
+import { claudeImports, MAX_IMPORT_DEPTH } from './claude-imports';
+import { allowedReference } from './source-references';
 import { parseDocument } from 'yaml';
 import { checkout, verifiedFile } from './source-paths';
 import type { MemoryRepository } from '../src/prompt-repo/memory-repository';
@@ -15,17 +15,6 @@ const instruction = /^(?:(.*)\/)?(?:\.claude\/)?(?:CLAUDE(?:\.local)?|AGENTS)\.m
 const rule = /^(?:(.*)\/)?\.claude\/rules\/.+\.md$/;
 const agent = /^(.*\/)?\.claude\/agents\/.+\.md$/;
 const skill = /^(?:(.*)\/)?\.claude\/(?:skills\/[^/]+\/SKILL|commands\/.+)\.md$/;
-
-function imports(text: string) {
-  const paths: string[] = [];
-  function visit(node: ReturnType<typeof fromMarkdown> | ReturnType<typeof fromMarkdown>['children'][number]) {
-    if (node.type === 'text') {
-      for (const match of node.value.matchAll(/(?:^|\s)@([^\s<>]+?\.md)(?=$|[\s,;:!?.)])/gi)) paths.push(match[1]);
-    } else if ('children' in node) node.children.forEach(visit);
-  }
-  visit(fromMarkdown(text.replace(/<!--[\s\S]*?-->/g, '')));
-  return paths;
-}
 
 // Local instructions stay outside the Git working copy, project exports and recovery snapshots.
 // Only inspect known instruction names and rule directories. Never let a Markdown import authorize a disk read.
@@ -122,14 +111,16 @@ export async function claudeStartup(
   async function include(path: string, reason: string, depth = 0) {
     if (seen.has(path)) return;
     seen.add(path);
-    result.startup.push(item(path, reason));
+    // Keep unavailable instructions visible, but never offer an unreadable dependency for import.
+    if (!depth) result.startup.push(item(path, reason));
     try {
       const text = await read(path);
-      for (const target of imports(text)) {
-        const resolved = posix.join(posix.dirname(path), target);
-        if (target.startsWith('/') || target.startsWith('~') || !isContextMarkdown(resolved) || !all.has(resolved)) {
+      if (depth) result.startup.push({ ...item(path, reason), importDepth: depth });
+      for (const resolved of claudeImports(text, path)) {
+        if (resolved && !/\.md$/i.test(resolved)) continue;
+        if (!resolved || !allowedReference(resolved) || !isContextMarkdown(resolved) || !indexed.has(resolved)) {
           warnings.add(path + ' has a missing or external Markdown import.');
-        } else if (depth >= 4) warnings.add(path + ' exceeds four import levels.');
+        } else if (depth >= MAX_IMPORT_DEPTH) warnings.add(path + ' exceeds four import levels.');
         else await include(resolved, 'Imported by ' + path, depth + 1);
       }
     } catch {

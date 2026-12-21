@@ -4,7 +4,7 @@ import type { BlockChange } from './refresh-blocks';
 export interface StartupBaseline {
   folder: string;
   commit: string;
-  files: { source: string; path: string; text: string | null }[];
+  files: { source: string; path: string; importDepth?: number; text: string | null }[];
 }
 
 export interface RefreshDecision {

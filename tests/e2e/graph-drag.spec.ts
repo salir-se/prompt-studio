@@ -139,7 +139,8 @@ test('#2536: all label kinds can move without opening files or changing source, 
     await expect(page.getByRole('region', { name: 'Referenced file editor' })).not.toBeVisible();
     await expect.poll(() => minimumLabelGap(page)).toBeGreaterThanOrEqual(15.5);
   }
-  // Compare defaults while the viewport still matches the baseline; opening Inspector refits the camera.
+  // Compare default positions before moving a dependency across its parent.
+  await page.getByRole('button', { name: 'Graph layout', exact: true }).hover();
   await page.getByRole('button', { name: 'Auto arrange graph', exact: true }).click();
   for (const [index, node] of nodes.entries()) await expect.poll(() => position(node)).toEqual(initial[index]);
   // Reversing a dependency must not put its label over either endpoint or another node.
@@ -319,4 +320,115 @@ test('the Prompt Studio skill groups all 45 tools on collapse and restores the g
   await expect(group).toHaveCount(0);
   await expect(tools).toHaveCount(45);
   await expect(page.locator('[data-testid="fragment-node"][data-collapsed="true"]')).toHaveCount(0);
+});
+
+test('radial layout keeps nodes clear, survives reload and restores the original columns', async ({ page }) => {
+  // Given the default layout, measure the nodes in graph space independently of pan and zoom.
+  await page.keyboard.press('Alt+2');
+  const layout = page.getByRole('button', { name: 'Graph layout', exact: true });
+  const options = page.getByRole('dialog', { name: 'Graph layout' });
+  const canvas = page.getByTestId('prompt-graph-canvas');
+  const boxes = () =>
+    canvas.evaluate((element) =>
+      [...element.querySelectorAll<HTMLElement>('.react-flow__node')].map((node) => {
+        const { e: x, f: y } = new DOMMatrix(node.style.transform);
+        return { id: node.dataset.id!, x, y, width: node.offsetWidth, height: node.offsetHeight };
+      }),
+    );
+  await expect(layout).toHaveAttribute('aria-expanded', 'false');
+  await layout.hover();
+  await expect(options).toBeVisible();
+  const trigger = (await layout.boundingBox())!;
+  expect((await options.boundingBox())!.x).toBeGreaterThanOrEqual(trigger.x + trigger.width);
+  await expect(options.getByRole('button', { name: 'Columns', pressed: true })).toBeVisible();
+  await expect(options.getByRole('button', { name: 'Auto arrange graph' })).toBeDisabled();
+  await page.mouse.move(10, 10);
+  await expect(options).toBeHidden();
+  await expect.poll(() => minimumLabelGap(page)).toBeGreaterThanOrEqual(15.5);
+  const columns = await boxes();
+
+  // When the user switches to radial, the root occupies the upper left and no pair overlaps.
+  await layout.hover();
+  await options.getByRole('button', { name: 'Radial' }).click();
+  await expect(options).toBeHidden();
+  await expect.poll(boxes).not.toEqual(columns);
+  const radial = await boxes();
+  expect(radial.map((node) => node.id).sort()).toEqual(columns.map((node) => node.id).sort());
+  expect(radial.find((node) => node.id.startsWith('root:'))).toMatchObject({
+    x: Math.min(...radial.map((node) => node.x)),
+    y: Math.min(...radial.map((node) => node.y)),
+  });
+  for (const [index, a] of radial.entries()) {
+    for (const b of radial.slice(index + 1)) {
+      const separate = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+      expect(separate, `${a.id} overlaps ${b.id}`).toBe(true);
+    }
+  }
+
+  // Then reload restores radial, and switching back restores every original position.
+  await page.reload();
+  await expect.poll(boxes).toEqual(radial);
+  await layout.focus();
+  await page.keyboard.press('Enter');
+  await expect(options.getByRole('button', { name: 'Radial', pressed: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(options).toBeHidden();
+  await expect(layout).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(options.getByRole('button', { name: 'Columns' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect.poll(boxes).toEqual(columns);
+  await expect(layout).toBeFocused();
+  expect((await savedPrompt(page)).text).toBe(source);
+});
+
+test('inspecting a node preserves the chosen graph zoom and position', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.keyboard.press('Alt+2');
+  const canvas = page.getByTestId('prompt-graph-canvas');
+  const mission = canvas.locator('.react-flow__node[data-id="section:mission"]');
+  const viewport = canvas.locator('.react-flow__viewport');
+  const transform = () => viewport.evaluate((el) => el.style.transform);
+  const settle = () =>
+    page.evaluate(
+      () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+    );
+  await expect(mission).toBeInViewport();
+  await settle();
+  const fitted = await transform();
+  await canvas.locator('.react-flow__controls-zoomin').click();
+  await expect.poll(transform).not.toEqual(fitted);
+  const zoomed = await transform();
+  const width = await canvas.evaluate((el) => el.clientWidth);
+  await mission.click({ position: { x: 12, y: 12 } });
+  const inspector = page.getByTestId('prompt-studio-inspector');
+  await expect(inspector).toBeVisible();
+  await expect.poll(() => canvas.evaluate((el) => el.clientWidth)).toBeLessThan(width);
+  await settle();
+  expect(await transform()).toEqual(zoomed);
+  await inspector.getByRole('button', { name: 'Back to graph' }).click();
+  await expect(inspector).toBeHidden();
+  await settle();
+  expect(await transform()).toEqual(zoomed);
+  await canvas.locator('.react-flow__controls-fitview').click();
+  await expect.poll(transform).not.toEqual(zoomed);
+  await settle();
+
+  // A right-column node needs room for its inspector. Only horizontal pan should change.
+  const variable = canvas.locator('.react-flow__node[data-id="variable:document"]');
+  const view = () =>
+    viewport.evaluate((el) => {
+      const transform = new DOMMatrix(getComputedStyle(el).transform);
+      return { zoom: transform.a, y: transform.f };
+    });
+  const before = await view();
+  const edge = () => variable.evaluate((el) => el.getBoundingClientRect().right);
+  const originalRight = await edge();
+  await variable.click();
+  await expect(inspector).toBeVisible();
+  const boundary = await inspector.evaluate((el) => el.getBoundingClientRect().left);
+  expect(originalRight).toBeGreaterThan(boundary);
+  await expect.poll(edge).toBeLessThanOrEqual(boundary);
+  expect(await view()).toEqual(before);
+  await expect(variable).toBeInViewport({ ratio: 0.99 });
 });

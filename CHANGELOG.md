@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- [Inspect files linked from Claude Code instructions](docs/user-guide.md#files-and-recovery) in the original checkout and import editable copies on demand. Studio automatically copies eligible `@path` imports.
+- Switch between Columns and Radial in the Graph toolbar. Collapse all sections to group related file links and expand individual groups to inspect them.
 - Focus the Context graph on one sequence. Inspect incoming triggers, learn how Studio suggests a plan and see where it saves changes. ([#84](https://github.com/salir-se/prompt-studio/pull/84), [#86](https://github.com/salir-se/prompt-studio/pull/86), [#88](https://github.com/salir-se/prompt-studio/pull/88))
 - Return to the selected sequence with browser Back or open the Context graph from a direct link. ([#89](https://github.com/salir-se/prompt-studio/pull/89))
 - [Preview Claude Code startup](docs/user-guide.md#preview-claude-code-startup) for a launch folder and import the selected setup as a separate editable project. The original checkout stays intact. ([#90](https://github.com/salir-se/prompt-studio/pull/90), [#93](https://github.com/salir-se/prompt-studio/pull/93))
@@ -18,6 +20,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Keep the chosen zoom when inspecting graph nodes and resolve links with headings relative to the original document after import.
 - Show the local project root and explain blocked [Claude Code startup imports](docs/user-guide.md#preview-claude-code-startup) with recovery steps and copyable error details.
 - Discover agents in the selected launch folder and its ancestors, exclude sibling agents and preserve delegated branches on import. ([#98](https://github.com/salir-se/prompt-studio/pull/98))
 - Keep soft-wrapped acronyms in their Markdown section and resolve adjacent label sections separately in paragraph coverage.

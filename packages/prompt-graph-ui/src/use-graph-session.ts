@@ -4,9 +4,16 @@ import { useEffect, useMemo, useState } from 'react';
 import type { LayoutPosition } from './layout';
 import { readSession } from './session-store';
 
+export type GraphLayout = 'columns' | 'radial';
+
 export interface GraphSession {
+  layout?: GraphLayout;
+  // Keep the original positions and viewport fields for existing column sessions.
+  radial?: { positions: Map<string, LayoutPosition>; viewport?: Viewport };
   viewport?: Viewport;
   toolsGrouped?: boolean;
+  /** Present only after Collapse all. Each entry is a group the user reopened. */
+  expandedFileGroups?: Set<string>;
   positions: Map<string, LayoutPosition>;
   resized: Map<string, { width: number; height: number }>;
   collapsed: Map<string, boolean>;
@@ -22,16 +29,22 @@ function restore(session: GraphSession | undefined, model: PromptGraphModel): Gr
   const live = <T>(entries: Map<string, T>, valid: (value: T) => boolean) =>
     new Map(entries instanceof Map ? [...entries].filter(([id, value]) => ids.has(id) && valid(value)) : []);
   const point = (p: LayoutPosition) => Number.isFinite(p?.x) && Number.isFinite(p?.y);
-  const viewport = session.viewport;
+  const viewport = (value?: Viewport) =>
+    value && point(value) && Number.isFinite(value.zoom) && value.zoom > 0 ? value : undefined;
   return {
+    layout: session.layout === 'radial' ? 'radial' : 'columns',
+    radial: session.radial
+      ? { positions: live(session.radial.positions, point), viewport: viewport(session.radial.viewport) }
+      : undefined,
     toolsGrouped: session.toolsGrouped === true,
+    expandedFileGroups: session.expandedFileGroups instanceof Set ? session.expandedFileGroups : undefined,
     positions: live(session.positions, point),
     resized: live(
       session.resized,
       (size) => Number.isFinite(size?.width) && Number.isFinite(size?.height) && size.width > 0 && size.height > 0,
     ),
     collapsed: live(session.collapsed, (collapsed) => collapsed === true),
-    viewport: viewport && point(viewport) && Number.isFinite(viewport.zoom) && viewport.zoom > 0 ? viewport : undefined,
+    viewport: viewport(session.viewport),
   };
 }
 

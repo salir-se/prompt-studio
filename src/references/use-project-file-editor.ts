@@ -9,6 +9,7 @@ import { studioJson } from '../prompt-repo/prompt-repo-client';
 import { promptDesignPath, readWorkspacePrompt, workspaceFileForDesign } from '../prompt-repo/workspace-document';
 
 type OpenFile = { path: string; text: string; hash: string };
+type SourcePreview = { id: string; path: string; fragment?: string; projectId: string };
 export function useProjectFileEditor(
   workspace: WorkspaceProjectController,
   boot: HistoryBoot,
@@ -16,6 +17,7 @@ export function useProjectFileEditor(
   onClose: () => void,
 ) {
   const [file, setFile] = useState<OpenFile>();
+  const [source, setSource] = useState<SourcePreview>();
   const [draft, setDraft] = useState('');
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -24,22 +26,22 @@ export function useProjectFileEditor(
   const request = useRef(0);
   const opener = useRef<HTMLElement | null>(null);
   const projectDocument = workspace.project?.documents.find((candidate) => candidate.path === file?.path);
-  const native = file ? readWorkspacePrompt(file.text, projectDocument?.designText) : null;
+  const native = file && !source ? readWorkspacePrompt(file.text, projectDocument?.designText) : null;
   const baseline = native?.text ?? file?.text ?? '';
-  const dirty = !!file && draft !== baseline;
+  const dirty = !!file && !source && draft !== baseline;
   const recoveryKey = useCallback(
     (path: string) => `prompt-studio-file:${workspace.project?.projectId}:${path}`,
     [workspace.project?.projectId],
   );
   useEffect(() => {
-    if (!file) return;
+    if (!file || source) return;
     try {
       if (dirty) sessionStorage.setItem(recoveryKey(file.path), JSON.stringify({ hash: file.hash, text: draft }));
       else sessionStorage.removeItem(recoveryKey(file.path));
     } catch {
       setError('Browser recovery storage is unavailable. Keep this tab open and save or copy your draft.');
     }
-  }, [file, draft, dirty, recoveryKey]);
+  }, [file, source, draft, dirty, recoveryKey]);
   useEffect(
     () => () => {
       request.current++;
@@ -54,16 +56,17 @@ export function useProjectFileEditor(
     }
   }
   function discard() {
-    if (file) clearRecovery(file.path);
+    if (file && !source) clearRecovery(file.path);
     request.current++;
     setFile(undefined);
+    setSource(undefined);
     setError(undefined);
     setLoading(false);
   }
   function canLeave() {
     return !saving && (!dirty || window.confirm('Discard unsaved changes to the referenced file?'));
   }
-  async function open(path: string, returnFocus?: HTMLElement | null) {
+  async function load(path: string, returnFocus?: HTMLElement | null, preview?: SourcePreview) {
     if (!workspace.project || !canLeave()) return;
     if (file && dirty) clearRecovery(file.path);
     opener.current = returnFocus ?? (document.activeElement as HTMLElement);
@@ -71,45 +74,72 @@ export function useProjectFileEditor(
     setLoading(true);
     setError(undefined);
     setFile(undefined);
+    setSource(preview);
     setSaved(false);
     const query = new URLSearchParams({
       projectId: workspace.project.projectId,
       revision: String(workspace.project.revision),
+      ...(preview && { id: preview.id }),
       path,
     });
     try {
-      const next = await studioJson<OpenFile>(`/__studio/prompt-repo/file?${query}`);
+      const next = await studioJson<OpenFile>(`/__studio/prompt-repo/${preview ? 'source-file' : 'file'}?${query}`);
       if (generation !== request.current) return;
-      let savedDraft: string | null = null;
-      try {
-        savedDraft = sessionStorage.getItem(recoveryKey(path));
-      } catch {
-        setError('Browser recovery storage is unavailable. Keep this tab open until you save your edits.');
-      }
-      let recovered: { hash: string; text: string } | undefined;
-      try {
-        const value = savedDraft ? JSON.parse(savedDraft) : null;
-        if (typeof value?.hash === 'string' && typeof value.text === 'string') recovered = value;
-      } catch {
-        /* A malformed cache must not prevent opening the saved file. */
-      }
-      if (recovered?.text === (readWorkspacePrompt(next.text)?.text ?? next.text)) recovered = undefined;
-      setFile(recovered ? { ...next, hash: recovered.hash } : next);
-      setDraft(recovered?.text ?? readWorkspacePrompt(next.text)?.text ?? next.text);
-      if (recovered)
-        setError(
-          recovered.hash === next.hash
-            ? 'Recovered unsaved file edits. Review and save when ready.'
-            : 'Recovered edits belong to an older file. Copy your draft, close the file, and reopen the saved version before merging.',
-        );
+      if (preview) {
+        setFile(next);
+        setDraft(next.text);
+      } else editProjectCopy(next);
     } catch (cause) {
       if (generation === request.current) setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
       if (generation === request.current) setLoading(false);
     }
   }
+  function editProjectCopy(next: OpenFile) {
+    const { path } = next;
+    let savedDraft: string | null = null;
+    try {
+      savedDraft = sessionStorage.getItem(recoveryKey(path));
+    } catch {
+      setError('Browser recovery storage is unavailable. Keep this tab open until you save your edits.');
+    }
+    let recovered: { hash: string; text: string } | undefined;
+    try {
+      const value = savedDraft ? JSON.parse(savedDraft) : null;
+      if (typeof value?.hash === 'string' && typeof value.text === 'string') recovered = value;
+    } catch {
+      /* A malformed cache must not prevent opening the saved file. */
+    }
+    const text = readWorkspacePrompt(next.text)?.text ?? next.text;
+    if (recovered?.text === text) recovered = undefined;
+    setSource(undefined);
+    setFile(recovered ? { ...next, hash: recovered.hash } : next);
+    setDraft(recovered?.text ?? text);
+    if (recovered)
+      setError(
+        recovered.hash === next.hash
+          ? 'Recovered unsaved file edits. Review and save when ready.'
+          : 'Recovered edits belong to an older file. Copy your draft, close the file, and reopen the saved version before merging.',
+      );
+  }
+  async function importSource() {
+    if (!source || !file || saving) return;
+    const generation = request.current;
+    setSaving(true);
+    setError(undefined);
+    try {
+      if (source.projectId !== workspace.project?.projectId || !workspace.importReference)
+        throw new Error('Reopen the original project to import this file.');
+      await workspace.importReference({ id: source.id, path: file.path, expectedHash: file.hash });
+      if (generation === request.current) editProjectCopy(file);
+    } catch (cause) {
+      if (generation === request.current) setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setSaving(false);
+    }
+  }
   async function save() {
-    if (!file || saving || !dirty) return;
+    if (!file || source || saving || !dirty) return;
     const generation = request.current;
     setSaving(true);
     setError(undefined);
@@ -168,6 +198,7 @@ export function useProjectFileEditor(
   }
   return {
     file,
+    source,
     draft,
     dirty,
     loading,
@@ -176,10 +207,16 @@ export function useProjectFileEditor(
     saved,
     active: !!file || loading || !!error,
     change(text: string) {
+      if (source) return;
       setDraft(text);
       setSaved(false);
     },
-    open,
+    open: (path: string, returnFocus?: HTMLElement | null) => load(path, returnFocus),
+    async openSource(id: string, path: string, returnFocus?: HTMLElement | null, fragment?: string) {
+      if (workspace.project)
+        await load(path, returnFocus, { id, path, fragment, projectId: workspace.project.projectId });
+    },
+    importSource,
     save,
     discard,
     close() {

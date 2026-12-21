@@ -19,6 +19,7 @@ function setup(draft = vi.fn(async (): Promise<void> => {})) {
   const workspace = {
     project: { projectId: 'project', revision: 1, documents: [{ id: 'rules', ...file }] },
     draft,
+    importReference: vi.fn(async () => {}),
   } as unknown as WorkspaceProjectController;
   const boot = { history: null, refreshAuthoredRoots: vi.fn(async () => []) } as unknown as HistoryBoot;
   const editor = { selectedRootId: 'rules', loadDocument: vi.fn() } as unknown as DocumentEditor;
@@ -27,6 +28,7 @@ function setup(draft = vi.fn(async (): Promise<void> => {})) {
     ...renderHook(() => useProjectFileEditor(workspace, boot, editor, onClose)),
     onClose,
     draft,
+    workspace,
     boot,
     editor,
   };
@@ -37,6 +39,105 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   sessionStorage.clear();
+});
+
+it('keeps project recovery separate while previewing or closing a source file', async () => {
+  // Given a project draft at the same path
+  const { result, draft, onClose } = setup();
+  const key = 'prompt-studio-file:project:docs/rules.md';
+  const backup = JSON.stringify({ hash: file.hash, text: 'My edits' });
+  sessionStorage.setItem(key, backup);
+  // When previewing the original and attempting to edit or save
+  await act(() => result.current.openSource('claude', file.path, null, 'rules'));
+  expect(fetch).toHaveBeenCalledWith(
+    '/__studio/prompt-repo/source-file?projectId=project&revision=1&id=claude&path=docs%2Frules.md',
+    expect.objectContaining({ method: 'GET' }),
+  );
+  expect(result.current.source).toMatchObject({ id: 'claude', path: file.path, fragment: 'rules' });
+  act(() => result.current.change('Overwrite'));
+  await act(() => result.current.save());
+  // Then the preview and draft are unchanged
+  expect(result.current.draft).toBe(file.text);
+  expect(result.current.dirty).toBe(false);
+  expect(draft).not.toHaveBeenCalled();
+  act(() => result.current.close());
+  expect(onClose).toHaveBeenCalledOnce();
+  expect(sessionStorage.getItem(key)).toBe(backup);
+});
+
+it('saves edits only to the project copy after a successful import', async () => {
+  const { result, workspace, draft } = setup();
+  await act(() => result.current.openSource('claude', file.path));
+  await act(() => result.current.importSource());
+  expect(workspace.importReference).toHaveBeenCalledWith({ id: 'claude', path: file.path, expectedHash: file.hash });
+  expect(result.current.source).toBeUndefined();
+  expect(result.current.dirty).toBe(false);
+  act(() => result.current.change('New rules'));
+  await act(() => result.current.save());
+  expect(draft).toHaveBeenCalledWith({ files: [{ path: file.path, text: 'New rules', expectedHash: file.hash }] });
+});
+
+it('ignores a late source preview after switching to an editable project file', async () => {
+  const { result } = setup();
+  let resolve!: (response: Response) => void;
+  vi.mocked(fetch).mockImplementationOnce(
+    () =>
+      new Promise<Response>((done) => {
+        resolve = done;
+      }),
+  );
+  let pending!: Promise<void>;
+  act(() => {
+    pending = result.current.openSource('claude', file.path);
+  });
+  expect(result.current.loading).toBe(true);
+  await act(() => result.current.open(file.path));
+  act(() => result.current.change('Keep this draft'));
+  await act(async () => {
+    resolve(new Response(JSON.stringify({ ...file, text: 'Original source' })));
+    await pending;
+  });
+  expect(result.current.source).toBeUndefined();
+  expect(result.current.draft).toBe('Keep this draft');
+  expect(result.current.dirty).toBe(true);
+});
+
+it('leaves a stale source read-only after an import conflict', async () => {
+  const { result, workspace, draft } = setup();
+  vi.mocked(workspace.importReference!).mockRejectedValueOnce(new Error('Source changed.'));
+  await act(() => result.current.openSource('claude', file.path));
+  await act(() => result.current.importSource());
+  expect(result.current.source?.id).toBe('claude');
+  expect(result.current.error).toBe('Source changed.');
+  expect(result.current.saving).toBe(false);
+  expect(draft).not.toHaveBeenCalled();
+});
+
+it('does not reopen an abandoned preview when an in-flight import finishes', async () => {
+  const { result, workspace, onClose } = setup();
+  let resolve!: () => void;
+  vi.mocked(workspace.importReference!).mockImplementation(
+    () =>
+      new Promise<void>((done) => {
+        resolve = done;
+      }),
+  );
+  await act(() => result.current.openSource('claude', file.path));
+  let pending!: Promise<void>;
+  act(() => {
+    pending = result.current.importSource();
+  });
+  expect(result.current.saving).toBe(true);
+  act(() => result.current.close());
+  expect(onClose).not.toHaveBeenCalled();
+  act(() => result.current.discard());
+  await act(async () => {
+    resolve();
+    await pending;
+  });
+  expect(result.current.active).toBe(false);
+  expect(result.current.source).toBeUndefined();
+  expect(result.current.saving).toBe(false);
 });
 
 it('finishes durable prompt history synchronization after the file editor is abandoned', async () => {
