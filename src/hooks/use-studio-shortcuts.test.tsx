@@ -54,8 +54,8 @@ it('focuses Design through its existing command and cycles file references after
           <button type="button" data-id="file:first.md">
             first.md
           </button>
-          <button type="button" data-id="file:second.md">
-            second.md
+          <button type="button" data-id="file-group:section">
+            Expand 2 files
           </button>
         </div>
       </>

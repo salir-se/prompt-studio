@@ -1,12 +1,14 @@
 import type { PromptGraphModel } from '@prompt-studio/prompts';
 import { useMemo, useState } from 'react';
+import type { GraphLayout, GraphSession } from './use-graph-session';
 import type { LayoutPosition } from './layout';
 
 /** View state only: arranging nodes never changes the prompt model or source. */
 export function useCanvasLayout(
   model: PromptGraphModel,
   defaults: ReadonlyMap<string, LayoutPosition>,
-  initialPositions?: ReadonlyMap<string, LayoutPosition>,
+  initial?: GraphSession,
+  mode: GraphLayout = 'columns',
 ) {
   const graph = model.nodes
     .filter((node) => node.kind === 'root')
@@ -16,26 +18,32 @@ export function useCanvasLayout(
   const [view, setView] = useState(() => ({
     graph,
     ids,
-    positions: new Map(initialPositions),
+    columns: new Map(initial?.positions),
+    radial: new Map(initial?.radial?.positions),
     selected: new Set<string>(),
   }));
   if (view.graph !== graph || view.ids !== ids) {
     const alive = new Set(model.nodes.map((node) => node.id));
+    const remaining = (positions: Map<string, LayoutPosition>) =>
+      new Map([...positions].filter(([id]) => view.graph === graph && alive.has(id)));
     setView({
       graph,
       ids,
-      positions: new Map([...view.positions].filter(([id]) => view.graph === graph && alive.has(id))),
+      columns: remaining(view.columns),
+      radial: remaining(view.radial),
       selected: new Set([...view.selected].filter((id) => view.graph === graph && alive.has(id))),
     });
   }
-  const positions = useMemo(() => new Map([...defaults, ...view.positions]), [defaults, view.positions]);
+  const manual = view[mode];
+  const positions = useMemo(() => new Map([...defaults, ...manual]), [defaults, manual]);
   return {
     positions,
-    manualPositions: view.positions,
+    columns: view.columns,
+    radial: view.radial,
     selected: view.selected,
-    moved: view.positions.size > 0,
+    moved: manual.size > 0,
     move(id: string, position: LayoutPosition) {
-      setView((current) => ({ ...current, positions: new Map(current.positions).set(id, position) }));
+      setView((current) => ({ ...current, [mode]: new Map(current[mode]).set(id, position) }));
     },
     select(id: string, selected: boolean) {
       setView((current) => {
@@ -46,7 +54,7 @@ export function useCanvasLayout(
       });
     },
     arrange() {
-      setView((current) => ({ ...current, positions: new Map() }));
+      setView((current) => ({ ...current, [mode]: new Map() }));
     },
   };
 }

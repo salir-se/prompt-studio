@@ -1,4 +1,4 @@
-import { BaseEdge, type Edge, type EdgeProps, getSmoothStepPath, Position } from '@xyflow/react';
+import { BaseEdge, type Edge, type EdgeProps, getSmoothStepPath, getBezierPath, Position } from '@xyflow/react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { EDGE_ROUTE_OFFSET, type EdgeLabelBounds, placeCompactEdgeLabel, placeEdgeLabel } from './edge-label-placement';
 
@@ -9,6 +9,7 @@ export type LabelledFlowEdge = Edge<{
   onLabelWidth?: (id: string, width: number) => void;
   nodeBounds?: readonly EdgeLabelBounds[];
   compact?: boolean;
+  curved?: boolean;
 }>;
 
 /** Display is bounded; the graph model and accessible label keep the complete binding. */
@@ -67,7 +68,7 @@ export function LabelledEdge({
     };
   }, [id, onLabelWidth, horizontalPadding, verticalPadding, visibleLabel, needsPlacement]);
   const route = { sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, offset: EDGE_ROUTE_OFFSET };
-  const [nativePath, nativeX, nativeY] = getSmoothStepPath(route);
+  const [nativePath, nativeX, nativeY] = data?.curved ? getBezierPath(route) : getSmoothStepPath(route);
   const nativeCenter = { x: nativeX, y: nativeY };
   const center =
     data?.nodeBounds && labelSize

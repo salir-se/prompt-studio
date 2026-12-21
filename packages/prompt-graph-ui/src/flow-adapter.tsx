@@ -10,7 +10,13 @@ import { FragmentNode, type FragmentNodeProps } from './FragmentNode';
 import { LabelChip } from './LabelChip';
 import type { OpenSectionVerification, SectionVerificationCoverage } from './VerificationCoverage';
 import { CONNECTION_SIDES } from './facing-handles';
-import { LABEL_NODE_WIDTH, LAYOUT_COLLAPSED_CARD_HEIGHT, SECTION_NODE_WIDTH } from './layout';
+import {
+  LABEL_NODE_WIDTH,
+  LABEL_NODE_HEIGHT,
+  LAYOUT_COLLAPSED_CARD_HEIGHT,
+  SECTION_NODE_WIDTH,
+  SECTION_NODE_HEIGHT,
+} from './layout';
 
 // ── xyflow node data shapes ──────────────────────────────────────────────────
 
@@ -46,6 +52,7 @@ interface SectionNodeData extends Record<string, unknown> {
 }
 
 interface LabelNodeData extends Record<string, unknown> {
+  fileGroup?: { paths: string[]; state?: string };
   kind: Exclude<PromptGraphNodeKind, 'section'>;
   label: string;
   selected: boolean;
@@ -84,18 +91,7 @@ function ConnectionHandles() {
  * to fill instead of an auto-height 0px box) and as `NodeResizer`'s `minWidth`/`minHeight` floor.
  */
 const SECTION_NODE_MIN_WIDTH = SECTION_NODE_WIDTH;
-const SECTION_NODE_MIN_HEIGHT = 220;
-
-/**
- * Fixed footprint of a `'label'` node (`LabelChip`'s own `h-9 w-[200px]` classes — 36x200px). Passed
- * as the node's `width`/`height` in `toFlowNode`, mirroring `SECTION_NODE_MIN_WIDTH`/`_HEIGHT` above:
- * xyflow needs SOME explicit initial size for a node before its own `ResizeObserver` measurement
- * completes, or the node (and any edge touching it — every `'contains'`/`'declares'` edge on a
- * root/variable/tool node) renders `visibility: hidden` until that measurement resolves. A `LabelChip`
- * never actually resizes, so declaring its known-fixed size upfront is strictly more correct than
- * leaving it to resolve asynchronously.
- */
-const LABEL_NODE_HEIGHT = 36;
+const SECTION_NODE_MIN_HEIGHT = SECTION_NODE_HEIGHT;
 
 function SectionFlowNodeComponent({ data, selected }: NodeProps<SectionFlowNode>): React.JSX.Element {
   return (
@@ -143,7 +139,13 @@ function LabelFlowNodeComponent({ data }: NodeProps<LabelFlowNode>): React.JSX.E
   return (
     <>
       <ConnectionHandles />
-      <LabelChip kind={data.kind} label={data.label} selected={data.selected} onPath={data.onPath} />
+      <LabelChip
+        kind={data.kind}
+        label={data.label}
+        fileGroup={data.fileGroup}
+        selected={data.selected}
+        onPath={data.onPath}
+      />
     </>
   );
 }

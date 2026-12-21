@@ -278,7 +278,8 @@ export function StartupGraph({
                   : 'No shareable files in this sequence.'}
               </p>
               <p>
-                Original files stay unchanged.{paths.length < documents.length && ' Local instructions stay private.'}
+                Studio also copies eligible @ dependencies. Original files stay unchanged.
+                {paths.length < documents.length && ' Local instructions stay private.'}
               </p>
             </div>
             <Button type="button" disabled={!paths.length || importing} onClick={() => void importProject()}>

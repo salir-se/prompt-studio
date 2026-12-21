@@ -75,6 +75,159 @@ afterEach(async () => {
 });
 
 describe('prompt repository outcome', () => {
+  it('previews referenced checkout text and imports a separate project file without saving other drafts', async () => {
+    // Given a startup import with a skill moved from its original directory
+    const checkout = path.join(root, 'app');
+    const skill = '.claude/skills/check/SKILL.md';
+    const shared = '.agents/skills/check/SKILL.md';
+    const doc = 'docs/guide.mdx';
+    const blocked = [
+      'untracked.md',
+      'other.md',
+      'docs/secrets.json',
+      '.env',
+      'CLAUDE.local.md',
+      '.github/workflows/build.yml',
+      '.claude/settings.json',
+      'docs/link.md',
+      'docs/binary.md',
+      'docs/big.txt',
+      '../outside.md',
+      '.git/config',
+    ];
+    const files = {
+      'CLAUDE.md': `[skill](@${skill})`,
+      [skill]:
+        `[Guide](../../../${doc}#intro) [Shared](../../../${shared}) ` +
+        blocked
+          .filter((file) => file !== 'other.md')
+          .map((file) => '[Link](../../../' + file + ')')
+          .join(' '),
+      [shared]: 'Shared instructions',
+      [doc]: 'Original',
+      'other.md': 'Not referenced',
+      'docs/link.md': 'Changed later',
+      'docs/secrets.json': '{}',
+      '.env': 'Private',
+      'CLAUDE.local.md': 'Private',
+      '.github/workflows/build.yml': 'Workflow',
+      '.claude/settings.json': '{}',
+      'docs/binary.md': 'binary\0file',
+      'docs/big.txt': 'x'.repeat(1024 * 1024 + 1),
+    };
+    for (const [file, text] of Object.entries(files)) {
+      await mkdir(path.dirname(path.join(checkout, file)), { recursive: true });
+      await writeFile(path.join(checkout, file), text);
+    }
+    await git(['init', '-q'], checkout);
+    await git(['add', '.'], checkout);
+    await git(['commit', '-qm', 'Initial'], checkout);
+    const request = (op: string, body?: unknown, extra = {}) =>
+      fetch(baseUrl + '/__studio/prompt-repo/' + op, {
+        headers: { [STUDIO_TOKEN_HEADER]: TOKEN, 'sec-fetch-site': 'same-origin', ...extra },
+        ...(body !== undefined && { method: 'POST', body: JSON.stringify(body) }),
+      });
+    const opened = await (await request('open', { path: checkout })).json();
+    const imported = await (
+      await request('import-startup', {
+        projectId: opened.projectId,
+        revision: opened.revision,
+        folder: '',
+        paths: ['CLAUDE.md', skill],
+      })
+    ).json();
+    expect(imported.refresh).toMatchObject({ startup: true });
+    const { projectId } = imported;
+    await writeFile(path.join(checkout, 'untracked.md'), 'Local only');
+    await rm(path.join(checkout, 'docs/link.md'));
+    await symlink(path.join(checkout, 'other.md'), path.join(checkout, 'docs/link.md'));
+    const guides = [
+      '.claude/agents/check.md',
+      '.claude/rules/team.md',
+      '.github/ISSUE_TEMPLATE/bug.yaml',
+      '.github/PULL_REQUEST_TEMPLATE.md',
+      'docs/local-development.md',
+    ];
+    for (const guide of guides) {
+      await mkdir(path.dirname(path.join(checkout, guide)), { recursive: true });
+      await writeFile(path.join(checkout, guide), 'Guide');
+    }
+    await git(['add', ...guides], checkout);
+    await git(['commit', '-qm', 'Guides'], checkout);
+    const draft = await (
+      await request('draft', {
+        projectId,
+        revision: imported.revision,
+        documents: [
+          {
+            path: 'prompts/claude.md',
+            text: files['CLAUDE.md'] + '\nDraft ' + guides.map((guide) => `[Guide](${guide})`).join(' '),
+          },
+          { path: 'prompts/later.md', text: 'Added in Studio' },
+        ],
+      })
+    ).json();
+    const identity = { projectId, revision: draft.revision, id: 'check' };
+    const query = new URLSearchParams({ ...identity, revision: String(identity.revision) });
+    const preview = (file: string) => request('source-file?' + query + '&path=' + encodeURIComponent(file));
+    // When the graph looks up the saved skill's links, only safe, tracked and referenced files are available.
+    expect((await request('source-references?' + query, undefined, { forwarded: 'for=localhost' })).status).toBe(403);
+    expect(await (await request('source-references?' + query)).json()).toEqual({
+      ok: true,
+      source: skill,
+      files: [shared, doc],
+    });
+    const forDocument = async (id: string) => {
+      const params = new URLSearchParams(query);
+      params.set('id', id);
+      return (await request('source-references?' + params)).json();
+    };
+    expect(await forDocument('claude')).toEqual({ ok: true, source: 'CLAUDE.md', files: [skill, ...guides].sort() });
+    expect(await forDocument('later')).toEqual({ ok: true, source: 'prompts/later.md', files: [] });
+    for (const file of blocked) expect((await preview(file)).status, file).toBe(400);
+    await writeFile(path.join(checkout, doc), 'Updated');
+    const file = await (await preview(doc)).json();
+    expect(file).toMatchObject({ path: doc, text: 'Updated', hash: expect.any(String) });
+    const copy = { ...identity, path: doc, expectedHash: file.hash };
+    await writeFile(path.join(checkout, doc), 'Changed after preview');
+    expect((await request('import-reference', copy)).status).toBe(409);
+    await writeFile(path.join(checkout, doc), 'Updated');
+    expect((await request('import-reference', copy, { 'x-forwarded-host': 'localhost' })).status).toBe(403);
+    // Then the copy survives source removal, revision conflicts and export, without an implicit Git commit.
+    const result = await (await request('import-reference', copy)).json();
+    expect(result.revision).toBe(identity.revision + 1);
+    expect(result.files).toContain(doc);
+    expect((await request('import-reference', copy)).status).toBe(409);
+    expect((await request('import-reference', { ...copy, revision: result.revision })).status).toBe(409);
+    await rm(path.join(checkout, doc));
+    query.set('revision', String(result.revision));
+    const history = await (await request('history?' + query)).json();
+    expect(history.versions[0].message).toBe('Import Claude Code startup');
+    const sharedPreview = await (await preview(shared)).json();
+    const second = await (
+      await request('import-reference', {
+        ...identity,
+        revision: result.revision,
+        path: shared,
+        expectedHash: sharedPreview.hash,
+      })
+    ).json();
+    query.set('revision', String(second.revision));
+    const exported = await (await request('export?' + query)).json();
+    for (const [file, text] of [
+      [doc, 'Updated'],
+      [shared, files[shared]],
+    ]) {
+      expect(exported.files).toContainEqual(
+        expect.objectContaining({ path: file, base64: Buffer.from(text).toString('base64') }),
+      );
+    }
+    expect((await git(['log', '-1', '--format=%s'], checkout)).trim()).toBe('Guides');
+    await rm(path.join(checkout, '.git'), { recursive: true });
+    expect((await request('source-references?' + query)).status).toBe(400);
+    expect(await forDocument('later')).toEqual({ ok: true, source: 'prompts/later.md', files: [] });
+  });
+
   it('explains why a preview can load but import from an unlisted origin fails', async () => {
     // Given a browser on a different local port
     const response = await fetch(baseUrl + '/__studio/prompt-repo/import-startup', {
@@ -490,4 +643,81 @@ describe('prompt repository outcome', () => {
     // And: the GitHub access code never comes back in a response
     expect(JSON.stringify({ openedBody, restoredBody, pushedBody, servedBody })).not.toContain(GITHUB_TOKEN);
   });
+});
+
+it('automatically imports eligible @ dependencies when applying edits and never overwrites a project copy', async () => {
+  const dir = path.join(root, 'checkout');
+  await mkdir(path.join(dir, 'docs'), { recursive: true });
+  for (const [file, text] of Object.entries({
+    'CLAUDE.md': '[Guide](docs/a.md)',
+    'docs/a.md': '@b.md\n[Other](other.md)\n@../CLAUDE.md',
+    'docs/b.md': '@a.md @c.md',
+    'docs/c.md': '@d.md',
+    'docs/d.md': '@e.md',
+    'docs/e.md': 'Too deep',
+    'docs/other.md': 'Only a link',
+    'docs/secrets.json': 'Private',
+    'b.md': 'Wrong file',
+    'docs/new.md': 'Recovered dependency',
+  }))
+    await writeFile(path.join(dir, file), text);
+  await git(['init', '-q'], dir);
+  await git(['add', '.'], dir);
+  await git(['commit', '-qm', 'Initial'], dir);
+  await writeFile(path.join(dir, 'docs/untracked.md'), 'private');
+  const post = async (op: string, body: unknown, extra = {}) => {
+    const response = await fetch(baseUrl + '/__studio/prompt-repo/' + op, {
+      method: 'POST',
+      headers: { [STUDIO_TOKEN_HEADER]: TOKEN, 'sec-fetch-site': 'same-origin', ...extra },
+      body: JSON.stringify(body),
+    });
+    expect(response.status, op).toBe(200);
+    return response.json();
+  };
+  const opened = await post('open', { path: dir });
+  const startup = await post('import-startup', {
+    projectId: opened.projectId,
+    revision: opened.revision,
+    folder: '',
+    paths: ['CLAUDE.md'],
+  });
+  const { projectId } = startup;
+  expect(startup.files).not.toContain('docs/a.md');
+  const draft = await post('draft', {
+    projectId,
+    revision: startup.revision,
+    documents: [
+      {
+        path: 'prompts/claude.md',
+        text: '[Guide](@docs/a.md#one) @docs/secrets.json @docs/untracked.md `@docs/other.md`',
+      },
+    ],
+  });
+  expect(draft.revision).toBe(startup.revision + 1);
+  expect(draft.files.filter((p: string) => !p.startsWith('prompts/'))).toEqual([
+    'docs/a.md',
+    'docs/b.md',
+    'docs/c.md',
+    'docs/d.md',
+  ]);
+  await writeFile(path.join(dir, 'docs/a.md'), 'Changed source');
+  const saved = await post('save', { projectId, revision: draft.revision });
+  const exported = await (
+    await studio('/__studio/prompt-repo/export?' + new URLSearchParams({ projectId, revision: String(saved.revision) }))
+  ).json();
+  expect(
+    Buffer.from(exported.files.find((f: { path: string }) => f.path === 'docs/a.md').base64, 'base64').toString(),
+  ).toContain('@b.md');
+  const legacy = await post(
+    'draft',
+    { projectId, revision: saved.revision, documents: [{ path: 'prompts/claude.md', text: '@docs/new.md' }] },
+    { forwarded: 'for=localhost' },
+  );
+  expect(legacy.files).not.toContain('docs/new.md');
+  const reopened = await post('import-dependencies', { projectId, revision: legacy.revision });
+  expect(reopened.files).toContain('docs/new.md');
+  expect(reopened.revision).toBe(legacy.revision + 1);
+  expect((await post('import-dependencies', { projectId, revision: reopened.revision })).revision).toBe(
+    reopened.revision,
+  );
 });

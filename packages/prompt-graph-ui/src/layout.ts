@@ -23,8 +23,11 @@ import type { PromptGraphModel, PromptGraphNode } from '@prompt-studio/prompts';
 export const EDGE_LABEL_NODE_GAP = 16;
 export const SECTION_NODE_WIDTH = 360;
 export const LABEL_NODE_WIDTH = 200;
+export const LABEL_NODE_HEIGHT = 36;
+export const SECTION_NODE_HEIGHT = 220;
 
 export interface LayoutMeasurements {
+  compactReferences?: boolean;
   nodeWidths?: ReadonlyMap<string, number>;
   nodeHeights?: ReadonlyMap<string, number>;
   /** Rendered label background widths, measured in graph coordinates. */
@@ -200,9 +203,17 @@ export function layoutGraph(
   // column's offset by the slot IT consumes, so a collapsed section compacts
   // everything stacked below it in that column — see `collapsedNodeIds`'s doc.
   const yOffsetByColumn = new Map<number, number>();
+  const referenceSources = measurements.compactReferences
+    ? new Set(model.edges.filter((edge) => edge.kind === 'references').map((edge) => edge.source))
+    : undefined;
   for (const node of depthColumnNodes) {
     const depth = depthByNodeId.get(node.id) ?? 0;
-    const y = yOffsetByColumn.get(depth) ?? 0;
+    // Keep a parent's row clear when its own links cross the child column.
+    let y = yOffsetByColumn.get(depth) ?? 0;
+    if (referenceSources && node.parentId) {
+      const parent = positions.get(node.parentId);
+      if (parent) y = Math.max(y, parent.y + (referenceSources.has(node.parentId) ? LAYOUT_COLLAPSED_ROW_HEIGHT : 0));
+    }
     const slotHeight =
       node.kind === 'section' && collapsedNodeIds?.has(node.id)
         ? LAYOUT_COLLAPSED_ROW_HEIGHT
@@ -211,8 +222,9 @@ export function layoutGraph(
     positions.set(node.id, { x: xByColumn.get(depth) ?? 0, y });
   }
 
+  const rowHeight = measurements.compactReferences ? LAYOUT_COLLAPSED_ROW_HEIGHT : LAYOUT_ROW_HEIGHT;
   sharedColumnNodes.forEach((node, index) => {
-    positions.set(node.id, { x: sharedColumnX, y: index * LAYOUT_ROW_HEIGHT });
+    positions.set(node.id, { x: sharedColumnX, y: index * rowHeight });
   });
 
   return positions;

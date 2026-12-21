@@ -1,5 +1,6 @@
 // @module-tag dom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { parsePromptTree, toGraphModel } from '@prompt-studio/prompts';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { PromptGraphCanvas } from './PromptGraphCanvas';
 import { SMALL_MODEL, StubResizeObserver } from './PromptGraphCanvas.test.fixtures';
@@ -46,7 +47,8 @@ it('restores the viewport, resized, moved and collapsed nodes while dropping rem
     positions: new Map([[section, position]]),
     collapsed: new Map([[section, false]]),
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Auto arrange graph' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Graph layout' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Auto arrange graph' }));
   expect(writeSession).toHaveBeenLastCalledWith(
     'graph:tab/project/doc',
     expect.objectContaining({ positions: new Map() }),
@@ -109,4 +111,72 @@ it('keeps moved tools and variables intact when expanding the group with the key
   expect(onSelectNode).not.toHaveBeenCalled();
   expect(container.querySelector<HTMLElement>('[data-id="tool:refund"]')?.style.transform).toContain('1200px,450px');
   expect(screen.getByRole('button', { name: 'Expand section' })).toBeVisible();
+});
+
+it('collapses only equivalent file references and reveals one group without editing a file', async () => {
+  // Given two sections with shared links, private links, anchors and one explicit load
+  vi.mocked(readSession).mockResolvedValue(undefined);
+  const text =
+    '# A\n[one](doc.md#one) [two](doc.md#two) [common](c.md) [shared](s.md) @pre.md [missing](x.md)\n# B\n[shared](s.md) [common](c.md) [single](b.md)';
+  const model = toGraphModel(parsePromptTree({ key: 'test', text, toolNames: [] }));
+  const onEditNode = vi.fn();
+  const onSelectNode = vi.fn();
+  const { container } = render(
+    <PromptGraphCanvas
+      model={model}
+      selectedNodeId="file:doc.md#one"
+      onSelectNode={onSelectNode}
+      onEditNode={onEditNode}
+      fileResolutions={new Map([['file:x.md', { state: 'Missing' }]])}
+      graphSessionKey="file-groups"
+    />,
+  );
+  const file = (path: string) => container.querySelector('[data-id="file:' + path + '"]');
+  const collapse = await screen.findByRole('button', { name: 'Collapse all sections' });
+  fireEvent.click(screen.getAllByRole('button', { name: 'Collapse section' })[0]!);
+  expect(file('doc.md#one')).toBeTruthy();
+  // When the user collapses all sections
+  fireEvent.click(collapse);
+  // Then the anchor group and the shared group are independent
+  const anchors = screen.getByRole('button', { name: /Expand 1 file · 2 links/ });
+  expect(anchors.querySelector('[data-selected="true"]')).toBeTruthy();
+  expect(file('doc.md#one')).toBeNull();
+  expect(file('s.md')).toBeNull();
+  for (const path of ['pre.md', 'x.md', 'b.md']) expect(file(path)).toBeTruthy();
+  fireEvent.keyDown(anchors, { key: 'Enter' });
+  expect(file('doc.md#one')).toBeTruthy();
+  expect(file('s.md')).toBeNull();
+  expect(screen.getAllByRole('button', { name: 'Expand section' })).toHaveLength(2);
+  fireEvent.click(screen.getByRole('button', { name: /Expand 2 files/ }));
+  expect(file('s.md')).toBeTruthy();
+  expect(onSelectNode).not.toHaveBeenCalled();
+  expect(onEditNode).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Collapse all sections' }));
+  expect(file('s.md')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Expand all sections' }));
+  expect(container.querySelectorAll('[data-id^="file:"]')).toHaveLength(7);
+});
+
+it('keeps the previous column arrangement and zoom separate from radial layout', async () => {
+  const positions = new Map([['section:mission', { x: 123, y: 45 }]]);
+  const viewport = { x: 4, y: 5, zoom: 0.72 };
+  vi.mocked(readSession).mockResolvedValue({ positions, viewport, collapsed: new Map(), resized: new Map() });
+  const { container } = render(<PromptGraphCanvas graphSessionKey="layout" model={SMALL_MODEL} />);
+  const openLayout = async () => fireEvent.click(await screen.findByRole('button', { name: 'Graph layout' }));
+  await openLayout();
+  expect(await screen.findByRole('button', { name: 'Columns', pressed: true })).toBeVisible();
+  const section = () => container.querySelector<HTMLElement>('[data-id="section:mission"]')!.style.transform;
+  await waitFor(() => expect(section()).toContain('123px,45px'));
+  fireEvent.click(screen.getByRole('button', { name: 'Radial' }));
+  await waitFor(() => expect(section()).not.toContain('123px,45px'));
+  expect(writeSession).toHaveBeenLastCalledWith(
+    'graph:layout',
+    expect.objectContaining({ layout: 'radial', positions, viewport }),
+  );
+  await openLayout();
+  expect(await screen.findByRole('button', { name: 'Radial', pressed: true })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Auto arrange graph' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Columns' }));
+  await waitFor(() => expect(section()).toContain('123px,45px'));
+  expect(container.querySelector<HTMLElement>('.react-flow__viewport')!.style.transform).toContain('scale(0.72)');
 });

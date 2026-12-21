@@ -13,7 +13,7 @@ export interface ProjectTextFile {
   hash: string;
 }
 export class ProjectFileConflict extends Error {}
-const MAX_TEXT_BYTES = 1024 * 1024;
+export const MAX_TEXT_BYTES = 1024 * 1024;
 function publicFile(path: string): boolean {
   return safePath(path) && !path.split('/').includes('.prompt-studio');
 }
@@ -39,7 +39,9 @@ export async function readProjectFile(repo: MemoryRepository, path: string): Pro
   const info = await repo.fs.promises.stat(current);
   if (!info.isFile()) throw new Error('Choose a project file.');
   if (info.size > MAX_TEXT_BYTES) throw new Error('This file exceeds the 1 MiB text editor limit.');
-  const bytes = Buffer.from(await repo.fs.promises.readFile(current));
+  return projectTextFile(path, Buffer.from(await repo.fs.promises.readFile(current)));
+}
+export function projectTextFile(path: string, bytes: Buffer): ProjectTextFile {
   let text: string;
   try {
     text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);

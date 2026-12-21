@@ -51,7 +51,9 @@ export function useStudioShortcuts(commands: {
         if (!current.current.changeView('graph')) return;
         requestAnimationFrame(() => {
           const files = [
-            ...document.querySelectorAll<HTMLElement>('[data-testid="prompt-graph-canvas"] [data-id^="file:"]'),
+            ...document.querySelectorAll<HTMLElement>(
+              '[data-testid="prompt-graph-canvas"] :is([data-id^="file:"], [data-id^="file-group:"])',
+            ),
           ];
           if (files.length > 0) files[(files.indexOf(focused as HTMLElement) + 1) % files.length]?.focus();
         });

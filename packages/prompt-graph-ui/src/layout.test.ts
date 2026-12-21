@@ -61,7 +61,9 @@ function makeNode(
                 children: [],
               },
             }
-          : { kind: overrides.kind, name: label },
+          : overrides.kind === 'file'
+            ? { kind: 'file', path: overrides.id.slice('file:'.length), loadBeforeBody: false }
+            : { kind: overrides.kind, name: label },
     ...overrides,
   };
 }
@@ -156,6 +158,27 @@ describe('layoutGraph constants', () => {
 });
 
 describe('layoutGraph', () => {
+  it('aligns nested sections with their parent and compacts reference rows in the bulk overview', () => {
+    // Given a sibling and parent with their own file edges crossing the child's column
+    const model = makeModel(
+      [
+        makeNode({ id: 'first', kind: 'section' }),
+        makeNode({ id: 'second', kind: 'section' }),
+        makeNode({ id: 'child', kind: 'section', parentId: 'second' }),
+        makeNode({ id: 'file:one', kind: 'file' }),
+        makeNode({ id: 'file:two', kind: 'file' }),
+      ],
+      [
+        { id: 'one', source: 'first', target: 'file:one', kind: 'references' },
+        { id: 'two', source: 'second', target: 'file:two', kind: 'references' },
+      ],
+    );
+    // When the user collapses all sections
+    const positions = layoutGraph(model, new Set(['first', 'second', 'child']), { compactReferences: true });
+    // Then the nested card leaves both reference rows clear
+    expect(positions.get('child')?.y).toBe(2 * LAYOUT_COLLAPSED_ROW_HEIGHT);
+    expect(positions.get('file:two')?.y).toBe(LAYOUT_COLLAPSED_ROW_HEIGHT);
+  });
   it('is deterministic: identical input always yields identical output', () => {
     const model = makeModel([
       makeNode({ id: 'root:scout', kind: 'root' }),

@@ -232,3 +232,42 @@ it('rejects stale or forged previews and keeps a skills-only import out of start
   expect((await copy.definitions()).contextGraph).toBeUndefined();
   expect(await copy.read('skills/demo/SKILL.md')).toBe('Demo');
 });
+
+it('includes explicit Markdown destinations in startup order and leaves ordinary links on demand', async () => {
+  const repo = await project({
+    'CLAUDE.md':
+      '[PS vocabulary, feature names](@docs/ps-vocabulary.md#names) [Other](docs/other.md)\n\n`[example](@docs/other.md)` <!-- @docs/other.md -->\n@package.json',
+    'docs/ps-vocabulary.md': '@glossary.md',
+    'docs/glossary.md': '@../CLAUDE.md',
+    'docs/other.md': 'Only a link',
+    'package.json': '{}',
+  });
+  const result = await claudeStartup(repo, false, '', null);
+  const paths = ['CLAUDE.md', 'docs/ps-vocabulary.md', 'docs/glossary.md'];
+  expect(result.startup.map((row) => row.path)).toEqual(paths);
+  expect(result.warnings).toEqual([]);
+  const imported = await importStartup(repo, false, '', paths);
+  expect((await imported.definitions()).documentSources?.['ps-vocabulary']).toEqual(['docs/ps-vocabulary.md']);
+  expect(await imported.read('package.json')).toBe('{}');
+  expect(await imported.allFiles()).not.toContain('docs/other.md');
+  expect(await imported.allFiles()).not.toContain('docs/ps-vocabulary.md');
+});
+
+it('skips unreadable @ targets without blocking eligible imports or copying code examples', async () => {
+  const repo = await project({
+    'CLAUDE.md':
+      'Read @bad.md and @Design\\ Docs/guide.md\n\n`@example.md`\n\n<!-- @other.md -->\n\n@docs/credentials.md',
+    'bad.md': 'Binary\0',
+    'Design Docs/guide.md': 'Guide',
+    'example.md': 'Example',
+    'other.md': 'Comment',
+    'docs/credentials.md': 'Private',
+  });
+  const result = await claudeStartup(repo, false, '', null);
+  const paths = ['CLAUDE.md', 'Design Docs/guide.md'];
+  expect(result.startup.map((row) => row.path)).toEqual(paths);
+  expect(result.warnings.join(' ')).toContain('bad.md');
+  const imported = await importStartup(repo, false, '', paths);
+  expect(await imported.read('prompts/guide.md')).toBe('Guide');
+  expect(await imported.allFiles()).not.toContain('bad.md');
+});

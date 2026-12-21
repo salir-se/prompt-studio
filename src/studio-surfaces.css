@@ -233,7 +233,19 @@
   background: var(--card);
   fill: var(--foreground);
 }
-.studio .react-flow__controls-button:hover {
+.studio .react-flow__controls-button[aria-haspopup] {
+  position: relative;
+}
+.studio .react-flow__controls-button[aria-haspopup]::after {
+  content: '';
+  position: absolute;
+  bottom: 2px;
+  right: 2px;
+  border-bottom: 5px solid currentColor;
+  border-left: 5px solid transparent;
+}
+.studio .react-flow__controls-button:hover,
+.studio .react-flow__controls-button[aria-expanded='true'] {
   background: var(--muted);
 }
 .studio [data-studio-panels] > aside {

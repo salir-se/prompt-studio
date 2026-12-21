@@ -1,5 +1,6 @@
 import { posix } from 'node:path';
 import { createBlankPromptDesign } from '@prompt-studio/prompts';
+import { importDependencies } from './import-dependencies';
 import { claudeStartup } from './claude-startup';
 import { startupImportFiles } from '../src/prompt-repo/claude-startup';
 import { replaceSequence } from '../src/prompt-repo/context-graph';
@@ -96,12 +97,18 @@ export async function importStartup(
       });
     }
   }
+  const mapping = documents.map(({ path, text }, i) => ({
+    source: files[i].path,
+    path,
+    text,
+    importDepth: files[i].importDepth,
+  }));
   if (localAccess && source.openedWorktree && source.sourcePath && source.baseCommit) {
     project.sourcePath = source.sourcePath;
     project.startupSource = {
       folder,
       commit: source.baseCommit,
-      files: documents.map(({ path, text }, i) => ({ source: files[i].path, path, text })),
+      files: mapping,
     };
   }
   await project.initialize();
@@ -111,6 +118,7 @@ export async function importStartup(
     documentSources: sources,
     ...(graph && { contextGraph: graph }),
   });
+  await importDependencies(project, { initial: { source, mapping } });
   await project.commit('Import Claude Code startup');
   return project;
 }
