@@ -6,6 +6,7 @@ import { resolveProjectReference, type ReferenceResolution } from '../references
 import { useSourceReferences } from './use-source-references';
 import { FileReferenceDetails } from './FileReferenceDetails';
 import { ReferencedFileEditor } from './ReferencedFileEditor';
+import { referencingSections } from './referencing-sections';
 import type { ProjectFileEditor } from './use-project-file-editor';
 
 export function ProjectGraphWorkspace({
@@ -54,6 +55,10 @@ export function ProjectGraphWorkspace({
     [props.model, resolutions],
   );
   const selected = resolutions.get(props.selectedNode?.id ?? '');
+  const sections =
+    fileEditor.source?.fragment && props.selectedNode?.data.kind === 'file'
+      ? referencingSections(props.model, props.selectedNode.id).map((section) => section.label)
+      : [];
   function openFile(path: string, nodeId = props.selectedNode?.id ?? '') {
     const opener = document.querySelector<HTMLElement>(`[data-id="${CSS.escape(nodeId)}"]`);
     const match = resolutions.get(nodeId);
@@ -70,7 +75,14 @@ export function ProjectGraphWorkspace({
       model={model}
       fileResolutions={resolutions}
       projectTools={project?.definitions.tools}
-      fileEditor={fileEditor.active ? <ReferencedFileEditor editor={fileEditor} /> : undefined}
+      fileEditor={
+        fileEditor.active ? (
+          <ReferencedFileEditor
+            editor={fileEditor}
+            referencedBy={[index?.source ?? doc?.path, sections.join(', ')].filter(Boolean).join(' → ')}
+          />
+        ) : undefined
+      }
       fileDetails={
         selected ? (
           <FileReferenceDetails resolution={selected} onOpen={openFile} onRetry={retry} checkedSource={!!index} />

@@ -8,15 +8,10 @@
 import type { PromptAnnotation, PromptGraphModel, PromptGraphNode } from '@prompt-studio/prompts';
 import { ReviewStatus } from '../composing/ReasoningNotes';
 import { ToolDetails } from '../mcp/ToolDetails';
+import { referencingSections } from '../references/referencing-sections';
 import type { ProjectTool } from '../prompt-repo/project-definitions';
 import type { CatalogRoot } from '../catalog/root-catalog';
-import {
-  BADGE_OUTLINE_CLASSES,
-  BUTTON_BASE_CLASSES,
-  BUTTON_DEFAULT_CLASSES,
-  BUTTON_SM_CLASSES,
-  cn,
-} from './ui-classes';
+import { BUTTON_BASE_CLASSES, BUTTON_DEFAULT_CLASSES, BUTTON_SM_CLASSES, cn } from './ui-classes';
 
 function ChipRow({ label, values }: { label: string; values: readonly string[] }): React.JSX.Element | null {
   if (values.length === 0) return null;
@@ -78,13 +73,10 @@ export function Inspector({
 }: InspectorProps): React.JSX.Element | null {
   if (!node) return null;
 
-  const kindBadge = <span className={cn(BADGE_OUTLINE_CLASSES, 'font-mono uppercase')}>{node.kind}</span>;
-
   if (node.data.kind === 'section') {
     const section = node.data.node;
     return (
       <div className="flex min-w-0 flex-col gap-4 p-5 [overflow-wrap:anywhere]">
-        {kindBadge}
         <h2 className="text-xl font-semibold tracking-tight">{section.title}</h2>
 
         <ChipRow label="Variables" values={section.variables} />
@@ -132,14 +124,10 @@ export function Inspector({
   }
 
   if (node.data.kind === 'variable' || node.data.kind === 'tool' || node.data.kind === 'file') {
-    const referencingSections = model.edges
-      .filter((edge) => edge.kind !== 'contains' && edge.target === node.id)
-      .map((edge) => model.nodes.find((candidate) => candidate.id === edge.source))
-      .filter((candidate): candidate is PromptGraphNode => candidate !== undefined);
+    const sections = referencingSections(model, node.id);
 
     return (
       <div className="flex min-w-0 flex-col gap-4 p-5 [overflow-wrap:anywhere]">
-        {kindBadge}
         <h2 className="break-all font-mono text-sm font-semibold">{node.label}</h2>
         {node.data.kind === 'tool' && <ToolDetails name={node.data.name} projectTools={projectTools} />}
         {node.data.kind === 'file' && (
@@ -151,11 +139,11 @@ export function Inspector({
         )}
         <div className="flex flex-col gap-1">
           <span className="text-xs text-muted-foreground">Referenced by</span>
-          {referencingSections.length === 0 ? (
+          {sections.length === 0 ? (
             <p className="text-xs text-muted-foreground">No sections reference this {node.data.kind}.</p>
           ) : (
             <ul className="flex flex-col gap-1">
-              {referencingSections.map((section) => (
+              {sections.map((section) => (
                 <li key={section.id} className="rounded-md bg-muted px-2 py-1 text-xs">
                   {section.label}
                 </li>
@@ -171,7 +159,6 @@ export function Inspector({
   if (!selectedRoot) return null;
   return (
     <div className="flex min-w-0 flex-col gap-4 p-5 [overflow-wrap:anywhere]">
-      {kindBadge}
       <h2 className="text-sm font-semibold">{selectedRoot.title}</h2>
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <dt>Status</dt>

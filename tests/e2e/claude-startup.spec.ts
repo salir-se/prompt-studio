@@ -192,20 +192,46 @@ test('preview a linked source file and import an editable copy from Graph', asyn
     const contents = page.getByRole('textbox', { name: 'Referenced file contents' });
     const preview = page.getByRole('region', { name: 'Source file contents' });
     await expect(preview).toHaveText(original);
-    await expect(preview.locator('mark')).toHaveText('# Setup');
+    const heading = preview.locator('mark');
+    await expect(heading).toHaveText('# Setup');
+    await heading.hover();
+    const details = page.getByRole('tooltip').filter({ hasText: 'Linked heading' });
+    await expect(details).toBeVisible();
+    await expect(details).toContainText('Line 1');
+    await expect(details).toContainText('docs/guide.md#setup');
+    await expect(details).toContainText('CLAUDE.md');
+    await expect(details).toContainText('Instructions');
+    await page.keyboard.press('Escape');
+    await expect(details).toBeHidden();
+    await expect(preview).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(heading).toBeFocused();
+    await expect(details).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(details).toBeHidden();
+    await expect(preview).toHaveText(original);
     await expect(contents).toHaveCount(0);
+    const back = page.getByRole('button', { name: 'Back to graph', exact: true });
+    await back.click();
+    await expect(preview).toHaveCount(0);
+    await expect(node).toBeFocused();
     expect(await project()).toEqual(before);
 
     // Then only the explicitly imported copy can be edited and survives a reload
+    await node.click();
     await page.getByRole('button', { name: 'Import into project' }).click();
     await expect(contents).toBeEditable();
     await expect(contents).toHaveValue(original);
     expect((await project()).files).toContain('docs/guide.md');
     await contents.fill('# Setup\n\nStudio edits.\n');
+    page.once('dialog', (dialog) => dialog.dismiss());
+    await back.click();
+    await expect(contents).toHaveValue(/Studio edits\./);
     await page.getByRole('button', { name: 'Save file', exact: true }).click();
     await expect(page.getByRole('region', { name: 'Referenced file editor' })).toContainText('Saved on this computer');
-    await page.getByRole('button', { name: 'Close file' }).click();
+    await back.click();
     await expect(contents).toHaveCount(0);
+    await expect(node).toBeFocused();
     await page.reload();
     await expect(node).toContainText('Found: docs/guide.md#setup');
     await node.click();
@@ -253,7 +279,7 @@ test('automatically import @ references at startup and when applying edits to CL
     await expect(page.getByRole('heading', { name: 'prompts/ps-vocabulary.md' })).toBeVisible();
     await expect(contents).toBeEditable();
     await expect(contents).toHaveValue('Project vocabulary');
-    await page.getByRole('button', { name: 'Close file' }).click();
+    await page.getByRole('button', { name: 'Back to graph' }).click();
     await expect(contents).toHaveCount(0);
 
     // Then applying a new @ reference imports only that file, without altering the checkout
