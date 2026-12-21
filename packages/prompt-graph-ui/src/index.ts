@@ -16,6 +16,7 @@
 // is exhaustively testable without mounting anything, which is why it lives
 // apart from the canvas rather than inside it.
 
+export { MarkdownModeToggle, type MarkdownMode } from './MarkdownModeToggle';
 export { FragmentEditDialog, type FragmentEditDialogProps } from './FragmentEditDialog';
 export { FragmentNode, type FragmentNodeProps } from './FragmentNode';
 export { HighlightedPromptText, type HighlightedPromptTextProps, HighlightedTokenSpans } from './HighlightedPromptText';
@@ -29,6 +30,9 @@ export {
 } from './layout';
 export {
   MarkdownWithMermaid,
+  PromptLinkContext,
+  MarkdownNavigation,
+  MarkdownNavigationContext,
   type MarkdownWithMermaidProps,
   MermaidDiagram,
   type MermaidDiagramProps,

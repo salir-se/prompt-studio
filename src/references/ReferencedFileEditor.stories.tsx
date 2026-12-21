@@ -2,6 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
 import '../index.css';
 import { ReferencedFileEditor } from './ReferencedFileEditor';
+import { fileReadError } from './file-read-error';
+import { StudioRequestError } from '../prompt-repo/prompt-repo-client';
 
 const editor = {
   file: { path: 'skills/summary/references/rules.md', text: '# Evidence\nCite sources.', hash: 'baseline' },
@@ -10,6 +12,7 @@ const editor = {
   loading: false,
   saving: false,
   error: undefined,
+  readError: undefined,
   saved: false,
   active: true,
   source: undefined,
@@ -56,7 +59,11 @@ export const OpenError: Story = {
       ...editor,
       file: undefined,
       dirty: false,
-      error: 'This file is not editable UTF-8 text. Export the project to edit it externally.',
+      readError: {
+        ...fileReadError(new StudioRequestError('Bad gateway', 502)),
+        path: editor.file.path,
+        retry: fn(async () => undefined),
+      },
     },
   },
 };

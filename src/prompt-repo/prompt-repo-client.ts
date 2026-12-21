@@ -101,8 +101,15 @@ export async function studioJson<T = unknown>(
   }
 }
 
-export async function loadStartup(projectId: string, revision: number, folder: string, preview = '') {
+export async function loadStartup(
+  projectId: string,
+  revision: number,
+  folder: string,
+  preview = '',
+  source?: 'checkout',
+) {
   const params = new URLSearchParams({ projectId, revision: String(revision), folder, preview });
+  if (source) params.set('source', source);
   const data = await studioJson<ClaudeStartup>('/__studio/prompt-repo/claude-startup?' + params);
   if (![data?.startup, data?.later, data?.configuration, data?.warnings, data?.folders].every(Array.isArray))
     throw new Error('Startup discovery is unavailable on this server.');

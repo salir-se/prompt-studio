@@ -159,8 +159,9 @@ test('preview a linked source file and import an editable copy from Graph', asyn
   try {
     // Given a startup instruction that links to a guide outside the imported project
     const guide = path.join(dir, 'docs/guide.md');
-    const original = '# Setup\n\nOriginal instructions.\n';
+    const original = '# Setup\n\nOriginal instructions. [More](../README.md#overview)\n';
     await mkdir(path.dirname(guide));
+    await writeFile(path.join(dir, 'README.md'), '# Overview\n\nRead the whole project.');
     await writeFile(guide, original);
     await writeFile(path.join(dir, 'CLAUDE.md'), '# Instructions\n\nSee [Setup](docs/guide.md#setup).\n');
     const git = (...args: string[]) => execFileSync('git', args, { cwd: dir });
@@ -187,8 +188,31 @@ test('preview a linked source file and import an editable copy from Graph', asyn
     const before = await project();
     expect(before.files).not.toContain('docs/guide.md');
 
-    // When the user previews the guide, Studio leaves the project unchanged
+    // When a gateway fails once, the user can report the failure and retry without importing
+    await page.route(
+      '**/__studio/prompt-repo/source-file?*',
+      (route) => route.fulfill({ status: 502, contentType: 'text/html', body: '<p>private gateway detail</p>' }),
+      { times: 1 },
+    );
     await node.click();
+    const panel = page.getByRole('region', { name: 'Referenced file editor' });
+    const alert = panel.getByRole('alert');
+    await expect(alert).toContainText('HTTP 502');
+    await expect(alert).toContainText(/gateway/i);
+    await expect(alert).toContainText(/tunnel/i);
+    await expect(panel).not.toContainText('Import an editable copy');
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await panel.getByRole('button', { name: 'Copy error details' }).click();
+    await expect(panel.getByRole('status')).toHaveText('Copied.');
+    const report = await page.evaluate(() => navigator.clipboard.readText());
+    expect(report).toContain('GET /__studio/prompt-repo/source-file\n');
+    expect(report).toContain('HTTP 502');
+    expect(report).toContain('Linked heading: yes');
+    expect(report).toContain('Steps: Graph');
+    expect(report).toContain(new URL(page.url()).origin);
+    expect(report).not.toContain(before.projectId);
+    expect(report).not.toMatch(/guide\.md|setup|private gateway|projectId=|CLAUDE\.md/i);
+    await panel.getByRole('button', { name: 'Retry' }).click();
     const contents = page.getByRole('textbox', { name: 'Referenced file contents' });
     const preview = page.getByRole('region', { name: 'Source file contents' });
     await expect(preview).toHaveText(original);
@@ -210,6 +234,29 @@ test('preview a linked source file and import an editable copy from Graph', asyn
     await page.keyboard.press('Escape');
     await expect(details).toBeHidden();
     await expect(preview).toHaveText(original);
+    const raw = panel.getByRole('button', { name: 'Raw', exact: true });
+    const rendered = panel.getByRole('button', { name: 'Rendered', exact: true });
+    await expect(raw).toHaveAttribute('aria-pressed', 'true');
+    await rendered.click();
+    await expect(preview.getByRole('heading', { name: 'Setup' }).locator('mark')).toBeInViewport();
+    await heading.hover();
+    await expect(details).toContainText('docs/guide.md#setup');
+    await preview.getByRole('link', { name: 'More' }).click();
+    await expect(panel.locator('mark:visible')).toHaveText('Overview');
+    await panel.getByRole('button', { name: 'Copy link to file' }).click();
+    const link = await page.evaluate(() => navigator.clipboard.readText());
+    expect(link).toBe(page.url());
+    const fresh = await page.context().newPage();
+    await fresh.goto(link);
+    const restored = fresh.getByRole('region', { name: 'Referenced file editor' });
+    await expect(restored.locator('mark:visible')).toHaveText('Overview');
+    await restored.getByRole('button', { name: 'Back', exact: true }).click();
+    await expect(restored.locator('mark:visible')).toHaveText('Setup');
+    await fresh.close();
+    await page.goBack();
+    await expect(preview.getByRole('link', { name: 'More' })).toBeFocused();
+    await raw.click();
+    await expect(preview).toHaveText(original);
     await expect(contents).toHaveCount(0);
     const back = page.getByRole('button', { name: 'Back to graph', exact: true });
     await back.click();
@@ -219,11 +266,23 @@ test('preview a linked source file and import an editable copy from Graph', asyn
 
     // Then only the explicitly imported copy can be edited and survives a reload
     await node.click();
+    await rendered.click();
     await page.getByRole('button', { name: 'Import into project' }).click();
+    await expect(raw).toHaveAttribute('aria-pressed', 'true');
     await expect(contents).toBeEditable();
     await expect(contents).toHaveValue(original);
     expect((await project()).files).toContain('docs/guide.md');
     await contents.fill('# Setup\n\nStudio edits.\n');
+    await contents.press('End');
+    await page.keyboard.insertText('**Preview only**');
+    await rendered.click();
+    await expect(contents).toBeHidden();
+    await expect(panel.locator('strong')).toHaveText('Preview only');
+    await expect(panel).toContainText('Unsaved changes');
+    await raw.click();
+    await expect(contents).toBeFocused();
+    await contents.press('ControlOrMeta+z');
+    await expect(contents).toHaveValue('# Setup\n\nStudio edits.\n');
     page.once('dialog', (dialog) => dialog.dismiss());
     await back.click();
     await expect(contents).toHaveValue(/Studio edits\./);
@@ -238,6 +297,126 @@ test('preview a linked source file and import an editable copy from Graph', asyn
     await expect(contents).toBeEditable();
     await expect(contents).toHaveValue(/Studio edits\./);
     expect(await readFile(guide, 'utf8')).toBe(original);
+    expect(git('status', '--porcelain').toString()).toBe('');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('rendered prompt links open the linked heading in Studio and offer import without losing the draft', async ({
+  page,
+  agent,
+}) => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'studio-rendered-links-'));
+  try {
+    const text = '# Project\n\n[Setup](docs/guide.md#setup) and [Vocabulary](@docs/terms.md).\n';
+    await mkdir(path.join(dir, 'docs'));
+    await writeFile(path.join(dir, 'CLAUDE.md'), text);
+    await writeFile(path.join(dir, 'docs/terms.md'), '# Terms\n\nProject vocabulary');
+    await writeFile(path.join(dir, 'README.md'), '# Repository\n\nWelcome to the project.');
+    await writeFile(
+      path.join(dir, 'docs/guide.md'),
+      '# Guide\n\n## Setup\n\nRead this first. [Terms](./terms.md)\n\n' +
+        'More context.\n\n'.repeat(30) +
+        '[Overview](../README.md)\n\n' +
+        'Long guide.\n\n'.repeat(80),
+    );
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: dir });
+    git('init', '-q');
+    git('add', '.');
+    git('-c', 'user.name=Tester', '-c', 'user.email=test@example.com', 'commit', '-qm', 'Docs');
+    await agent.call('open_local_project', { path: dir });
+    await page.getByRole('button', { name: 'View startup sequence' }).click();
+    await page.getByRole('button', { name: 'Import as project' }).click();
+    await page
+      .getByRole('dialog', { name: 'Context graph' })
+      .getByRole('button', { name: /prompts\/claude\.md/ })
+      .click();
+    await expect(page.getByRole('textbox', { name: 'Prompt markdown' })).toHaveValue(text);
+    await page.keyboard.press('Alt+2');
+    await page.locator('.react-flow__node[data-id="root:claude"]').click();
+    await page.getByRole('button', { name: 'Edit markdown' }).click();
+    const prompt = page.getByTestId('fragment-edit-dialog');
+    const draft = text + '\nUnapplied changes. [Missing](missing.md) [External](https://example.com)';
+    await prompt.locator('textarea').fill(draft);
+    await prompt.getByRole('button', { name: 'Rendered' }).click();
+    const url = page.url();
+    await expect(prompt.getByRole('link', { name: 'External' })).toHaveAttribute('target', '_blank');
+    const setup = prompt.getByRole('link', { name: 'Setup' });
+    await setup.click();
+    const guide = prompt.getByRole('region', { name: 'docs/guide.md', exact: true });
+    const back = prompt.getByRole('button', { name: 'Back', exact: true });
+    await expect(guide.locator('mark')).toHaveText('Setup');
+    await expect(guide).toContainText('Read this first.');
+    const copy = guide.getByRole('button', { name: 'Import into project' });
+    await expect(copy).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+    await expect(prompt.getByRole('button', { name: 'Apply', exact: true })).toBeHidden();
+    const overview = guide.getByRole('link', { name: 'Overview' });
+    const content = guide.getByRole('region', { name: 'Source file contents' });
+    await overview.focus();
+    await overview.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    const scroll = await content.evaluate((el) => el.scrollTop);
+    expect(scroll).toBeGreaterThan(0);
+    await overview.press('Enter');
+    const readme = prompt.getByRole('region', { name: 'README.md', exact: true });
+    await expect(readme).toContainText('Welcome to the project.');
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+    const deepLink = page.url();
+    expect(decodeURIComponent(deepLink)).toContain('README.md');
+    expect(decodeURIComponent(deepLink)).toContain('guide.md#setup');
+    expect(decodeURIComponent(deepLink)).not.toContain('Unapplied');
+    await page.goBack();
+    await expect(overview).toBeFocused();
+    expect(await content.evaluate((el) => el.scrollTop)).toBe(scroll);
+    await page.goBack();
+    await expect(setup).toBeFocused();
+    await expect(page).toHaveURL(url);
+    await page.goForward();
+    await expect(guide.locator('mark')).toHaveText('Setup');
+    await page.goForward();
+    await expect(readme).toContainText('Welcome to the project.');
+    await back.click();
+    await expect(guide).toBeVisible();
+    const fresh = await page.context().newPage();
+    await fresh.goto(deepLink);
+    const reader = fresh.getByTestId('fragment-edit-dialog');
+    await expect(reader).toContainText('Welcome to the project.');
+    await reader.getByRole('button', { name: 'Back', exact: true }).click();
+    await expect(reader.locator('mark')).toHaveText('Setup');
+    await reader.getByRole('button', { name: 'Back', exact: true }).click();
+    await expect(reader.getByRole('link', { name: 'Setup' })).toBeVisible();
+    await fresh.close();
+    await overview.click();
+    await readme.getByRole('button', { name: 'Import into project' }).click();
+    await expect(readme).toContainText('Project copy');
+    await back.click();
+    await expect(copy).toBeVisible();
+    await back.click();
+    await expect(setup).toBeFocused();
+    await setup.press('Enter');
+    await copy.click();
+    await expect(guide).toContainText('Project copy');
+    await expect(copy).toHaveCount(0);
+    await back.click();
+    await setup.click();
+    await expect(guide).toContainText('Project copy');
+    await expect(guide.locator('mark')).toHaveText('Setup');
+    await guide.getByRole('link', { name: 'Terms' }).click();
+    const vocabulary = prompt.getByRole('region', { name: 'prompts/terms.md', exact: true });
+    await expect(vocabulary).toContainText('Project vocabulary');
+    await back.click();
+    await expect(guide).toBeVisible();
+    await page.keyboard.press('Escape');
+    await prompt.getByRole('link', { name: 'Vocabulary' }).click();
+    await expect(vocabulary).toContainText('Project vocabulary');
+    await page.keyboard.press('Escape');
+    await prompt.getByRole('link', { name: 'Missing' }).click();
+    await expect(prompt.getByRole('region', { name: 'missing.md', exact: true })).toContainText('Missing');
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(url);
+    await prompt.getByRole('button', { name: 'Raw' }).click();
+    await expect(prompt.locator('textarea')).toHaveValue(draft);
     expect(git('status', '--porcelain').toString()).toBe('');
   } finally {
     await rm(dir, { recursive: true, force: true });

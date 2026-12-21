@@ -226,3 +226,91 @@ it('saves and displays the same formatted Markdown in referenced files', async (
   expect(result.current.draft).toBe(text);
   expect(result.current.dirty).toBe(false);
 });
+
+it('retries the same failed source read with its heading and original focus target', async () => {
+  // Given a gateway error that includes private content
+  const { result, workspace, draft } = setup();
+  const opener = document.createElement('button');
+  const focus = vi.spyOn(opener, 'focus');
+  document.body.append(opener);
+  vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+    callback(0);
+    return 1;
+  });
+  vi.mocked(fetch).mockResolvedValueOnce(new Response('<p>private gateway detail</p>', { status: 502 }));
+  try {
+    await act(() => result.current.openSource('private-id', file.path, opener, 'private-heading'));
+    expect(result.current.active).toBe(true);
+    const report = result.current.readError!.details;
+    expect(report).toContain('GET /__studio/prompt-repo/source-file\n');
+    expect(report).toContain('HTTP 502');
+    expect(report).toContain('Linked heading: yes');
+    expect(report).toContain(window.location.origin);
+    expect(report).toMatch(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/);
+    expect(report).not.toMatch(/rules\.md|private|projectId=|\?/i);
+    // When the user retries, only the original read is repeated
+    await act(() => result.current.readError!.retry!());
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(fetch).mock.calls[1]).toEqual(vi.mocked(fetch).mock.calls[0]);
+    expect(result.current.readError).toBeUndefined();
+    expect(result.current.source?.fragment).toBe('private-heading');
+    expect(result.current.file).toEqual(file);
+    expect(workspace.importReference).not.toHaveBeenCalled();
+    expect(draft).not.toHaveBeenCalled();
+    // Then Back still returns to the graph node
+    act(() => result.current.close());
+    expect(focus).toHaveBeenCalledOnce();
+  } finally {
+    opener.remove();
+  }
+});
+
+it('restores a project draft after a network failure and a successful read retry', async () => {
+  const { result } = setup();
+  const key = 'prompt-studio-file:project:docs/rules.md';
+  sessionStorage.setItem(key, JSON.stringify({ hash: file.hash, text: 'Keep my draft' }));
+  vi.mocked(fetch).mockRejectedValueOnce(new TypeError('secret'));
+  await act(() => result.current.open(file.path));
+  expect(result.current.readError?.details).toContain('GET /__studio/prompt-repo/file\n');
+  expect(result.current.readError?.details).toContain('No HTTP status');
+  expect(result.current.readError?.details).not.toContain('secret');
+  await act(() => result.current.readError!.retry!());
+  expect(result.current.draft).toBe('Keep my draft');
+  expect(result.current.error).toContain('Recovered unsaved file edits');
+  expect(result.current.readError).toBeUndefined();
+});
+
+it.each([{ projectId: 'other' }, { revision: 2 }])(
+  'prevents retrying a previous workspace read after %o',
+  async (change) => {
+    const { result, workspace, rerender } = setup();
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ error: 'offline' }, { status: 503 }));
+    await act(() => result.current.open(file.path));
+    expect(result.current.readError?.retry).toBeDefined();
+    workspace.project = { ...workspace.project!, ...change };
+    rerender();
+    expect(result.current.readError?.retry).toBeUndefined();
+    act(() => result.current.close());
+    expect(result.current.readError).toBeUndefined();
+    expect(result.current.active).toBe(false);
+    expect(fetch).toHaveBeenCalledOnce();
+  },
+);
+
+it.each([
+  [403, 'origin_denied', 'STUDIO_ALLOWED_ORIGINS'],
+  [403, 'secret', 'direct connection'],
+  [409, 'secret', 'latest project'],
+  [404, 'secret', 'tracked file'],
+  [504, 'secret', 'timed out'],
+] as const)(
+  'gives specific guidance on HTTP %s (%s) without copying server details',
+  async (status, code, expected) => {
+    const { result } = setup();
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ code, error: 'secret message' }, { status }));
+    await act(() => result.current.openSource('private-id', file.path));
+    expect(result.current.readError?.advice).toContain(expected);
+    expect(result.current.readError?.details).not.toMatch(/secret|private-id|rules.md/);
+    expect(result.current.error).toBeUndefined();
+  },
+);

@@ -1,4 +1,4 @@
-import { MarkdownWithMermaid } from '@prompt-studio/prompt-graph-ui';
+import { MarkdownWithMermaid, MarkdownNavigation } from '@prompt-studio/prompt-graph-ui';
 import { Button } from '@prompt-studio/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@prompt-studio/ui/tabs';
 import { TimelineScrollRegion } from '@prompt-studio/ui/timeline-scroll-region';
@@ -97,11 +97,13 @@ export function PromptWriter({
         )}
         {preview && (
           <TabsContent value="preview" className="studio-writing-preview flex min-h-0 flex-1 flex-col">
-            <TimelineScrollRegion className="min-h-0 flex-1" viewportClassName="p-4 sm:p-6">
-              <div className="studio-document-preview">
-                <MarkdownWithMermaid text={text} />
-              </div>
-            </TimelineScrollRegion>
+            <MarkdownNavigation>
+              <TimelineScrollRegion className="min-h-0 flex-1" viewportClassName="p-4 sm:p-6">
+                <div className="studio-document-preview">
+                  <MarkdownWithMermaid text={text} />
+                </div>
+              </TimelineScrollRegion>
+            </MarkdownNavigation>
           </TabsContent>
         )}
         <TabsContent

@@ -2,9 +2,16 @@
 
 **Status** Implemented
 
-As a developer, I want to turn the preview into an editable project so I can work safely on a copy.
+As a developer, I want to copy a reviewed setup into a new project or one instruction into my current project so I can edit it safely.
 
 ## Acceptance examples
+
+- **Given** a project with an existing loading sequence, **when** I choose one Claude Code rule
+  in **Add existing**, save it and reload, **then** the new prompt retains its source path and
+  the original prompts, loading sequence and checkout are unchanged.
+- **Given** a draft with a link to a guide, **when** I follow a second link from the guide and
+  use browser Back twice, **then** I return to my draft. Forward reopens the guide.
+  A copied link opens the linked heading in another tab without sharing my draft text.
 
 - **Given** a prompt with an eligible `@path` import and a Markdown link to a tracked guide,
   **when** I import the project, **then** Graph opens an editable copy of the import and lets me
@@ -30,6 +37,8 @@ As a developer, I want to turn the preview into an editable project so I can wor
 - [Import a local setup](../user-journeys/20261219-import-a-local-setup.md)
 
 ## Verified by
+
+- [tests/e2e/adopt-startup.spec.ts](../../tests/e2e/adopt-startup.spec.ts)
 
 - [tests/e2e/startup-control.spec.ts](../../tests/e2e/startup-control.spec.ts)
 - [tests/e2e/claude-startup.spec.ts](../../tests/e2e/claude-startup.spec.ts)

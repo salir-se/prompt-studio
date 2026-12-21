@@ -9,7 +9,9 @@ import { Textarea } from '@prompt-studio/ui/textarea';
 import { useEffect, useRef, useState } from 'react';
 import { WorkflowPatternPicker } from '../design/WorkflowPatternPicker';
 import type { ProjectDefinitions } from '../prompt-repo/project-definitions';
-import { resolveProjectReference } from '../references-resolver';
+import type { WorkspaceProject } from '../prompt-repo/prompt-repo-client';
+import { documentResolver } from '../references/document-resolver';
+import type { ClaudeStartup } from '../prompt-repo/claude-startup';
 import { ShortcutControl } from '../shortcuts/ShortcutControl';
 import { AdoptionDependencies } from './AdoptionDependencies';
 import {
@@ -21,6 +23,7 @@ import {
   inspectAdoption,
 } from './adopt-prompt';
 import { readAdoptionFiles } from './read-adoption-files';
+import { StartupFilePicker } from './StartupFilePicker';
 
 export interface AdoptionInitial {
   text: string;
@@ -29,6 +32,7 @@ export interface AdoptionInitial {
 }
 export interface AdoptPromptDialogProps {
   initial?: AdoptionInitial;
+  project?: WorkspaceProject;
   definitions: ProjectDefinitions;
   existingIds: readonly string[];
   projectFiles?: readonly string[];
@@ -38,16 +42,20 @@ export interface AdoptPromptDialogProps {
 
 export function AdoptPromptDialog({
   initial,
+  project,
   definitions,
   existingIds,
   projectFiles = [],
   onAdopt,
   onClose,
 }: AdoptPromptDialogProps) {
-  const [intake, setIntake] = useState({
-    text: initial?.text ?? '',
-    filename: initial?.filename ?? 'imported-prompt.md',
-  });
+  const [showStartup, setShowStartup] = useState(false);
+  const [intake, setIntake] = useState<{ text: string; filename: string; startupPath?: string; references?: string[] }>(
+    {
+      text: initial?.text ?? '',
+      filename: initial?.filename ?? 'imported-prompt.md',
+    },
+  );
   const [attachments, setAttachments] = useState<AdoptionAttachment[]>([]);
   const [variables, setVariables] = useState<Record<string, { purpose: string; sample: string }>>({});
   const [tools, setTools] = useState<AdoptionTool[]>(() => {
@@ -67,9 +75,20 @@ export function AdoptPromptDialog({
   const fileInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
   const opener = useRef<HTMLElement | null>(null);
-  const source = inspectAdoption(intake.text, intake.filename, existingIds, initial?.existing);
+  const source = inspectAdoption(intake.text, intake.filename, existingIds, initial?.existing, intake.startupPath);
   const folder = source.path.slice(0, source.path.lastIndexOf('/'));
   const files = [...projectFiles, ...attachments.map((file) => `${folder}/${file.path}`)];
+  const resolve = documentResolver(
+    project ?? null,
+    source.path,
+    intake.startupPath ? { source: intake.startupPath, files: intake.references ?? [] } : undefined,
+    undefined,
+    files,
+  );
+  const references = source.references.map((reference) => ({
+    ...reference,
+    state: resolve(reference.path, reference.loadBeforeBody).state,
+  }));
   const dirty = changed || attachments.length > 0;
   useLinkGuard(dirty || busy);
   useEffect(() => {
@@ -99,6 +118,26 @@ export function AdoptPromptDialog({
     } finally {
       setBusy(false);
     }
+  }
+  function chooseStartup(file: NonNullable<ClaudeStartup['preview']>) {
+    if (dirty && !window.confirm('Replace this adoption draft with the selected instruction?')) return;
+    setIntake({
+      text: file.text,
+      filename: file.path.split('/').at(-1)!,
+      startupPath: file.path,
+      references: file.references,
+    });
+    setAttachments([]);
+    setChanged(true);
+    setError(null);
+    setShowStartup(false);
+    requestAnimationFrame(() => {
+      const field = sourceInput.current;
+      if (!field) return;
+      field.focus();
+      field.setSelectionRange(0, 0);
+      field.scrollTop = 0;
+    });
   }
   async function submit() {
     if (busy) return;
@@ -186,6 +225,11 @@ export function AdoptPromptDialog({
                     <Button type="button" variant="outline" size="sm" onClick={() => folderInput.current?.click()}>
                       Choose skill folder
                     </Button>
+                    {project && (
+                      <Button type="button" variant="outline" size="sm" onClick={() => setShowStartup(true)}>
+                        Claude Code loading sequence
+                      </Button>
+                    )}
                     <input
                       ref={fileInput}
                       type="file"
@@ -210,6 +254,11 @@ export function AdoptPromptDialog({
                       }}
                     />
                   </div>
+                )}
+                {intake.startupPath && (
+                  <p className="break-all text-xs text-muted-foreground">
+                    From <code>{intake.startupPath}</code>
+                  </p>
                 )}
                 <label htmlFor="adoption-source" className="flex min-h-0 flex-1 flex-col gap-1 text-xs font-medium">
                   Existing prompt
@@ -265,9 +314,7 @@ export function AdoptPromptDialog({
                         }{' '}
                         variables to define
                       </p>
-                      {source.references.some(
-                        (reference) => resolveProjectReference(reference.path, source.path, files).state !== 'Found',
-                      ) && (
+                      {references.some(({ state }) => state !== 'Found' && state !== 'Source') && (
                         <p className="font-medium text-amber-700 dark:text-amber-300">
                           Some file references need attention. Review their status below before saving.
                         </p>
@@ -313,19 +360,17 @@ export function AdoptPromptDialog({
                       <fieldset className="min-w-0 rounded-lg border p-3 text-xs">
                         <legend className="px-1 font-medium">File references</legend>
                         <ul className="space-y-1">
-                          {source.references.map((reference) => (
+                          {references.map((reference) => (
                             <li className="break-all" key={reference.path}>
-                              <code>{reference.path}</code> ·{' '}
-                              <span className="font-medium">
-                                {resolveProjectReference(reference.path, source.path, files).state}
-                              </span>{' '}
-                              · {reference.loadBeforeBody ? 'Load before prompt (@)' : 'Reference'}
+                              <code>{reference.path}</code> · <span className="font-medium">{reference.state}</span> ·{' '}
+                              {reference.loadBeforeBody ? 'Load before prompt (@)' : 'Reference'}
                             </li>
                           ))}
                         </ul>
                         <p className="mt-2 text-muted-foreground">
-                          {attachments.length} supplied files will be preserved. Status uses the open project and
-                          supplied files. Loading remains the host’s responsibility.
+                          {intake.references
+                            ? 'Source means the file is in the original checkout. After saving, open it in Graph to inspect or import a copy.'
+                            : `${attachments.length} supplied files will be preserved. Status uses the open project and supplied files. Loading remains the host’s responsibility.`}
                         </p>
                         {attachments.length > 0 && (
                           <ul className="mt-1 space-y-1">
@@ -392,6 +437,9 @@ export function AdoptPromptDialog({
             </ShortcutControl>
           </div>
         </form>
+        {showStartup && project && (
+          <StartupFilePicker project={project} onChoose={chooseStartup} onClose={() => setShowStartup(false)} />
+        )}
       </DialogContent>
     </Dialog>
   );

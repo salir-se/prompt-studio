@@ -14,7 +14,7 @@ that still needs an implementation. See the [record conventions](../README.md#ho
 | Capability | Product goal | Status |
 | --- | --- | --- |
 | [Claude Code startup preview](20261219-claude-code-startup-preview.md) | Predict the instructions and triggers associated with a launch folder. | Implemented |
-| [Import a Claude Code setup](20261219-startup-import.md) | Build an editable project from a reviewed launch folder. | Implemented |
+| [Import a Claude Code setup](20261219-startup-import.md) | Import a reviewed setup or add one instruction to the open project. | Implemented |
 | [Project resumption](20261219-project-resumption.md) | Reopen the intended project without replacing pending work. | Implemented |
 | [Document discovery](20261219-document-discovery.md) | Find prompts and skills by project grouping or source path. | Implemented |
 | [Loading plans](20261219-loading-plans.md) | Order documents and connect conditional paths without running the plan. | Implemented |

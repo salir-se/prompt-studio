@@ -1,6 +1,29 @@
 import { textContrast } from '../../src/release/browser-text-contrast';
 import { expect, test } from './helpers/ui-contract-fixture';
 
+test('the workflow preview follows Studio theme changes without changing the Mermaid source', async ({ page }) => {
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  const source = page.getByRole('textbox', { name: 'Major workflow Mermaid' });
+  const graph = 'flowchart LR\n  A[Input] --> B[Prompt] --> C[Output]';
+  await source.fill(graph);
+  const preview = page.getByRole('region', { name: 'Workflow preview' });
+  const image = preview.getByRole('img', { name: 'Mermaid diagram' });
+  await expect(image).toBeVisible();
+  for (const scheme of ['light', 'dark']) {
+    await page.evaluate((value) => document.documentElement.classList.toggle('dark', value === 'dark'), scheme);
+    await expect(image).toHaveCSS('color-scheme', scheme);
+    await expect(source).toHaveValue(graph);
+    const palette = await image.evaluate((img) => {
+      const svg = decodeURIComponent(img.getAttribute('src') ?? '');
+      const theme = getComputedStyle(img);
+      return ['--foreground', '--muted-foreground', '--input'].every((name) =>
+        svg.includes(theme.getPropertyValue(name).trim()),
+      );
+    });
+    expect(palette).toBe(true);
+  }
+});
+
 test('saving a prompt Design declaration clears only that placeholder from the status bar', async ({ page }) => {
   const editor = page.getByRole('textbox', { name: 'Prompt markdown', exact: true });
   await editor.fill('<mission>Write for {{customer}} about {{topic}}.</mission>');
@@ -103,6 +126,60 @@ test('the document workspace preserves usable editing space and reachable save a
   await expect(editor).toHaveValue('## Mission\nKeep the selected prompt after recovery.\n');
 });
 
+test('resize Explorer and Graph details independently without changing zoom or losing drafts', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  const editor = page.getByRole('textbox', { name: 'Prompt markdown' });
+  const explorer = page.getByTestId('prompt-studio-sidebar');
+  const divider = page.getByRole('separator', { name: 'Resize Explorer' });
+  const width = (element: typeof explorer) => element.evaluate((el) => el.clientWidth);
+  const initial = await width(explorer);
+  const text = await editor.inputValue();
+  await editor.fill(text + 'Draft');
+  await divider.press('ArrowRight', { timeout: 5000 });
+  await expect.poll(() => width(explorer)).toBeGreaterThan(initial);
+  const expanded = await width(explorer);
+  const toggle = page.getByRole('button', { name: 'Toggle prompt explorer' });
+  await toggle.click();
+  await expect(divider).toBeHidden();
+  await toggle.click();
+  await expect.poll(() => width(explorer)).toBe(expanded);
+  await expect(editor).toHaveValue(text + 'Draft');
+  await editor.fill(text);
+
+  await page.keyboard.press('Alt+2');
+  const canvas = page.getByTestId('prompt-graph-canvas');
+  await canvas.locator('.react-flow__node[data-id="section:mission"]').click();
+  const inspector = page.getByTestId('prompt-studio-inspector');
+  const handle = page.getByRole('separator', { name: 'Resize Graph details' });
+  const zoom = () =>
+    canvas.locator('.react-flow__viewport').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a);
+  const before = await width(inspector);
+  const scale = await zoom();
+  const height = (element: typeof explorer) => element.evaluate((el) => el.clientHeight);
+  const workspace = page.getByRole('complementary', { name: 'Prompt explorer' });
+  await expect.poll(() => height(canvas)).toBe(await height(workspace));
+  await expect.poll(() => height(inspector)).toBe(await height(workspace));
+  const box = (await handle.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x - 125, box.y + box.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(() => width(inspector)).toBeGreaterThan(before + 100);
+  expect(await width(explorer)).toBe(expanded);
+  expect(await height(canvas)).toBe(await height(workspace));
+  expect(await height(inspector)).toBe(await height(workspace));
+  expect(await zoom()).toBe(scale);
+  const resized = await width(inspector);
+  await page.setViewportSize({ width: 375, height: 667 });
+  await expect(handle).toBeHidden();
+  await expect(divider).toBeHidden();
+  await expect(page.getByRole('dialog', { name: 'Graph details' })).toBeVisible();
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.reload();
+  await expect.poll(() => width(explorer)).toBe(expanded);
+  await expect.poll(() => width(inspector)).toBe(resized);
+});
+
 test('resizing a desktop panel keeps its draft visible instead of opening Explorer over it', async ({ page }) => {
   // Given: the author explicitly reopens the desktop Explorer, then edits a variable.
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -111,8 +188,13 @@ test('resizing a desktop panel keeps its draft visible instead of opening Explor
   await page.getByRole('button', { name: 'Variables', exact: true }).click();
   await page.getByRole('button', { name: 'Add variable', exact: true }).click();
   await page.getByRole('textbox', { name: 'Name', exact: true }).fill('retained_input');
+  const handle = page.getByRole('separator', { name: 'Resize Variables' });
+  const before = (await handle.boundingBox())!.x;
+  await handle.press('ArrowLeft');
+  await expect.poll(async () => (await handle.boundingBox())!.x).toBeLessThan(before);
   // When: the viewport switches to compatibility mode.
   await page.setViewportSize({ width: 375, height: 667 });
+  await expect(handle).toBeHidden();
   // Then: the same unsaved form remains reachable without an unexpected covering drawer.
   await expect(page.getByRole('dialog', { name: 'Prompt explorer', exact: true })).not.toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('retained_input');

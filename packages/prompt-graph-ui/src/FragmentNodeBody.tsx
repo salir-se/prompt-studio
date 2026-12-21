@@ -1,4 +1,4 @@
-import { Markdown } from '@prompt-studio/help-system';
+import { MarkdownWithMermaid as Markdown, MarkdownNavigation } from './MarkdownWithMermaid';
 import type { PromptToken } from '@prompt-studio/prompts';
 import { HighlightedTokenSpans } from './HighlightedPromptText';
 
@@ -23,7 +23,9 @@ export function FragmentNodeBody({
       data-testid={mode === 'rendered' ? 'fragment-node-body-rendered' : undefined}
     >
       {mode === 'rendered' ? (
-        <Markdown text={text} />
+        <MarkdownNavigation>
+          <Markdown text={text} />
+        </MarkdownNavigation>
       ) : (
         <pre className="whitespace-pre-wrap break-words font-mono">
           <HighlightedTokenSpans tokens={tokens} />

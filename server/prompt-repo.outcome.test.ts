@@ -721,3 +721,150 @@ it('automatically imports eligible @ dependencies when applying edits and never 
     reopened.revision,
   );
 });
+
+it('follows only the validated Markdown links from an imported document, using saved copies along the way', async () => {
+  // Given a document that only links to README through its development guide
+  const dir = path.join(root, 'checkout');
+  const guide = 'docs/development.md';
+  const readme = 'README.md';
+  const leaf = 'docs/details.md';
+  const hidden = 'docs/secret.md';
+  const blocked = [hidden, 'docs/other.md', 'docs/untracked.md', 'docs/link.md', 'docs/binary.md', 'docs/large.md'];
+  await mkdir(path.join(dir, 'docs'), { recursive: true });
+  for (const [file, text] of Object.entries({
+    'CLAUDE.md': '[Guide](docs/development.md#setup)',
+    [guide]:
+      '[Readme](../README.md) ' +
+      blocked
+        .filter((p) => p !== 'docs/other.md')
+        .map((p) => '[Link](../' + p + ')')
+        .join(' '),
+    [readme]: '[Details](docs/details.md)',
+    [leaf]: 'Details',
+    [hidden]: '[Details](details.md)',
+    'docs/other.md': '[Details](details.md)',
+    'docs/link.md': '[Details](details.md)',
+    'docs/binary.md': '[Details](details.md)\0',
+    'docs/large.md': '[Details](details.md)' + 'x'.repeat(1024 * 1024),
+  }))
+    await writeFile(path.join(dir, file), text);
+  await git(['init', '-q'], dir);
+  await git(['add', '.'], dir);
+  await git(['commit', '-qm', 'Initial'], dir);
+  const request = (op: string, body?: unknown) =>
+    fetch(baseUrl + '/__studio/prompt-repo/' + op, {
+      headers: { [STUDIO_TOKEN_HEADER]: TOKEN, 'sec-fetch-site': 'same-origin' },
+      ...(body !== undefined && { method: 'POST', body: JSON.stringify(body) }),
+    });
+  const opened = await (await request('open', { path: dir })).json();
+  const startup = await (
+    await request('import-startup', {
+      projectId: opened.projectId,
+      revision: opened.revision,
+      folder: '',
+      paths: ['CLAUDE.md'],
+    })
+  ).json();
+  await writeFile(path.join(dir, 'docs/untracked.md'), '[Details](details.md)');
+  await rm(path.join(dir, 'docs/link.md'));
+  await symlink(path.join(dir, 'docs/other.md'), path.join(dir, 'docs/link.md'));
+  const identity = { projectId: startup.projectId, revision: startup.revision, id: 'claude' };
+  const get = (via: string[], path?: string) => {
+    const query = new URLSearchParams({ ...identity, revision: String(identity.revision) });
+    for (const step of via) query.append('via', step);
+    if (path) query.set('path', path);
+    return request((path ? 'source-file?' : 'source-references?') + query);
+  };
+  // When the user follows ../README.md and another relative link, the last file supplies the base.
+  expect(await (await get([guide])).json()).toEqual({ ok: true, source: guide, files: [readme] });
+  const preview = await (await get([guide], readme)).json();
+  expect(preview).toMatchObject({ path: readme, text: '[Details](docs/details.md)' });
+  expect(await (await get([guide, readme], leaf)).json()).toMatchObject({ path: leaf, text: 'Details' });
+  // Then an arbitrary base, skipped step, private or unavailable file cannot authorize any read or import.
+  for (const step of blocked) expect((await get([guide, step], leaf)).status, step).toBe(400);
+  expect((await get([readme], leaf)).status).toBe(400);
+  expect((await get([guide], leaf)).status).toBe(400);
+  expect((await get([guide, 'docs/../README.md'], leaf)).status).toBe(400);
+  const copy = { ...identity, path: readme, expectedHash: preview.hash };
+  expect((await request('import-reference', { ...copy, via: ['docs/other.md'] })).status).toBe(400);
+  const imported = await (await request('import-reference', { ...copy, via: [guide] })).json();
+  expect(imported.files).toContain(readme);
+  identity.revision = imported.revision;
+  // A changed source cannot override a copied intermediate or an already validated link on a later request.
+  await writeFile(path.join(dir, readme), 'Different on disk');
+  expect(await (await get([guide, readme])).json()).toEqual({ ok: true, source: readme, files: [leaf] });
+  await writeFile(path.join(dir, guide), 'Link removed');
+  expect((await get([guide, readme], leaf)).status).toBe(400);
+  await writeFile(path.join(dir, guide), '[Loop](development.md)');
+  expect((await get(Array(9).fill(guide))).status).toBe(400);
+});
+
+it('offers a different launch folder from the original checkout without switching the imported project', async () => {
+  // Given a saved startup import and an instruction added to its checkout afterwards
+  const dir = path.join(root, 'checkout');
+  await mkdir(dir);
+  await writeFile(path.join(dir, 'CLAUDE.md'), 'Original');
+  await git(['init', '-q'], dir);
+  await git(['add', '.'], dir);
+  await git(['commit', '-qm', 'Initial'], dir);
+  const api = baseUrl + '/__studio/prompt-repo';
+  const headers = { [STUDIO_TOKEN_HEADER]: TOKEN, 'sec-fetch-site': 'same-origin' };
+  const post = async (op: string, body: unknown) =>
+    (await fetch(api + op, { headers, method: 'POST', body: JSON.stringify(body) })).json();
+  const project = await post('/open', { path: dir });
+  const imported = await post('/import-startup', {
+    projectId: project.projectId,
+    revision: project.revision,
+    folder: '',
+    paths: ['CLAUDE.md'],
+  });
+  const query = new URLSearchParams({
+    projectId: imported.projectId,
+    revision: String(imported.revision),
+    source: 'checkout',
+    folder: 'app/',
+  });
+  const get = (preview: string, extra = {}) =>
+    fetch(api + '/claude-startup?' + query + '&preview=' + encodeURIComponent(preview), {
+      headers: { ...headers, ...extra },
+    });
+  await mkdir(path.join(dir, 'app'));
+  await writeFile(path.join(dir, 'app/CLAUDE.md'), 'App rules');
+  await writeFile(path.join(dir, 'app/CLAUDE.local.md'), 'Private');
+  await writeFile(path.join(dir, 'app/unrelated.md'), 'Unrelated');
+  await writeFile(path.join(dir, 'app/guide.md'), 'Explicit dependency');
+  await git(['add', '.'], dir);
+  await git(['commit', '-qm', 'New instructions'], dir);
+  await writeFile(path.join(dir, 'app/CLAUDE.md'), 'Working tree rules [Guide](./guide.md)');
+  // When the person chooses a new launch folder, discovery is read-only and limited to tracked, shareable instructions.
+  const result = await (await get('app/CLAUDE.md')).json();
+  expect(result.folder).toBe('app/');
+  expect(result.startup.map((row: { path: string }) => row.path)).toEqual(['CLAUDE.md', 'app/CLAUDE.md']);
+  expect(result.preview).toEqual({
+    path: 'app/CLAUDE.md',
+    text: 'Working tree rules [Guide](./guide.md)',
+    references: ['app/guide.md'],
+  });
+  expect(await (await get('app/CLAUDE.local.md')).json()).not.toHaveProperty('preview');
+  expect(await (await get('app/unrelated.md')).json()).not.toHaveProperty('preview');
+  expect((await get('app/CLAUDE.md', { forwarded: 'for=localhost' })).status).toBe(403);
+  // Then the same Studio project and revision remain active.
+  expect(await (await fetch(api, { headers })).json()).toEqual(imported);
+  // A new document resolves links relative to the selected instruction while its loading plan stays unchanged.
+  const draft = await post('/draft', {
+    projectId: imported.projectId,
+    revision: imported.revision,
+    documents: [{ path: 'prompts/rules.md', text: '[Read](./unrelated.md) @guide.md' }],
+    definitions: {
+      ...imported.definitions,
+      documentSources: { ...imported.definitions.documentSources, rules: ['app/CLAUDE.md'], claude: ['app/CLAUDE.md'] },
+    },
+  });
+  expect(draft.files).toContain('app/guide.md');
+  const lookup = async (id: string) => {
+    const identity = new URLSearchParams({ projectId: draft.projectId, revision: String(draft.revision), id });
+    return (await fetch(api + '/source-references?' + identity, { headers })).json();
+  };
+  expect(await lookup('rules')).toMatchObject({ source: 'app/CLAUDE.md', files: ['app/guide.md', 'app/unrelated.md'] });
+  expect(await lookup('claude')).toMatchObject({ source: 'CLAUDE.md' });
+});

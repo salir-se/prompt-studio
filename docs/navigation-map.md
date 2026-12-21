@@ -5,8 +5,9 @@ Desktop is primary; phone layouts are supported for compatibility.
 
 ## Entry and navigation model
 
-Prompt Studio is a stateful single-page editor. Views and panels are React state, rather than separate browser
-routes. The labels below are UI entry points, not URL paths. Browser Back is not a substitute for panel Close.
+Prompt Studio is a single-page editor. Its URL fragment identifies the current view, open panels and
+linked Markdown files. Browser Back and Forward within a Markdown reader preserve the surrounding
+editor and draft. Use the panel close button to leave the reader and its parent panel together.
 
 Two operating modes must remain visible in the inventory:
 
@@ -72,14 +73,14 @@ listed under their owning screen. Source links are the implementation entry poin
 | 01 | Project entry | Standalone launch without open project | Create, local/HTTPS Open, optional source branch, Recent, JSON import preview; busy/error/recovery | [PromptRepoPanel](../src/prompt-repo/PromptRepoPanel.tsx), [App](../src/App.tsx) |
 | 02 | Workspace shell and empty project | Create/Open/restore | New prompt, Add existing, Explorer; save pending/saved/failed/retry, unavailable required tools, no selection | [StudioEditor](../src/StudioEditor.tsx), [StudioEmptyState](../src/components/StudioEmptyState.tsx), [ProjectSaveStatus](../src/components/ProjectSaveStatus.tsx) |
 | 03 | New prompt dialog | New prompt | ID/title, optional inline tool/variable and schema details, runtime request field; create/cancel, duplicate ID/invalid JSON/saving/error | [NewPromptDialog](../src/design/NewPromptDialog.tsx) |
-| 04 | Add existing / Adapt document | Toolbar or phone File / More tools | Source and Review areas, dependencies, inferred sections/contracts; save opens Verify; source/errors/working draft | [AdoptPromptDialog](../src/adoption/AdoptPromptDialog.tsx) |
+| 04 | Add existing / Adapt document | Toolbar or phone File / More tools | Choose a prompt file, skill folder or one Claude Code loading sequence instruction. Review dependencies, sections and contracts. Save opens Verify. | [AdoptPromptDialog](../src/adoption/AdoptPromptDialog.tsx), [StartupFilePicker](../src/adoption/StartupFilePicker.tsx) |
 | 05 | Explorer and section actions | Explorer / Alt+E | Search roots, select root/variant; section tree and Actions: edit/design/add sibling or child/reorder/remove; dock or phone drawer; no matches/unreadable/collapsed selection | [Sidebar](../src/components/Sidebar.tsx), [PromptOutline](../src/components/PromptOutline.tsx), [PromptExplorer](../src/components/PromptExplorer.tsx) |
 | 06 | Write | Standalone prompt selection / Alt+1 | Markdown composer, completion and formatting, Preview draft; Apply/Discard; unapplied/stale draft, line numbers | [PromptWriter](../src/components/PromptWriter.tsx), [PromptComposer](../src/composing/PromptComposer.tsx) |
 | 07 | Graph and node details | Graph / Alt+2 or Alt+R | Graph layout flyout (Columns, Radial, Auto arrange), root/section/variable/tool/file nodes, collapse/expand, file and tool groups, selection, fit/zoom, inspector Raw/Rendered, × (Back to graph), edit/design/check buttons, reference resolution states | [GraphWorkspace](../src/components/GraphWorkspace.tsx), [Inspector](../src/components/Inspector.tsx), [ProjectGraphWorkspace](../src/references/ProjectGraphWorkspace.tsx), [File grouping](../packages/prompt-graph-ui/src/group-files.ts), [Layout control](../packages/prompt-graph-ui/src/graph-layout-control.tsx), [Radial layout](../packages/prompt-graph-ui/src/radial-layout.ts) |
-| 08 | Fragment / full-source editor | Explorer Edit section or graph edit | Raw/Rendered, token completion, apply/cancel/error; root editor changes the whole document | [FragmentEditDialog](../packages/prompt-graph-ui/src/FragmentEditDialog.tsx) |
+| 08 | Fragment / full-source editor | Explorer Edit section or graph edit | Raw/Rendered, [linked file preview and import](../src/references/ProjectMarkdownLinks.tsx), token completion, apply/cancel/error; root editor changes the whole document | [FragmentEditDialog](../packages/prompt-graph-ui/src/FragmentEditDialog.tsx) |
 | 09 | Prompt / sub-prompt Design | Design / Alt+3 or section action | Input, Workflow, Output, contract details, tools, readiness, verification dependencies, advanced JSON, sample contract verification; save/cancel/error | [PromptDesignPanel](../src/panels/PromptDesignPanel.tsx) |
 | 09a | Workflow pattern picker | Design → Choose pattern | Pattern selection and preview, Use pattern/cancel; never executes workflow | [WorkflowPatternPicker](../src/design/WorkflowPatternPicker.tsx) |
-| 10 | Referenced file editor | Graph file node or file details | Open automatic `@` imports, preview a linked checkout file, inspect linked headings, import an editable copy, choose ambiguous paths, retry missing sources, edit and save project files, × (Back to graph) | [GraphBackHeader](../src/components/GraphBackHeader.tsx), [FileReferenceDetails](../src/references/FileReferenceDetails.tsx), [ReferencedFileEditor](../src/references/ReferencedFileEditor.tsx), [Source lookup](../server/source-references.ts), [Automatic imports](../server/import-dependencies.ts) |
+| 10 | Referenced file editor | Graph file node or file details | Open automatic `@` imports, preview a linked checkout file, switch between Raw and Rendered Markdown, inspect linked headings, import an editable copy, choose ambiguous paths, retry failed reads, copy error details, edit and save project files, × (Back to graph) | [GraphBackHeader](../src/components/GraphBackHeader.tsx), [FileReferenceDetails](../src/references/FileReferenceDetails.tsx), [ReferencedFileEditor](../src/references/ReferencedFileEditor.tsx), [Reference preview](../src/references/ReferencePreview.tsx), [Source lookup](../server/source-references.ts), [Automatic imports](../server/import-dependencies.ts) |
 | 11 | Project Variables / Tools | Toolbar or More tools | Definitions, add/edit/remove, references, JSON upload conflict preview/download; dirty/invalid schema/save failure; developer catalogs differ (24) | [ProjectDefinitionsPanel](../src/prompt-repo/ProjectDefinitionsPanel.tsx) |
 | 12 | Verify overview / Findings | Verify / Alt+V, graph Auto/AI counts, successful adoption | Whole prompt or section selector; automatic result; Findings, Checks & criteria, AI review; not checked/current/stale, pending, saving/error | [VerificationPanel](../src/panels/VerificationPanel.tsx) |
 | 12a | Checks & criteria | Verify tab or graph count | Presets, automatic-check CRUD and Save and recheck, explicit AI-criterion save, View source/repair; whole-prompt evaluation link | [VerificationHarness](../src/panels/verification/VerificationChecksEditor.tsx) |
@@ -105,6 +106,9 @@ listed under their owning screen. Source links are the implementation entry poin
 - Write/Graph are persistent views. Design and most auxiliary surfaces are panels, composed in
   [StudioOverlays](../src/StudioOverlays.tsx). Only one active panel is selected by
   [usePanelState](../src/hooks/use-panel-state.ts).
+- [WorkspaceSplit](../src/components/WorkspaceSplit.tsx) sizes Explorer, Graph details and side
+  drawers with [Resizable](../packages/ui/src/resizable.tsx). Dragging a divider or using its arrow
+  keys preserves drafts and graph zoom. Only user adjustments update the saved width for that panel.
 - Evaluations is a retained bottom dock on desktop, covering on phones; minimize/hide preserves its drafts.
   Run and Verify cover the workspace below 1280 px; other panels become covering below 768 px. Covering panels
   contain focus and make the workspace inert. Explorer has its own drawer and nested overlay behavior.

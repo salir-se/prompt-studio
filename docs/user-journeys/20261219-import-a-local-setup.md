@@ -25,6 +25,7 @@ User questions and friction are hypotheses.
 | At which phase? | What happens? | What can the user do next? | Where does the journey resume or end? |
 | --- | --- | --- | --- |
 | Check what will transfer | An expected file is absent. | [Inspect the launch folder](20261219-inspect-a-launch-folder.md) and check exclusions. | Repeat the preview or stop if the essential file is local only. |
+| Check what will transfer | Only one skill is needed in the current project. | Choose **Add existing → Claude Code loading sequence**, select the skill and review the copy before saving. | Verify the copy and confirm the loading sequence is unchanged. |
 | Check what will transfer | Studio rejects the browser address during import. | Check the root and launch folder. Open the trusted Studio address or share the error details with the operator. | Reopen the preview and retry the import. |
 | Open the imported skill | The source path differs from the original. | Leave the skill untouched and check the chosen checkout. | Return to Identify the source. |
 | Open the imported skill | A linked guide is still in the checkout. | Open the Source node in Graph. Choose **Import into project** to edit a copy. | Verify the copy. |

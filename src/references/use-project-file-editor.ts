@@ -5,11 +5,18 @@ import { promptDesignProviderKey, serializePromptDesign } from '../design/prompt
 import type { DocumentEditor } from '../hooks/use-document-editor';
 import type { HistoryBoot } from '../hooks/use-history-boot';
 import type { WorkspaceProjectController } from '../hooks/use-workspace-project';
-import { studioJson } from '../prompt-repo/prompt-repo-client';
+import { readReferencedFile, type OpenFile } from './read-referenced-file';
+import { fileReadError } from './file-read-error';
 import { promptDesignPath, readWorkspacePrompt, workspaceFileForDesign } from '../prompt-repo/workspace-document';
 
-type OpenFile = { path: string; text: string; hash: string };
 type SourcePreview = { id: string; path: string; fragment?: string; projectId: string };
+type FailedRead = {
+  projectId: string;
+  revision: number;
+  generation: number;
+  path: string;
+  report: ReturnType<typeof fileReadError>;
+};
 export function useProjectFileEditor(
   workspace: WorkspaceProjectController,
   boot: HistoryBoot,
@@ -22,6 +29,7 @@ export function useProjectFileEditor(
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
+  const [failedRead, setFailedRead] = useState<FailedRead>();
   const [saved, setSaved] = useState(false);
   const request = useRef(0);
   const opener = useRef<HTMLElement | null>(null);
@@ -61,6 +69,7 @@ export function useProjectFileEditor(
     setFile(undefined);
     setSource(undefined);
     setError(undefined);
+    setFailedRead(undefined);
     setLoading(false);
   }
   function canLeave() {
@@ -73,24 +82,21 @@ export function useProjectFileEditor(
     const generation = ++request.current;
     setLoading(true);
     setError(undefined);
+    setFailedRead(undefined);
     setFile(undefined);
     setSource(preview);
     setSaved(false);
-    const query = new URLSearchParams({
-      projectId: workspace.project.projectId,
-      revision: String(workspace.project.revision),
-      ...(preview && { id: preview.id }),
-      path,
-    });
+    const { projectId, revision } = workspace.project;
     try {
-      const next = await studioJson<OpenFile>(`/__studio/prompt-repo/${preview ? 'source-file' : 'file'}?${query}`);
+      const next = await readReferencedFile(workspace.project, path, preview?.id);
       if (generation !== request.current) return;
       if (preview) {
         setFile(next);
         setDraft(next.text);
       } else editProjectCopy(next);
     } catch (cause) {
-      if (generation === request.current) setError(cause instanceof Error ? cause.message : String(cause));
+      if (generation === request.current)
+        setFailedRead({ projectId, revision, generation, path, report: fileReadError(cause, preview) });
     } finally {
       if (generation === request.current) setLoading(false);
     }
@@ -196,6 +202,10 @@ export function useProjectFileEditor(
       setSaving(false);
     }
   }
+  const canRetry =
+    failedRead &&
+    failedRead.projectId === workspace.project?.projectId &&
+    failedRead.revision === workspace.project.revision;
   return {
     file,
     source,
@@ -204,8 +214,17 @@ export function useProjectFileEditor(
     loading,
     saving,
     error,
+    readError: failedRead && {
+      ...failedRead.report,
+      path: failedRead.path,
+      retry: canRetry
+        ? async () => {
+            if (failedRead.generation === request.current) await load(failedRead.path, opener.current, source);
+          }
+        : undefined,
+    },
     saved,
-    active: !!file || loading || !!error,
+    active: !!file || loading || !!error || !!failedRead,
     change(text: string) {
       if (source) return;
       setDraft(text);

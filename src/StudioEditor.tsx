@@ -15,6 +15,8 @@ import { StartupGraph, useClaudeStartup } from './components/ClaudeStartup';
 import { ContextExplorer } from './components/ContextExplorer';
 import { Sidebar } from './components/Sidebar';
 import { StatusBar } from './components/StatusBar';
+import { ProjectMarkdownLinks } from './references/ProjectMarkdownLinks';
+import { WorkspaceSplit } from './components/WorkspaceSplit';
 import { StudioEmptyState } from './components/StudioEmptyState';
 import { TopBar } from './components/TopBar';
 import type { PromptComposerHandle } from './composing/PromptComposer';
@@ -502,6 +504,7 @@ function Editor({
     const dialog = entry.get('dialog');
     const edit = entry.get('edit');
     const file = entry.get('file');
+    const source = entry.get('sourceFile');
     if (dialog === 'startup' && project) setStartupView({});
     else if (dialog === 'context' && project) setContext({ link: entry });
     else if (dialog === 'new') setNewPromptOpen(true);
@@ -509,6 +512,11 @@ function Editor({
     else if (dialog === 'export' && doc && !project) transfer.openExport();
     else if (edit && doc) selection.beginEditNode(edit);
     else if (file && doc && project?.files?.includes(file)) void referenceEditor.open(file);
+    else if (source && doc && project?.refresh?.startup) {
+      const [path, fragment] = source.split('#');
+      if (project.files?.includes(path)) void referenceEditor.open(path);
+      else void referenceEditor.openSource(doc.rootId, path, undefined, fragment);
+    }
     if (doc?.variantSymbol && activePanel === 'verify') editor.runVerification();
   }, [
     entry,
@@ -527,6 +535,8 @@ function Editor({
     editor,
   ]);
   useLinkParam('configuration', project ? undefined : history?.activeProjectId);
+  const source = referenceEditor.source;
+  useLinkParam('sourceFile', source && source.path + (source.fragment ? '#' + source.fragment : ''));
   useLinkPending(referenceEditor.loading);
   useLinkReady((!!history || (!!project && !initial)) && !restoring);
   useLinkGuard(panels.hasUnsavedChanges || selection.saving || referenceEditor.saving || selection.editDirty);
@@ -583,8 +593,59 @@ function Editor({
   if (restoring && !banners.errorMessage) return <p role="status">Restoring your workspace…</p>;
 
   const isDirty = doc !== null && doc.text !== doc.originalText;
+  const explorerPanel = (
+    <PromptExplorer open={explorer.open} drawer={explorer.drawer} onClose={explorer.close}>
+      <Sidebar
+        outline={
+          tree && (
+            <PromptOutline
+              key={`${doc?.rootId}@${doc?.variantSymbol ?? ''}`}
+              sections={tree.children}
+              selectedNodeId={selection.selectedNodeId}
+              onSelect={(id) => {
+                selection.selectNode(id);
+                if (view === 'write' && !activePanel) {
+                  if (explorer.drawer) explorer.close();
+                  writer.current?.revealSection(id.replace(/^section:/, ''), explorer.drawer);
+                }
+              }}
+              onEdit={(id) => {
+                if (panels.confirmDiscard()) selection.beginEditNode(id);
+              }}
+              onDesign={selectedRoot?.design ? handleOpenSectionDesign : undefined}
+              onAddAfter={(id, name) => {
+                if (panels.confirmDiscard()) structure.addSiblingSection(id, name);
+              }}
+              onAddChild={(id, name) => {
+                if (panels.confirmDiscard()) structure.addChildSection(id, name);
+              }}
+              onMove={(id, direction) => {
+                if (panels.confirmDiscard()) structure.moveSection(id, direction);
+              }}
+              onRemove={(id) => {
+                if (panels.confirmDiscard()) handleRemoveSection(id);
+              }}
+            />
+          )
+        }
+        startup={startup.available ? startup.plan : undefined}
+        onStartup={(opener, path) => setStartupView({ opener, path })}
+        onOpenContext={(opener) => setContext({ opener })}
+        project={project}
+        catalog={allRoots}
+        selectedRootId={editor.selectedRootId}
+        selectedVariantSymbol={doc?.variantSymbol}
+        onSelectRoot={(root) => {
+          if (handleSelectRoot(root)) recordEditorEvent('document.opened', root.id);
+        }}
+        onSelectVariant={handleSelectVariant}
+        canCreatePrompt={history !== null}
+        onCreatePrompt={handleCreatePrompt}
+      />
+    </PromptExplorer>
+  );
 
-  return (
+  const studio = (
     <div className="flex h-dvh flex-col">
       <div
         inert={workspace.busy || panels.modal}
@@ -742,128 +803,81 @@ function Editor({
               }}
             />
           )}
-          <PromptExplorer open={explorer.open} drawer={explorer.drawer} onClose={explorer.close}>
-            <Sidebar
-              outline={
-                tree && (
-                  <PromptOutline
-                    key={`${doc?.rootId}@${doc?.variantSymbol ?? ''}`}
-                    sections={tree.children}
-                    selectedNodeId={selection.selectedNodeId}
-                    onSelect={(id) => {
-                      selection.selectNode(id);
-                      if (view === 'write' && !activePanel) {
-                        if (explorer.drawer) explorer.close();
-                        writer.current?.revealSection(id.replace(/^section:/, ''), explorer.drawer);
-                      }
-                    }}
-                    onEdit={(id) => {
-                      if (panels.confirmDiscard()) selection.beginEditNode(id);
-                    }}
-                    onDesign={selectedRoot?.design ? handleOpenSectionDesign : undefined}
-                    onAddAfter={(id, name) => {
-                      if (panels.confirmDiscard()) structure.addSiblingSection(id, name);
-                    }}
-                    onAddChild={(id, name) => {
-                      if (panels.confirmDiscard()) structure.addChildSection(id, name);
-                    }}
-                    onMove={(id, direction) => {
-                      if (panels.confirmDiscard()) structure.moveSection(id, direction);
-                    }}
-                    onRemove={(id) => {
-                      if (panels.confirmDiscard()) handleRemoveSection(id);
-                    }}
-                  />
-                )
-              }
-              startup={startup.available ? startup.plan : undefined}
-              onStartup={(opener, path) => setStartupView({ opener, path })}
-              onOpenContext={(opener) => setContext({ opener })}
-              project={project}
-              catalog={allRoots}
-              selectedRootId={editor.selectedRootId}
-              selectedVariantSymbol={doc?.variantSymbol}
-              onSelectRoot={(root) => {
-                if (handleSelectRoot(root)) recordEditorEvent('document.opened', root.id);
-              }}
-              onSelectVariant={handleSelectVariant}
-              canCreatePrompt={history !== null}
-              onCreatePrompt={handleCreatePrompt}
-            />
-          </PromptExplorer>
-
-          <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-            {!doc && (
-              <StudioEmptyState
-                onStartup={startup.available ? () => setStartupView({}) : undefined}
-                canCreate={history !== null}
-                onCreate={handleCreatePrompt}
-                onOpenProject={() => openPanel('prompts')}
-              />
-            )}
-            {doc && view === 'write' && !selection.editingSection && !selection.editingRoot && (
-              <PromptWriter
-                files={project && <DocumentPathList project={project} id={doc.rootId} />}
-                ref={writer}
-                key={writing.key}
-                sessionKey={documentSessionKey}
-                text={writing.text}
-                dirty={writing.dirty}
-                notesChanged={writing.notesChanged}
-                stale={writing.stale}
-                variables={registry.knownVariables}
-                tools={selectedRoot?.toolNames ?? []}
-                workflow={selectedRoot?.design?.workflow}
-                annotations={writing.notes}
-                onAnnotationsChange={canAnnotate ? writing.changeNotes : undefined}
-                onChange={(text, caretAfter) => {
-                  writing.change(text, caretAfter);
-                  recordEditorEvent('document.edited');
-                }}
-                onApply={writing.apply}
-                onDiscard={writing.discard}
-              />
-            )}
-            <div className={doc && view === 'graph' ? 'min-h-0 flex-1 overflow-hidden' : 'hidden'}>
-              <ProjectGraphWorkspace
-                key={view}
-                visible={view === 'graph'}
-                graphSessionKey={view === 'graph' ? documentSessionKey : undefined}
-                inspectorHidden={activePanel !== null}
-                onCloseInspector={() => selection.selectNode(undefined)}
-                selectedNode={!activePanel ? selection.selectedGraphNode : undefined}
-                selectedRoot={selectedRoot}
-                onDesignSection={selectedRoot?.design ? handleOpenSectionDesign : undefined}
-                fileEditor={referenceEditor}
-                project={project}
-                model={model}
-                selectedNodeId={selection.selectedNodeId}
-                onSelectNode={(id) => {
-                  if (
-                    (activePanel || referenceEditor.active) &&
-                    model.nodes.some((node) => node.id === id && node.kind === 'tool')
-                  )
-                    return;
-                  selection.selectNode(id);
-                }}
-                onInspectTool={(id) => {
-                  if (referenceEditor.saving) return;
-                  if ((activePanel || referenceEditor.active) && !panels.closePanelKeepingWriting()) return;
-                  selection.selectNode(id);
-                }}
-                onEditNode={selection.beginEditNode}
-                notesBySection={notesBySection}
-                openCommentsBySection={commentCounts}
-                verificationByNodeId={attributedVerification?.verificationByNodeId}
-                coverageByNodeId={verificationWorkspace.coverage?.byNodeId}
-                onOpenVerification={verificationWorkspace.open}
-                onAddSiblingSection={structure.addSiblingSection}
-                onAddChildSection={structure.addChildSection}
-                onRemoveSection={handleRemoveSection}
-                onMoveSection={structure.moveSection}
-              />
-            </div>
-          </main>
+          <WorkspaceSplit name="explorer" panel={!explorer.drawer && explorer.open && explorerPanel}>
+            <main className="flex h-full min-h-0 min-w-0 flex-col">
+              {!doc && (
+                <StudioEmptyState
+                  onStartup={startup.available ? () => setStartupView({}) : undefined}
+                  canCreate={history !== null}
+                  onCreate={handleCreatePrompt}
+                  onOpenProject={() => openPanel('prompts')}
+                />
+              )}
+              {doc && view === 'write' && !selection.editingSection && !selection.editingRoot && (
+                <PromptWriter
+                  files={project && <DocumentPathList project={project} id={doc.rootId} />}
+                  ref={writer}
+                  key={writing.key}
+                  sessionKey={documentSessionKey}
+                  text={writing.text}
+                  dirty={writing.dirty}
+                  notesChanged={writing.notesChanged}
+                  stale={writing.stale}
+                  variables={registry.knownVariables}
+                  tools={selectedRoot?.toolNames ?? []}
+                  workflow={selectedRoot?.design?.workflow}
+                  annotations={writing.notes}
+                  onAnnotationsChange={canAnnotate ? writing.changeNotes : undefined}
+                  onChange={(text, caretAfter) => {
+                    writing.change(text, caretAfter);
+                    recordEditorEvent('document.edited');
+                  }}
+                  onApply={writing.apply}
+                  onDiscard={writing.discard}
+                />
+              )}
+              <div className={doc && view === 'graph' ? 'min-h-0 flex-1 overflow-hidden' : 'hidden'}>
+                <ProjectGraphWorkspace
+                  key={view}
+                  visible={view === 'graph'}
+                  graphSessionKey={view === 'graph' ? documentSessionKey : undefined}
+                  inspectorHidden={activePanel !== null}
+                  onCloseInspector={() => selection.selectNode(undefined)}
+                  selectedNode={!activePanel ? selection.selectedGraphNode : undefined}
+                  selectedRoot={selectedRoot}
+                  onDesignSection={selectedRoot?.design ? handleOpenSectionDesign : undefined}
+                  fileEditor={referenceEditor}
+                  project={project}
+                  model={model}
+                  selectedNodeId={selection.selectedNodeId}
+                  onSelectNode={(id) => {
+                    if (
+                      (activePanel || referenceEditor.active) &&
+                      model.nodes.some((node) => node.id === id && node.kind === 'tool')
+                    )
+                      return;
+                    selection.selectNode(id);
+                  }}
+                  onInspectTool={(id) => {
+                    if (referenceEditor.saving) return;
+                    if ((activePanel || referenceEditor.active) && !panels.closePanelKeepingWriting()) return;
+                    selection.selectNode(id);
+                  }}
+                  onEditNode={selection.beginEditNode}
+                  notesBySection={notesBySection}
+                  openCommentsBySection={commentCounts}
+                  verificationByNodeId={attributedVerification?.verificationByNodeId}
+                  coverageByNodeId={verificationWorkspace.coverage?.byNodeId}
+                  onOpenVerification={verificationWorkspace.open}
+                  onAddSiblingSection={structure.addSiblingSection}
+                  onAddChildSection={structure.addChildSection}
+                  onRemoveSection={handleRemoveSection}
+                  onMoveSection={structure.moveSection}
+                />
+              </div>
+            </main>
+          </WorkspaceSplit>
+          {explorer.drawer && explorerPanel}
         </div>
 
         <StatusBar
@@ -914,5 +928,10 @@ function Editor({
         onProjectSectionChange={setProjectSection}
       />
     </div>
+  );
+  return (
+    <ProjectMarkdownLinks workspace={workspace} documentId={doc?.rootId}>
+      {studio}
+    </ProjectMarkdownLinks>
   );
 }

@@ -159,6 +159,18 @@
   }
 }
 
+/* The split owns the drawer width. Standalone panels keep their own positioning. */
+.studio [data-studio-panels][data-drawer] {
+  height: 100%;
+}
+.studio [data-studio-panels][data-drawer] > :is(aside, section) {
+  position: relative;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  border-left: none;
+}
+
 /* Navigation uses a side drawer; the shared dialog supplies dismissal and focus handling. */
 .studio-explorer-drawer[data-slot='dialog-content'] {
   inset: 0 auto 0 0;

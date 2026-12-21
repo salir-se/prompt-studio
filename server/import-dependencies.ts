@@ -2,7 +2,7 @@ import type { MemoryRepository } from '../src/prompt-repo/memory-repository';
 import { readProjectFile } from '../src/prompt-repo/project-files';
 import { DIR, MAX_BYTES, MAX_FILES, writableProjectPath } from '../src/prompt-repo/repository-policy';
 import { claudeImports, MAX_IMPORT_DEPTH } from './claude-imports';
-import { allowedReference, checkoutReader, copyReference } from './source-references';
+import { adoptedSource, allowedReference, checkoutReader, copyReference } from './source-references';
 
 type Source = { source: string; path: string; importDepth?: number };
 
@@ -20,7 +20,14 @@ export async function importDependencies(
     : checkoutReader(repo.sourcePath!);
   const copies = new Map(mapping.map((file) => [file.source, file.path]));
   const originals = new Map(mapping.map((file) => [file.path, file]));
-  const { documents } = await repo.describe();
+  const { documents, definitions } = await repo.describe();
+  for (const { id, path } of documents) {
+    if (originals.has(path)) continue;
+    const origin = adoptedSource(definitions.documentSources?.[id]);
+    if (!origin) continue;
+    originals.set(path, { source: origin, path });
+    if (!copies.has(origin)) copies.set(origin, path);
+  }
   const roots = new Set([...documents.map((doc) => doc.path), ...(options.edited ?? [])]);
   let pending = [...roots].map((path) => originals.get(path) ?? { source: path, path, importDepth: 0 });
   const seen = new Set<string>();
@@ -34,8 +41,8 @@ export async function importDependencies(
         next.push(file);
         continue;
       }
-      if (seen.has(file.source)) continue;
-      seen.add(file.source);
+      if (seen.has(file.path)) continue;
+      seen.add(file.path);
       if (seen.size > MAX_FILES || budget <= 0) return changed;
       const path = file.path;
       const exists = repo.vol.existsSync(DIR + '/' + path);
@@ -54,8 +61,9 @@ export async function importDependencies(
       }
       if (depth === MAX_IMPORT_DEPTH) continue;
       for (const target of claudeImports(text, file.source)) {
-        if (!target || !allowedReference(target) || seen.has(target)) continue;
-        next.push({ source: target, path: copies.get(target) ?? target });
+        if (!target || !allowedReference(target)) continue;
+        const path = copies.get(target) ?? target;
+        if (!seen.has(path)) next.push({ source: target, path });
       }
     }
     pending = next;

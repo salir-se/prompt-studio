@@ -63,7 +63,10 @@ describe('Markdown document rendering', () => {
     expect(imageUrl).toBeDefined();
     const svg = decodeURIComponent(imageUrl ?? '');
     expect(svg).toContain('Finish');
-    expect(svg).toContain('--pele-line:light-dark(#7047ff,#a98cff)');
+    expect(svg).toContain('--pele-fg:light-dark(#292929,#ededed)');
+    expect(svg).toContain('--pele-line:light-dark(#606060,#b9b9b9)');
+    expect(svg).toContain('--pele-surface:light-dark(#fdfdfd,#303030)');
+    expect(svg).not.toContain('background-color:var(--pele-bg)');
     expect(document.children[0].type).toBe('code');
   });
 

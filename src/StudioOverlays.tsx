@@ -90,7 +90,7 @@ export function StudioOverlays({
   const runDocument = workspace.project?.documents.find((document) => document.id === doc?.rootId);
   const verification = createVerificationActions({ editor, workspace, banners, onSaveDesign });
   return (
-    <StudioPanelFocus modal={panels.modal}>
+    <StudioPanelFocus modal={panels.modal} panel={panels.activePanel}>
       {(activePanel === 'run' || panels.retainedEvaluation) && workspace.project && runDocument && (
         <RunWorkspace
           key={`${workspace.project.projectId}:${runDocument.path}:${panels.retainedEvaluation ? 'evaluate' : 'run'}`}
@@ -280,6 +280,7 @@ export function StudioOverlays({
 
       {adoption.initial !== undefined && workspace.project && (
         <AdoptPromptDialog
+          project={workspace.project}
           initial={adoption.initial ?? undefined}
           definitions={workspace.project.definitions}
           projectFiles={workspace.project.files}

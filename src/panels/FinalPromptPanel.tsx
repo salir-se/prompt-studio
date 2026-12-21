@@ -1,5 +1,5 @@
 import { useInitialLink, useLinkParam } from '../hooks/studio-links';
-import { HighlightedTokenSpans, MarkdownWithMermaid } from '@prompt-studio/prompt-graph-ui';
+import { HighlightedTokenSpans, MarkdownWithMermaid, MarkdownNavigation } from '@prompt-studio/prompt-graph-ui';
 import { PROMPT_PLACEHOLDER_RE, PROMPT_VARIABLE_DOCS, tokenizePromptText } from '@prompt-studio/prompts';
 import { TimelineScrollRegion } from '@prompt-studio/ui/timeline-scroll-region';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -216,8 +216,7 @@ export function FinalPromptPanel({
     <aside
       aria-label="Final prompt"
       data-testid="final-prompt-drawer"
-      className="fixed inset-y-0 right-0 z-40 flex flex-col border-l border-border bg-card shadow-xl"
-      style={{ width: 'min(560px, 100vw)' }}
+      className="fixed inset-y-0 right-0 z-40 flex w-[min(560px,100vw)] flex-col border-l border-border bg-card shadow-xl"
     >
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-2">
         <h2 className="truncate text-sm font-semibold">Final prompt — {root.title}</h2>
@@ -329,7 +328,9 @@ export function FinalPromptPanel({
               <HighlightedTokenSpans tokens={sourceTokens} />
             </pre>
           ) : (
-            <MarkdownWithMermaid text={finalText} />
+            <MarkdownNavigation surface="final">
+              <MarkdownWithMermaid text={finalText} />
+            </MarkdownNavigation>
           )}
         </div>
         <section aria-label="Compact interpretation" className="mt-6 rounded-md border border-border bg-muted/30 p-3">

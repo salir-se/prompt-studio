@@ -2,10 +2,33 @@ import { readLink, formatLink, type LinkKey } from './link-schema';
 import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 
+type ReaderKey = 'readPrompt' | 'readFile' | 'readFinal';
+
+// Only a single reader trail can change in place. All other transitions still
+// go through the editor's normal unsaved-change guards.
+function readerChange(previous: string, next: string) {
+  const before = new URL(previous);
+  const after = new URL(next);
+  const left = readLink(before.hash);
+  const right = readLink(after.hash);
+  before.hash = after.hash = '';
+  if (before.href !== after.href) return;
+  for (const key of ['readPrompt', 'readFile', 'readFinal'] as const) {
+    const from = left.get(key);
+    const to = right.get(key);
+    if (from === to) continue;
+    left.delete(key);
+    right.delete(key);
+    if (left.toString() === right.toString()) return { key, from, to };
+    return;
+  }
+}
+
 /** Only values explicitly published by mounted views go into a link. Never serialize application state. */
 function createRoute() {
   const values = new Map<symbol, [string, string]>();
   const blockers = new Set<symbol>();
+  const readers = new Map<ReaderKey, (value: string | null) => boolean>();
   let url = location.href;
   let index = history.state?.studioIndex ?? 0;
   let tab = history.state?.studioTab;
@@ -18,6 +41,8 @@ function createRoute() {
     active: false,
     values,
     blockers,
+    readers,
+    replaceReader: false,
     pending: new Set<symbol>(),
     publish() {
       if (queued) return;
@@ -39,10 +64,15 @@ function createRoute() {
         const next = new URL(url);
         next.hash = formatLink(params);
         if (!first && next.href === url) return;
-        if (!first) index++;
+        const change = readerChange(url, next.href);
+        const replacing = first || (route.replaceReader && !!change);
+        route.replaceReader = false;
+        if (!replacing) index++;
         tab = history.state?.studioTab;
-        const state = { ...history.state, studioIndex: index };
-        if (first) history.replaceState(state, '', next);
+        const studioParent =
+          first && next.href === url ? history.state?.studioParent : !replacing && change ? change.from : undefined;
+        const state = { ...history.state, studioIndex: index, studioParent };
+        if (replacing) history.replaceState(state, '', next);
         else history.pushState(state, '', next);
         first = false;
         url = next.href;
@@ -59,6 +89,12 @@ function createRoute() {
       // Entering a fragment manually creates a history entry without state.
       if (history.state?.studioIndex === undefined) {
         history.replaceState({ ...history.state, studioTab: tab, studioIndex: index + 1 }, '');
+      }
+      const change = readerChange(url, location.href);
+      if (change && readers.get(change.key)?.(change.to)) {
+        url = location.href;
+        index = history.state.studioIndex;
+        return;
       }
       if (blockers.size) {
         const delta = index - history.state?.studioIndex;
@@ -100,6 +136,29 @@ export function StudioLinks({ children }: { children: ReactNode }) {
 export function useInitialLink(name: LinkKey) {
   const route = useContext(Context);
   return useState(() => route?.params.get(name) || undefined)[0];
+}
+
+export function useReaderLink(name: ReaderKey, value: string | undefined, restore: (value: string | null) => boolean) {
+  const route = useContext(Context);
+  useLinkParam(name, value);
+  useLayoutEffect(() => {
+    if (!route) return;
+    route.readers.set(name, restore);
+    return () => {
+      route.readers.delete(name);
+    };
+  }, [route, name, restore]);
+  return (parent: string | null) => {
+    if (!route || !value) return false;
+    // A pasted link has no parent in this tab. Shorten it without leaving
+    // Studio or adding a duplicate entry that would trap browser Back.
+    if (history.state?.studioParent === parent && readLink(location.hash).get(name) === value) {
+      history.back();
+      return true;
+    }
+    route.replaceReader = true;
+    return false;
+  };
 }
 
 export function useLinkParam(name: LinkKey, value: string | undefined) {
