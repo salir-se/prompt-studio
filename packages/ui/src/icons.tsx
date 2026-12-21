@@ -1,4 +1,5 @@
 export {
+  ArrowLeft,
   Braces,
   CircleHelp,
   ClipboardPaste,

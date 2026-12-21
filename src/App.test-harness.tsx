@@ -25,8 +25,10 @@ import { MemorySnapshotStore } from './vcs/snapshot-store';
 class StubResizeObserver {
   constructor(private readonly callback: ResizeObserverCallback) {}
   observe(target: Element): void {
+    const contentRect = target.getBoundingClientRect();
+    const size = [{ inlineSize: contentRect.width, blockSize: contentRect.height }];
     this.callback(
-      [{ target, contentRect: target.getBoundingClientRect() } as ResizeObserverEntry],
+      [{ target, contentRect, borderBoxSize: size, contentBoxSize: size, devicePixelContentBoxSize: size }],
       this as unknown as ResizeObserver,
     );
   }

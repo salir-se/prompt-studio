@@ -13,8 +13,11 @@ checkout.
   from the original document location and allow read-only inspection before copying a file.
 - Preserve the startup order and record conditional branches. Exclude local-only instructions, including
   `CLAUDE.local.md`.
-- Create a distinct project and keep the original available. Importing must leave the source checkout
-  untouched.
+- **Import as project** creates a distinct project and keeps the original available. **Add existing**
+  copies one reviewed instruction into the open project without replacing its loading sequence.
+  Both actions leave the source checkout untouched.
+- Let readers follow local Markdown links and return to their draft using browser history.
+  A copied link should reopen the file and linked heading without importing the file.
 - Distinguish the local source root from the launch folder. Respect the same local access checks
   as **Files on disk**. Keep the root out of exported projects and copied error reports.
 - Keep the preview open on failure. Explain a rejected browser address and offer a copyable
@@ -39,3 +42,5 @@ The import does not capture host configuration.
 - [server/source-references.ts](../../server/source-references.ts)
 - [server/import-dependencies.ts](../../server/import-dependencies.ts)
 - [src/prompt-repo/claude-startup.ts](../../src/prompt-repo/claude-startup.ts)
+- [Startup file picker](../../src/adoption/StartupFilePicker.tsx)
+- [Markdown reader](../../src/references/ProjectMarkdownLinks.tsx)

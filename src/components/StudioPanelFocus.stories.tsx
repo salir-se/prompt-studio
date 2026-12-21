@@ -17,7 +17,7 @@ function ReviewWorkspace() {
           Review prompt
         </button>
       </main>
-      <StudioPanelFocus modal={panels.modal}>
+      <StudioPanelFocus modal={panels.modal} panel={panels.activePanel}>
         {panels.activePanel === 'verify' && (
           <VerificationPanel
             root={STORY_ROOT}
@@ -42,7 +42,7 @@ function DesignWorkspace() {
           Design prompt
         </button>
       </main>
-      <StudioPanelFocus modal={panels.modal}>
+      <StudioPanelFocus modal={panels.modal} panel={panels.activePanel}>
         {panels.activePanel === 'design' && (
           <PromptDesignPanel
             design={design}

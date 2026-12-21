@@ -29,7 +29,7 @@ export function PromptExplorer({
       <aside
         id="prompt-explorer"
         aria-label="Prompt explorer"
-        className="studio-explorer flex w-64 shrink-0 flex-col bg-card"
+        className="studio-explorer flex h-full w-full flex-col bg-card"
       >
         {body}
       </aside>

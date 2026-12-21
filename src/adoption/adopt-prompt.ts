@@ -28,10 +28,19 @@ export interface AdoptionExisting {
   design?: PromptDesign;
 }
 
-export function inspectAdoption(text: string, filename: string, ids: readonly string[], existing?: AdoptionExisting) {
+export function inspectAdoption(
+  text: string,
+  filename: string,
+  ids: readonly string[],
+  existing?: AdoptionExisting,
+  startupPath?: string,
+) {
   const name = /^name:\s*["']?([^\r\n"']+)/m.exec(text)?.[1]?.trim();
   const heading = /^#\s+(.+)$/m.exec(maskPromptSourceLiterals(text))?.[1]?.trim();
-  const skill = /(?:^|\/)SKILL\.md$/i.test(filename) || /^\uFEFF?---\r?\n/.test(text);
+  // Claude rules and agents also use YAML frontmatter. Only skill entries should become skills.
+  const skill = startupPath
+    ? /(?:^|\/)\.(?:claude|agents)\/skills\/[^/]+\/SKILL\.md$/.test(startupPath)
+    : /(?:^|\/)SKILL\.md$/i.test(filename) || /^\uFEFF?---\r?\n/.test(text);
   const title = existing?.title ?? name ?? heading ?? filename.replace(/\.[^.]+$/, '') ?? 'Imported prompt';
   const base =
     (name ?? heading ?? filename.replace(/\.[^.]+$/, ''))
@@ -46,6 +55,7 @@ export function inspectAdoption(text: string, filename: string, ids: readonly st
     title,
     text,
     existing: existing?.design,
+    startupPath,
     path: existing ? filename : skill ? `skills/${id}/SKILL.md` : `prompts/${id}.md`,
     sections: promptDesignSections(tree.children),
     variables: [...new Set(extractPlaceholderNames(maskPromptSourceLiterals(text)))],
@@ -110,6 +120,9 @@ export function buildAdoption(draft: AdoptionDraft) {
   validateProjectDefinitions({ ...draft.definitions, variables, tools });
   const definitions = validateProjectDefinitions({
     ...draft.definitions,
+    ...(source.startupPath && {
+      documentSources: { ...draft.definitions.documentSources, [source.id]: [source.startupPath] },
+    }),
     variables: [
       ...draft.definitions.variables,
       ...variables.filter((entry) => !draft.definitions.variables.some((known) => known.name === entry.name)),

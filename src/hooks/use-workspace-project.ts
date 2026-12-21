@@ -352,7 +352,12 @@ export function useWorkspaceProject() {
       return { projectId, revision: next.revision, history: next.refresh?.history };
     });
   }
-  async function importReference(input: { id: string; path: string; expectedHash: string }): Promise<void> {
+  async function importReference(input: {
+    id: string;
+    path: string;
+    expectedHash: string;
+    via?: string[];
+  }): Promise<void> {
     await exclusive(async () => {
       if (!current.current || current.current.projectId !== project?.projectId)
         throw new Error('Reopen the original project and preview the file again.');

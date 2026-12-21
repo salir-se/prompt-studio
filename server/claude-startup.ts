@@ -51,7 +51,11 @@ export async function claudeStartup(
   localAccess: boolean,
   directory: string | null,
   preview: string | null,
-  snapshot?: { files: string[]; read: (path: string) => Promise<string> },
+  snapshot?: {
+    files: string[];
+    read: (path: string) => Promise<string>;
+    references?: (source: string, text: string) => Promise<string[]>;
+  },
 ): Promise<ClaudeStartup> {
   const files = snapshot?.files ?? (await projectFileIndex(repo));
   const indexed = new Set(files);
@@ -215,6 +219,7 @@ export async function claudeStartup(
   result.warnings = [...warnings];
   if (preview && [...result.startup, ...result.later].some((row) => row.path === preview)) {
     result.preview = { path: preview, text: await read(preview) };
+    if (snapshot?.references) result.preview.references = await snapshot.references(preview, result.preview.text);
   }
   return result;
 }

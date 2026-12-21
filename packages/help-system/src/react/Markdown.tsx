@@ -1,8 +1,11 @@
+import type { MarkdownExtension } from '@prompt-studio/markdown';
 import { Markdown as MarkdownContent, type MarkdownComponents, MarkdownLink } from '@prompt-studio/markdown/react';
 import type { CSSProperties } from 'react';
 
 export interface MarkdownProps {
   text: string;
+  components?: MarkdownComponents;
+  extensions?: readonly MarkdownExtension[];
 }
 
 const spacing: CSSProperties = { margin: '0 0 6px' };
@@ -50,10 +53,10 @@ const components = {
   ),
 } satisfies MarkdownComponents;
 
-export function Markdown({ text }: MarkdownProps) {
+export function Markdown({ text, components: overrides, extensions }: MarkdownProps) {
   return (
     <div data-help-markdown style={{ display: 'flex', flexDirection: 'column', gap: 4, overflowWrap: 'anywhere' }}>
-      <MarkdownContent source={text} components={components} />
+      <MarkdownContent source={text} extensions={extensions} components={{ ...components, ...overrides }} />
     </div>
   );
 }

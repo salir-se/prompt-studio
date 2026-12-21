@@ -10,6 +10,11 @@ All notable changes to this project are documented here. The format follows
 - [Inspect files linked from Claude Code instructions](docs/user-guide.md#files-and-recovery) in the original checkout and import editable copies on demand. Studio automatically copies eligible `@path` imports.
 - Switch between Columns and Radial in the Graph toolbar. Collapse all sections to group related file links and expand individual groups to inspect them.
 - Hover over a highlighted source heading or focus it with Tab to see the line number and where the link came from.
+- Switch between Raw and Rendered in referenced Markdown files to read a source document or preview unsaved edits.
+- Follow Markdown links in place, use browser Back and Forward, and copy a link to a file and heading.
+- Add one instruction from the Claude Code loading sequence to the current project through **Add existing**.
+- Resize Explorer, Graph details and side panels by dragging a divider or using the arrow keys. Studio remembers widths in this browser.
+- Retry failed file previews and copy a diagnostic report that excludes project paths and file content.
 - Focus the Context graph on one sequence. Inspect incoming triggers, learn how Studio suggests a plan and see where it saves changes. ([#84](https://github.com/salir-se/prompt-studio/pull/84), [#86](https://github.com/salir-se/prompt-studio/pull/86), [#88](https://github.com/salir-se/prompt-studio/pull/88))
 - Return to the selected sequence with browser Back or open the Context graph from a direct link. ([#89](https://github.com/salir-se/prompt-studio/pull/89))
 - [Preview Claude Code startup](docs/user-guide.md#preview-claude-code-startup) for a launch folder and import the selected setup as a separate editable project. The original checkout stays intact. ([#90](https://github.com/salir-se/prompt-studio/pull/90), [#93](https://github.com/salir-se/prompt-studio/pull/93))
@@ -21,6 +26,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Local links in rendered prompts open a file preview in Studio, with an import option for eligible checkout files.
+- Mermaid diagrams now match the light and dark workspace themes.
 - Close node details, source previews and referenced file editors with **×** in the upper-right corner.
 - Keep the chosen zoom when inspecting graph nodes and resolve links with headings relative to the original document after import.
 - Show the local project root and explain blocked [Claude Code startup imports](docs/user-guide.md#preview-claude-code-startup) with recovery steps and copyable error details.

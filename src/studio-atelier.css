@@ -82,7 +82,6 @@
 }
 .studio .studio-explorer,
 .studio.studio-explorer-drawer {
-  width: 248px;
   border-right: 0;
   --foreground: #ededed;
   --muted-foreground: #bdbdbd;

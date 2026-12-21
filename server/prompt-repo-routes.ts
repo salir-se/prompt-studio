@@ -16,7 +16,7 @@ import {
 } from '../src/prompt-repo/project-files';
 import { workspaceFiles } from '../src/prompt-repo/workspace-document';
 import { checkout, directLocalRequest, canUseLocalPaths, localSourcePaths, setSourceRoot } from './source-paths';
-import { importReference, sourceFile, sourceReferences } from './source-references';
+import { importReference, sourceFile, sourceReferences, startupCheckout } from './source-references';
 import { importDependencies } from './import-dependencies';
 import { importStartup } from './import-startup';
 import { claudeStartup } from './claude-startup';
@@ -53,6 +53,7 @@ const referenceBody = type({
   ...identity,
   id: 'string > 0',
   path: 'string > 0',
+  'via?': 'string[]',
   expectedHash: 'string > 0',
 });
 const restoreBody = type({ '+': 'reject', ...identity, path: 'string', commit: 'string' });
@@ -212,19 +213,23 @@ export function createPromptRepoHandler(options: {
             if (operation === '/source-references' || operation === '/source-file') {
               if (!allowSource(requested)) return;
               const id = url.searchParams.get('id');
+              const via = url.searchParams.getAll('via');
               const result =
                 operation === '/source-references'
-                  ? await sourceReferences(requested, id)
-                  : await sourceFile(requested, id, url.searchParams.get('path') ?? '');
+                  ? await sourceReferences(requested, id, via)
+                  : await sourceFile(requested, id, url.searchParams.get('path') ?? '', via);
               sendJson(res, 200, { ok: true, ...result });
               return;
             }
             if (operation === '/claude-startup') {
+              const fromCheckout = url.searchParams.get('source') === 'checkout';
+              if (fromCheckout && !allowSource(requested)) return;
               const preview = await claudeStartup(
                 requested,
-                canUseLocalPaths(requested, req, options.bindHost),
+                !fromCheckout && canUseLocalPaths(requested, req, options.bindHost),
                 url.searchParams.get('folder'),
                 url.searchParams.get('preview'),
+                fromCheckout ? await startupCheckout(requested.sourcePath!) : undefined,
               );
               sendJson(res, 200, preview);
               return;

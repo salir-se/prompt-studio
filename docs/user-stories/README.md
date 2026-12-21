@@ -14,7 +14,7 @@ A passing example provides evidence for that behavior only. See the
 | Story | Incremental value | Status |
 | --- | --- | --- |
 | [Preview startup instructions](20261219-preview-startup-instructions.md) | Identify which guidance applies before starting a session. | Implemented |
-| [Import a reviewed plan](20261219-import-a-reviewed-plan.md) | Turn the preview into an editable project so I can work safely on a copy. | Implemented |
+| [Import a reviewed plan](20261219-import-a-reviewed-plan.md) | Copy the setup into a new project or a single instruction into the current project. | Implemented |
 | [Reopen an existing project](20261219-reopen-a-project.md) | Resume the project I previously imported so I can extend the same plan. | Implemented |
 | [Find the source of a document](20261219-find-a-source-file.md) | Identify the right source when several documents share a title. | Implemented |
 | [Follow project order](20261219-follow-project-order.md) | Use the same document order as the agent working with me. | Implemented |

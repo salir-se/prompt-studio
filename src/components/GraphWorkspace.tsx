@@ -6,6 +6,7 @@ import type { CatalogRoot } from '../catalog/root-catalog';
 import { useMediaQuery } from '../hooks/use-media-query';
 import type { ProjectTool } from '../prompt-repo/project-definitions';
 import { GraphBackHeader } from './GraphBackHeader';
+import { WorkspaceSplit } from './WorkspaceSplit';
 import { Inspector } from './Inspector';
 import { BADGE_OUTLINE_CLASSES, cn } from './ui-classes';
 
@@ -42,9 +43,56 @@ export function GraphWorkspace({
         document.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(id)}"]`)?.focus(),
       );
   }
+  const inspector = detailsOpen && (
+    <FocusScope
+      asChild
+      trapped={narrow}
+      loop={narrow}
+      onMountAutoFocus={(event) => {
+        if (!narrow) event.preventDefault();
+      }}
+      onUnmountAutoFocus={(event) => event.preventDefault()}
+    >
+      <aside
+        {...modalProps}
+        aria-label="Graph details"
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape' || event.defaultPrevented || fileEditor || !onCloseInspector) return;
+          if (event.target instanceof Element && event.target.closest('[role="menu"], [data-slot="dialog-content"]'))
+            return;
+          event.preventDefault();
+          event.stopPropagation();
+          closeInspector();
+        }}
+        className="relative h-full w-full overflow-x-hidden overflow-y-auto bg-card"
+        data-testid="prompt-studio-inspector"
+      >
+        {fileEditor ?? (
+          <>
+            <GraphBackHeader onBack={onCloseInspector && closeInspector}>
+              <span className={cn(BADGE_OUTLINE_CLASSES, 'font-mono uppercase')}>{selectedNode?.kind}</span>
+            </GraphBackHeader>
+            <Inspector
+              notes={selectedNode?.data.kind === 'section' ? notesBySection?.get(selectedNode.data.node.id) : undefined}
+              node={selectedNode}
+              model={canvas.model}
+              projectTools={projectTools}
+              selectedRoot={selectedRoot}
+              onEditSection={(id) => canvas.onEditNode?.(id)}
+              onDesignSection={onDesignSection}
+            />
+            {fileDetails}
+          </>
+        )}
+      </aside>
+    </FocusScope>
+  );
   return (
-    <div className="relative flex h-full min-h-0 min-w-0">
-      <div className="studio-graph-area @container relative min-w-0 flex-1" inert={narrow && detailsOpen}>
+    <WorkspaceSplit name="graph" panel={inspector} modal={narrow && detailsOpen}>
+      <div
+        className="studio-graph-area @container relative h-full min-w-0 max-xl:absolute max-xl:inset-0"
+        inert={narrow && detailsOpen}
+      >
         {canvas.model.nodes.length > 0 && (
           <p className="studio-graph-help pointer-events-none absolute top-3 left-3 z-10 max-w-[calc(100%-1.5rem)] rounded-md border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
             <span className="hidden @min-[460px]:inline">Drag a node header to arrange. </span>Select to inspect.{' '}
@@ -53,55 +101,6 @@ export function GraphWorkspace({
         )}
         <PromptGraphCanvas {...canvas} />
       </div>
-      {detailsOpen && (
-        <FocusScope
-          asChild
-          trapped={narrow}
-          loop={narrow}
-          onMountAutoFocus={(event) => {
-            if (!narrow) event.preventDefault();
-          }}
-          onUnmountAutoFocus={(event) => event.preventDefault()}
-        >
-          <aside
-            {...modalProps}
-            aria-label="Graph details"
-            onKeyDown={(event) => {
-              if (event.key !== 'Escape' || event.defaultPrevented || fileEditor || !onCloseInspector) return;
-              if (
-                event.target instanceof Element &&
-                event.target.closest('[role="menu"], [data-slot="dialog-content"]')
-              )
-                return;
-              event.preventDefault();
-              event.stopPropagation();
-              closeInspector();
-            }}
-            className="absolute inset-y-0 right-0 z-10 w-[min(420px,100%)] shrink-0 overflow-x-hidden overflow-y-auto border-l border-border bg-card shadow-lg xl:static xl:shadow-none"
-            data-testid="prompt-studio-inspector"
-          >
-            {fileEditor ?? (
-              <>
-                <GraphBackHeader onBack={onCloseInspector && closeInspector}>
-                  <span className={cn(BADGE_OUTLINE_CLASSES, 'font-mono uppercase')}>{selectedNode?.kind}</span>
-                </GraphBackHeader>
-                <Inspector
-                  notes={
-                    selectedNode?.data.kind === 'section' ? notesBySection?.get(selectedNode.data.node.id) : undefined
-                  }
-                  node={selectedNode}
-                  model={canvas.model}
-                  projectTools={projectTools}
-                  selectedRoot={selectedRoot}
-                  onEditSection={(id) => canvas.onEditNode?.(id)}
-                  onDesignSection={onDesignSection}
-                />
-                {fileDetails}
-              </>
-            )}
-          </aside>
-        </FocusScope>
-      )}
-    </div>
+    </WorkspaceSplit>
   );
 }

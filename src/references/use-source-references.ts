@@ -7,11 +7,13 @@ type SourceProject = Pick<WorkspaceProject, 'projectId' | 'revision' | 'projectR
 };
 
 /** Ask once per visible document and revision. Contents are fetched only on explicit preview. */
-export function useSourceReferences(project: SourceProject | null, id?: string) {
-  const query =
+export function useSourceReferences(project: SourceProject | null, id?: string, via: readonly string[] = []) {
+  const params =
     id && project?.projectRoot && project.refresh?.startup
-      ? new URLSearchParams({ projectId: project.projectId, revision: String(project.revision), id }).toString()
+      ? new URLSearchParams({ projectId: project.projectId, revision: String(project.revision), id })
       : undefined;
+  for (const step of via) params?.append('via', step);
+  const query = params?.toString();
   const [attempt, setAttempt] = useState(0);
   const [response, setResponse] = useState<{ query: string; attempt: number; index?: SourceReferences }>();
   useEffect(() => {
@@ -35,7 +37,7 @@ export function useSourceReferences(project: SourceProject | null, id?: string) 
   // A moved checkout must not break imported copies. A declared path can supply a
   // base for project links, but only server-verified files can be opened on disk.
   const paths = id && project?.refresh?.startup ? project.definitions?.documentSources?.[id] : undefined;
-  const base = paths?.length === 1 ? paths[0] : undefined;
+  const base = via.at(-1) ?? (paths?.length === 1 ? paths[0] : undefined);
   const fallback = useMemo(() => (base ? { source: base, files: [] } : undefined), [base]);
   return { index: current?.index ?? fallback, status, retry: () => setAttempt((value) => value + 1) };
 }

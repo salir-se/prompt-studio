@@ -5,8 +5,9 @@
 ## Open a view by link
 
 Use **Copy link** in the project toolbar or the mobile **File** menu. For an open dialog, copy the address bar.
-Open the link on the same Studio server. Back and Forward revisit earlier views. Finish or discard an unsaved edit
-before navigating. If the link targets another project, Studio asks before switching the shared server to it.
+Open the link on the same Studio server. Back and Forward revisit earlier views. You can follow file links
+and return to a draft while editing. Finish or discard an unsaved edit before leaving its editor.
+If the link targets another project, Studio asks before switching the shared server to it.
 
 For a shortcut, replace the part of the address beginning with `#`. Shortcuts use the active project and the
 document already open in this tab. Include `/doc/<id>` to target a specific document from a fresh tab.
@@ -46,6 +47,10 @@ submits a form, starts a paid run or grants access to the project.
    **Explorer** groups prompts and skills separately, searches both, and exposes a keyboard-operable section tree. Its actions add named sections,
    reorder, remove, edit, and design sub-prompts. Browsing preserves unapplied writing. On narrow screens,
    Explorer opens as a side drawer: search is focused; Close or Escape returns to your work.
+   On desktop, drag the divider beside Explorer, Graph details or a workspace side panel.
+   You can also Tab to the divider and use the Left and Right arrow keys. Studio remembers each
+   width in this browser. Full-screen panels on phones have no divider.
+   Mermaid previews in **Design** and rendered Markdown follow Studio’s light or dark theme.
    **Graph** and **Design** offer alternate views. **Variables** and **Tools** hold project-owned definitions;
    upload/download their JSON files there. Imports preview new names and conflicts before applying changes.
    The status bar counts placeholders without a declaration in project **Variables** or the open prompt's **Design**.
@@ -109,6 +114,12 @@ identifies the checkout that supplied the copies.
 
 Studio lists the startup documents automatically, even in a repository with no `prompts/` folder. Choose a file to
 preview it. Previewing keeps the files read-only and leaves your saved Context graph unchanged.
+
+To add one instruction to the **current project**, choose **Add existing → Claude Code loading sequence**.
+Choose a **Launch folder** and **Instruction file**, then **Use selected file**. Review the text and
+dependencies, describe the input and output, and choose **Save and verify**. Studio adds an editable
+copy and records the source path. The original checkout and the saved loading sequence stay unchanged.
+For a local Claude Code import the picker reads tracked files from the original checkout.
 
 Choose **Import as project** to create and open a separate local project for the selected
 launch folder. Studio copies the listed Markdown into editable prompts and skills, records
@@ -466,6 +477,28 @@ document during import.
   If the original changes before import, reopen the preview to review the latest contents.
 - **Ambiguous** lets you choose between matching paths. **Source unavailable** lets you retry the lookup.
 - **Missing** means Studio found no eligible match. Check the path and whether Git tracks the file.
+
+Referenced Markdown files open in **Raw**. Choose **Rendered** beside the filename to read the
+formatted document. Both views highlight the linked heading in source previews. For a project copy,
+Rendered shows your current draft. Switch back to Raw to continue editing. Switching views never
+imports or saves a file. The preview shows image descriptions and opens web links in a new tab.
+
+Select a local link in rendered Markdown to read the file in place. Studio shows the project copy
+if one exists and highlights the linked heading when available. Follow another link from there,
+or use the browser’s **Back** and **Forward** buttons. **Back** in the reader or Escape returns
+one file at a time, keeping your editor draft and scroll position.
+
+Choose **Copy link to file** in the reader header to reopen the file and linked heading on the same
+Studio server. The URL includes relative file paths and heading fragments. It omits draft text.
+Opening the link leaves the files unchanged. Studio checks the links from the saved prompt through
+up to eight intermediate Markdown files before offering **Import into project** for eligible checkout files.
+
+If a file fails to open, follow the advice in the panel. For **HTTP 502**, check that Studio
+is running and reconnect any port forwarding tunnel. **Retry** repeats only the read.
+If the problem continues, choose **Copy error details** to share the time, browser address,
+request type, endpoint and status with a developer. The report excludes file names, paths,
+contents, project IDs and the server response. If clipboard access is blocked, select the
+report in the text box and copy it manually.
 
 Source previews require a direct local connection. Studio checks links in the saved document and reads
 the current checkout contents of files tracked at HEAD. Supported text files must be at most 1 MiB.

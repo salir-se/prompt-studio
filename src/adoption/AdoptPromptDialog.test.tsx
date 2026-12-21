@@ -102,3 +102,89 @@ describe('guided adoption', () => {
     expect(screen.getByRole('textbox', { name: 'Existing prompt' })).toHaveValue('# Task\nDo work.');
   });
 });
+
+it('copies one shareable instruction into the review and saves its source path in the current project', async () => {
+  // Given a startup sequence with a private file, an already-used name and a skill
+  const definitions = {
+    ...emptyProjectDefinitions('Review'),
+    documentSources: { guide: ['old.md'] },
+    contextGraph: { entryPoints: ['guide'], edges: [] },
+  };
+  const project = {
+    ok: true as const,
+    open: true as const,
+    projectId: 'review',
+    name: 'Review',
+    branch: 'main',
+    revision: 3,
+    documents: [],
+    definitions,
+    files: ['CLAUDE.md'],
+  };
+  const onAdopt = vi.fn(async (_input: AdoptionResult) => undefined);
+  const plan = {
+    folder: '',
+    folders: [''],
+    configuration: [],
+    warnings: [],
+    startup: [
+      { path: 'CLAUDE.md', reason: 'Project instructions' },
+      { path: 'CLAUDE.local.md', reason: 'Local' },
+    ],
+    later: [{ path: '.claude/skills/check/SKILL.md', reason: 'On demand', metadata: true }],
+  };
+  const fetcher = vi
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(Response.json(plan))
+    .mockResolvedValueOnce(
+      Response.json({
+        ...plan,
+        preview: {
+          path: 'CLAUDE.md',
+          references: ['docs/setup.md'],
+          text: '# Guide\nRead [this](docs/setup.md#example).',
+        },
+      }),
+    );
+  try {
+    render(
+      <AdoptPromptDialog
+        project={project}
+        definitions={definitions}
+        existingIds={['guide']}
+        onAdopt={onAdopt}
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Claude Code loading sequence' }));
+    const select = await screen.findByRole('combobox', { name: 'Instruction file' });
+    expect(select).not.toHaveTextContent('CLAUDE.local.md');
+    expect(select).toHaveTextContent('.claude/skills/check/SKILL.md');
+    // When the user selects a file, they still review the source before saving.
+    fireEvent.change(select, { target: { value: 'CLAUDE.md' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Use selected file' }));
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Existing prompt' })).toHaveValue(
+        '# Guide\nRead [this](docs/setup.md#example).',
+      ),
+    );
+    expect(screen.getByText('docs/setup.md#example').closest('li')).toHaveTextContent('Source');
+    expect(screen.queryByText(/Some file references need attention/)).not.toBeInTheDocument();
+    expect(onAdopt).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Adoption input' }), { target: { value: 'Request' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Adoption output' }), { target: { value: 'Result' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save and verify' }));
+    // Then adoption adds a separate document, leaving the existing source and loading sequence in place.
+    await waitFor(() => expect(onAdopt).toHaveBeenCalledOnce());
+    expect(onAdopt.mock.calls[0]?.[0]).toMatchObject({
+      id: 'guide-2',
+      text: '# Guide\nRead [this](docs/setup.md#example).',
+      definitions: {
+        contextGraph: definitions.contextGraph,
+        documentSources: { guide: ['old.md'], 'guide-2': ['CLAUDE.md'] },
+      },
+    });
+  } finally {
+    fetcher.mockRestore();
+  }
+});

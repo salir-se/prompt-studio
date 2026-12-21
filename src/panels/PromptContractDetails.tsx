@@ -84,7 +84,7 @@ export function PromptContractDetails({
         </p>
         {scope.workflow.trim() !== '' && (
           <section
-            className="min-w-0 overflow-x-auto rounded-lg border border-border bg-muted/20 p-4"
+            className="min-w-0 overflow-x-auto rounded-lg border border-border bg-muted/20 p-4 [&_img]:mx-auto"
             aria-label="Workflow preview"
           >
             <MermaidDiagram code={scope.workflow} />

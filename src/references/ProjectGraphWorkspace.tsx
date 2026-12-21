@@ -2,7 +2,8 @@ import type { ComponentProps } from 'react';
 import { useMemo } from 'react';
 import { GraphWorkspace } from '../components/GraphWorkspace';
 import type { WorkspaceProject } from '../prompt-repo/prompt-repo-client';
-import { resolveProjectReference, type ReferenceResolution } from '../references-resolver';
+import type { ReferenceResolution } from '../references-resolver';
+import { documentResolver } from './document-resolver';
 import { useSourceReferences } from './use-source-references';
 import { FileReferenceDetails } from './FileReferenceDetails';
 import { ReferencedFileEditor } from './ReferencedFileEditor';
@@ -19,32 +20,18 @@ export function ProjectGraphWorkspace({
   visible: boolean;
   fileEditor: ProjectFileEditor;
 }) {
-  const files = project?.files;
   const doc = project?.documents.find((file) => file.id === props.selectedRoot?.id);
   const lookup = visible && props.model.nodes.some((node) => node.kind === 'file');
   const { index, status, retry } = useSourceReferences(project, lookup ? doc?.id : undefined);
   const resolutions = useMemo(() => {
     const result = new Map<string, ReferenceResolution>();
-    const copies = new Map<string, string>();
-    for (const document of project?.documents ?? []) {
-      const sources = project?.definitions.documentSources?.[document.id];
-      if (sources?.length === 1) copies.set(sources[0], document.path);
-    }
-    const sources = doc && project?.definitions.documentSources?.[doc.id];
-    const original = index ?? (sources?.length === 1 ? { source: sources[0], files: [] } : undefined);
+    const resolve = documentResolver(project, doc?.path ?? '', index, status);
     for (const node of props.model.nodes) {
       if (node.data.kind !== 'file') continue;
-      const match = resolveProjectReference(node.data.path, doc?.path ?? '', files ?? [], original, {
-        copies,
-        explicit: node.data.loadBeforeBody,
-      });
-      result.set(
-        node.id,
-        status && (match.state === 'Missing' || match.state === 'Outside project') ? { state: status } : match,
-      );
+      result.set(node.id, resolve(node.data.path, node.data.loadBeforeBody));
     }
     return result;
-  }, [props.model, project, files, doc, index, status]);
+  }, [props.model, project, doc, index, status]);
   const model = useMemo(
     () => ({
       ...props.model,

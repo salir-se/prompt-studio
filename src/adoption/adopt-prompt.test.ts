@@ -6,6 +6,13 @@ import { buildAdoption, inspectAdoption } from './adopt-prompt';
 
 const definitions = emptyProjectDefinitions('Test');
 describe('adopt existing source', () => {
+  it('distinguishes startup rules with frontmatter from skill files in both skill directories', () => {
+    const text = '---\nname: timing\n---\n# Rule';
+    const inspect = (path: string) => inspectAdoption(text, 'SKILL.md', [], undefined, path).path;
+    expect(inspect('.claude/rules/timing.md')).toBe('prompts/timing.md');
+    expect(inspect('.claude/skills/timing/SKILL.md')).toBe('skills/timing/SKILL.md');
+    expect(inspect('.agents/skills/timing/SKILL.md')).toBe('skills/timing/SKILL.md');
+  });
   it('preserves skill frontmatter and source while creating native sections, bindings and contracts', () => {
     const text =
       '---\nname: summary\ndescription: Summarize\n---\n# Summary\n## Instructions\nRead {{document}} and @references/rules.md.\n## Output\nReturn a summary.';

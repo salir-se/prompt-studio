@@ -15,7 +15,7 @@ export interface ClaudeStartup {
   startup: StartupFile[];
   later: StartupFile[];
   warnings: string[];
-  preview?: { path: string; text: string };
+  preview?: { path: string; text: string; references?: string[] };
 }
 
 export function startupImportFiles(plan: ClaudeStartup) {
