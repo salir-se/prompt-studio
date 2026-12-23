@@ -2,7 +2,7 @@ import { MarkdownNavigationContext, PromptLinkContext } from '@prompt-studio/pro
 import {
   createContext,
   useContext,
-  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ComponentPropsWithoutRef,
@@ -88,29 +88,30 @@ function MarkdownBrowser({ children, surface }: { children: ReactNode; surface?:
     if (!project || !root || importing) return false;
     const next = decodeTrail(value, project, root, history);
     if (!next) return false;
-    navigate(next);
+    setHistory(next);
     return true;
   });
 
-  function navigate(next: Visit[]) {
-    setHistory(next);
-    if (next.length >= history.length) return;
-    const { opener, href } = history[next.length];
-    requestAnimationFrame(() => {
-      const container = next.length ? pages.current?.children[next.length - 1] : origin.current;
-      const target = opener?.isConnected
-        ? opener
-        : container?.querySelector<HTMLElement>(`[data-reader-href="${CSS.escape(href)}"]`);
-      (target ?? container?.querySelector('button'))?.focus({ preventScroll: true });
-    });
-  }
+  // Restore focus as the previous page becomes visible. Waiting a frame lets
+  // an immediate Escape reach the editor instead of the active reader.
+  const previous = useRef(history);
+  useLayoutEffect(() => {
+    const closed = previous.current[history.length];
+    previous.current = history;
+    if (!closed) return;
+    const container = history.length ? pages.current?.children[history.length - 1] : origin.current;
+    const target = closed.opener?.isConnected
+      ? closed.opener
+      : container?.querySelector<HTMLElement>(`[data-reader-href="${CSS.escape(closed.href)}"]`);
+    (target ?? container?.querySelector('button'))?.focus({ preventScroll: true });
+  }, [history]);
 
   function back() {
     if (!current || importing) return;
     const parent = history.slice(0, -1);
-    if (!goBack(encodeTrail(parent) ?? null)) navigate(parent);
+    if (!goBack(encodeTrail(parent) ?? null)) setHistory(parent);
   }
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!current) return;
     // Escape must go back before the surrounding editor's dialog handles dismissal.
     function escape(event: KeyboardEvent) {

@@ -271,6 +271,39 @@ without collecting a trace. File effects never execute code, read file contents 
 input. Labels and relative paths are saved in `contextGraph.effects` and may be shared through Git.
 Keep credentials, configuration contents and raw results out of those fields.
 
+## Code highlighting in Markdown
+
+Add a language name after the opening triple backticks in your Markdown, then choose
+**Preview draft** or **Rendered**. Try this example in a draft.
+
+````markdown
+```csv
+id,name,status
+1,"Lee, Amy",ready
+2,"Patel, Dev",pending
+```
+````
+
+Use **#** to show line numbers and **Wrap** to fit long lines to the panel. Blocks over
+14 lines have an **Expand** button. **Copy** puts just the code on the clipboard, preserving
+indentation and line breaks. These controls leave your draft unchanged.
+
+| Content | Fence labels |
+| --- | --- |
+| Data and configuration | `json`, `yaml` (`yml`), `toml`, `csv`, `env` (`.env`, `dotenv`), `ini` |
+| Shell and containers | `bash` (`sh`, `shell`), `dockerfile` |
+| Programming | `javascript` (`js`), `typescript` (`ts`), `jsx`, `tsx`, `python` (`py`) |
+| Markup and styles | `markdown` (`md`), `html`, `xml`, `css` |
+| Requests and queries | `http`, `graphql` (`gql`), `sql` |
+| Changes | `diff` (`patch`) |
+
+CSV colors repeat by column. Quoted commas, doubled quotes and line breaks stay inside their
+field. Diffs show additions in green and deletions in pink, retaining the `+` and `-` markers.
+HTML and XML examples display as text. Unlabeled blocks and unknown languages stay plain.
+
+Compare the same examples in [light mode](images/markdown-code-light.png),
+[dark mode](images/markdown-code-dark.png) and [a narrow preview](images/markdown-code-375px.png).
+
 ## Formatting on Apply
 
 Studio cleans up heading spacing, trailing spaces and repeated blank lines when you apply Markdown edits.

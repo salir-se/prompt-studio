@@ -407,7 +407,9 @@ test('rendered prompt links open the linked heading in Studio and offer import w
     await expect(vocabulary).toContainText('Project vocabulary');
     await back.click();
     await expect(guide).toBeVisible();
+    // Escape immediately after Back should return to the prompt, keeping the draft open.
     await page.keyboard.press('Escape');
+    await expect(setup).toBeFocused();
     await prompt.getByRole('link', { name: 'Vocabulary' }).click();
     await expect(vocabulary).toContainText('Project vocabulary');
     await page.keyboard.press('Escape');

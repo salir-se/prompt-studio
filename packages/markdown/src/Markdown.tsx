@@ -1,8 +1,7 @@
 import { Markdown as TanStackMarkdown, type MarkdownComponents } from '@tanstack/markdown/react';
-import { type ComponentPropsWithoutRef, isValidElement, type ReactNode, useMemo } from 'react';
-import { MermaidDiagram } from './MermaidDiagram';
+import { type ComponentPropsWithoutRef, useMemo } from 'react';
+import { CodeBlock, HighlightedCode } from './CodeBlock';
 import { type MarkdownDocument, type MarkdownOptions, parseMarkdown, streamingExtensions } from './document';
-import { codeHighlighter } from './highlight';
 
 export type { MarkdownComponents } from '@tanstack/markdown/react';
 
@@ -17,39 +16,6 @@ function MarkdownTable(props: ComponentPropsWithoutRef<'table'>) {
       <table {...props} />
     </div>
   );
-}
-
-function HighlightedCode({ className, children }: ComponentPropsWithoutRef<'code'>) {
-  const lang = className?.slice('language-'.length);
-  if (typeof children !== 'string' || !lang || codeHighlighter.normalizeLanguage(lang) === 'plaintext') {
-    return <code className={className}>{children}</code>;
-  }
-  const { tokens } = codeHighlighter.tokenize(children, { lang });
-  let offset = 0;
-  return (
-    <code className={className}>
-      {tokens.map((token) => {
-        const start = offset;
-        offset += token.value.length;
-        return token.className ? (
-          <span key={start} className={'th-' + token.className}>
-            {token.value}
-          </span>
-        ) : (
-          token.value
-        );
-      })}
-    </code>
-  );
-}
-
-function CodeBlock(props: ComponentPropsWithoutRef<'pre'> & { 'data-lang'?: string }) {
-  const { children } = props;
-  if (props['data-lang']?.toLowerCase() === 'mermaid' && isValidElement<{ children: ReactNode }>(children)) {
-    const source = children.props.children;
-    if (typeof source === 'string') return <MermaidDiagram code={source} />;
-  }
-  return <pre {...props} />;
 }
 
 interface MarkdownProps extends MarkdownOptions {

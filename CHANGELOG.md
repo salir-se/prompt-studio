@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- [Highlight fenced code in rendered Markdown](docs/user-guide.md#code-highlighting-in-markdown), including scripts, configuration, CSV columns and diff additions and deletions. Copy code, wrap lines, show line numbers or expand long examples.
 - [Inspect files linked from Claude Code instructions](docs/user-guide.md#files-and-recovery) in the original checkout and import editable copies on demand. Studio automatically copies eligible `@path` imports.
 - Switch between Columns and Radial in the Graph toolbar. Collapse all sections to group related file links and expand individual groups to inspect them.
 - Hover over a highlighted source heading or focus it with Tab to see the line number and where the link came from.
@@ -26,6 +27,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Keep the Markdown draft open when pressing Escape immediately after returning to a linked file with Back.
 - Local links in rendered prompts open a file preview in Studio, with an import option for eligible checkout files.
 - Mermaid diagrams now match the light and dark workspace themes.
 - Close node details, source previews and referenced file editors with **×** in the upper-right corner.
