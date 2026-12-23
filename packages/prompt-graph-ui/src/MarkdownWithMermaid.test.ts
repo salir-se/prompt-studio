@@ -15,7 +15,9 @@ describe('MarkdownWithMermaid', () => {
     );
     expect(screen.getByRole('heading', { name: 'Heading' })).toBeInTheDocument();
     expect(screen.getByText('markdown').tagName).toBe('EM');
-    expect(screen.getByText('const x = 1;').tagName).toBe('CODE');
+    const code = screen.getByRole('code');
+    expect(code.textContent).toBe('const x = 1;');
+    expect(code.querySelector('.th-keyword')?.textContent).toBe('const');
     expect(screen.queryByTestId('mermaid-loading')).not.toBeInTheDocument();
   });
 

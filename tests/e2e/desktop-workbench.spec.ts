@@ -1,6 +1,104 @@
 import { textContrast } from '../../src/release/browser-text-contrast';
 import { expect, test } from './helpers/ui-contract-fixture';
 
+test('Markdown preview colors code in both themes and keeps the original draft', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 1600 });
+  const examples = [
+    ['json', '{"active": true, "limit": 4}'],
+    ['yaml', 'team: "Studio"'],
+    ['toml', '[server]\nport = 8080 # local'],
+    ['bash', 'export MODE="demo"\necho $MODE'],
+    ['html', '<button id="a">OK</button>'],
+    ['xml', '<item id="42"/>'],
+    ['csv', 'id,name,status,qty\n1,"Lee, Amy",ready,2'],
+    ['diff', '-mode = "draft"\n+mode = "review"'],
+  ];
+  const draft = examples.map(([lang, code]) => ['```' + lang, code, '```'].join('\n')).join('\n\n');
+  const editor = page.getByRole('textbox', { name: 'Prompt markdown', exact: true });
+  await editor.fill(draft);
+  await page.getByRole('tab', { name: 'Preview draft' }).click();
+  const preview = page.locator('.studio-document-preview');
+  await expect(preview.locator('pre code')).toHaveCount(examples.length);
+  expect(await preview.locator('pre code').allTextContents()).toEqual(examples.map(([, code]) => code));
+  await expect(preview.locator('pre').getByRole('button')).toHaveCount(0);
+  await expect(preview.getByRole('button', { name: 'Copy code' })).toHaveCount(examples.length);
+
+  for (const scheme of ['light', 'dark']) {
+    await page.evaluate((theme) => document.documentElement.classList.toggle('dark', theme === 'dark'), scheme);
+    const colors = new Set<string>();
+    for (const kind of [
+      'property',
+      'literal',
+      'number',
+      'string',
+      'heading',
+      'comment',
+      'keyword',
+      'command',
+      'variable',
+      'tag',
+      'attr',
+      'inserted',
+      'deleted',
+    ]) {
+      const token = preview.locator('.th-' + kind).first();
+      const color = await token.evaluate((el) => getComputedStyle(el).color);
+      expect(color).not.toBe(await token.evaluate((el) => getComputedStyle(el.parentElement!).color));
+      colors.add(color);
+      expect(await textContrast(token), `${scheme} ${kind}`).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(colors.size).toBeGreaterThanOrEqual(4);
+    await preview.locator('[data-help-markdown]').screenshot({ path: testInfo.outputPath('code-' + scheme + '.png') });
+  }
+  await page.setViewportSize({ width: 375, height: 1600 });
+  expect(await preview.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await preview.locator('[data-help-markdown]').screenshot({ path: testInfo.outputPath('code-375px.png') });
+  await page.getByRole('tab', { name: 'Markdown', exact: true }).click();
+  await expect(editor).toHaveValue(draft);
+});
+
+test('code block controls preserve multiline text when wrapping, numbering and copying', async ({ page }, testInfo) => {
+  await page.context().grantPermissions(['clipboard-write', 'clipboard-read']);
+  const code = [
+    '/* first',
+    '',
+    '  last */',
+    'const label = "' + 'a'.repeat(140) + '";',
+    ...Array(18).fill('  run();'),
+  ].join('\n');
+  const draft = ['```typescript', code, '```'].join('\n');
+  await page.getByRole('textbox', { name: 'Prompt markdown', exact: true }).fill(draft);
+  await page.getByRole('tab', { name: 'Preview draft' }).click();
+  await page.setViewportSize({ width: 375, height: 1200 });
+  const preview = page.locator('.studio-document-preview');
+  const block = preview.locator('pre');
+  await expect(preview.getByText('typescript', { exact: true })).toBeVisible();
+  expect(await block.evaluate((el) => el.scrollWidth > el.clientWidth && el.scrollHeight > el.clientHeight)).toBe(true);
+  await preview.getByRole('button', { name: 'Show line numbers' }).click();
+  await expect(block.locator('[data-line]')).toHaveCount(code.split('\n').length);
+  await preview.getByRole('button', { name: 'Wrap lines' }).click();
+  await preview.getByRole('button', { name: 'Expand' }).click();
+  expect(await block.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(
+    true,
+  );
+  expect(await preview.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect(await block.textContent()).toBe(code);
+  const rows = await block
+    .locator('[data-line]')
+    .evaluateAll((markers) => markers.map((marker) => marker.getBoundingClientRect().top));
+  expect(Math.abs(rows[10] - rows[9] - (rows[8] - rows[7]))).toBeLessThan(1);
+  await preview.locator('.markdown-code-block').screenshot({ path: testInfo.outputPath('code-wrapped.png') });
+  const copy = preview.getByRole('button', { name: 'Copy code' });
+  await copy.click();
+  await expect(copy).toHaveText('Copied');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(code);
+  await preview.getByRole('button', { name: 'Collapse' }).click();
+  expect(await block.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
+  await copy.click();
+  await expect(preview.getByText(/copy manually/i)).toBeVisible();
+});
+
 test('the workflow preview follows Studio theme changes without changing the Mermaid source', async ({ page }) => {
   await page.getByRole('button', { name: 'Design', exact: true }).click();
   const source = page.getByRole('textbox', { name: 'Major workflow Mermaid' });

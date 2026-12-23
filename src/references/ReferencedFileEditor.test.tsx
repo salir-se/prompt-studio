@@ -124,6 +124,21 @@ it('keeps plain text files in the original text editor', () => {
   expect(screen.queryByRole('button', { name: 'Rendered' })).toBeNull();
 });
 
+it('colors fenced HTML in a source preview while keeping markup inert and Raw unchanged', () => {
+  const editor = sourceEditor();
+  const code = '<img src="example.png" alt="Example">\n<script>alert(1)</script>';
+  const text = ['```html', code, '```'].join('\n');
+  render(<ReferencedFileEditor editor={{ ...editor, file: { ...editor.file!, text } }} />);
+  const preview = screen.getByRole('region', { name: 'Source file contents' });
+  fireEvent.click(screen.getByRole('button', { name: 'Rendered' }));
+  expect(preview.querySelector('code')?.textContent).toBe(code);
+  expect(preview.querySelector('.th-tag')).toHaveTextContent('img');
+  expect(preview.querySelector('img, script')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Raw' }));
+  expect(preview.textContent).toBe(text);
+  expect(editor.importSource).not.toHaveBeenCalled();
+});
+
 it('keeps links and images from navigating the editor or loading external resources', () => {
   const editor = sourceEditor();
   const text = '[Guide](guide.md) [External](https://example.org/help) ![Diagram](https://example.org/img.png)';

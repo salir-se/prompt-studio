@@ -1,3 +1,5 @@
 # Prompt Studio to-do list
 
-- [ ] Extend syntax highlighting for fenced code in rendered Markdown. Keep JSON and YAML, enable TOML, Bash and sh using the shell grammar, and HTML and XML using the HTML grammar. Add CSV highlighting that respects quoted fields. Check contrast in both themes and preserve plain text for unrecognized languages.
+- [x] [Highlight fenced code in rendered Markdown](docs/user-guide.md#code-highlighting-in-markdown) for JSON, YAML, TOML, Bash, sh, HTML, XML and CSV. Preserve quoted CSV fields, check both themes and leave unknown languages plain.
+- [x] Support additional programming, configuration, markup, query and diff fences. Add language labels, Copy, wrapping, line numbers and expansion for long examples.
+- [ ] Extend highlighting to Raw mode and prompt-specific syntax, including variables, imports and tool references.
