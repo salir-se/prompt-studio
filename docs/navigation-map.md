@@ -41,6 +41,9 @@ flowchart TD
   Graph --> Verify
   Design --> Pattern[09a Workflow pattern picker]
   Empty --> Definitions[11 Variables / Tools]
+  Design --> Canvas[09b Schema canvas]
+  Definitions --> Canvas
+  New --> Canvas
   Write --> Verify
   Verify --> Checks[12a Checks and criteria]
   Verify --> AI[12b AI review]
@@ -72,16 +75,17 @@ listed under their owning screen. Source links are the implementation entry poin
 |---|---|---|---|---|
 | 01 | Project entry | Standalone launch without open project | Create, local/HTTPS Open, optional source branch, Recent, JSON import preview; busy/error/recovery | [PromptRepoPanel](../src/prompt-repo/PromptRepoPanel.tsx), [App](../src/App.tsx) |
 | 02 | Workspace shell and empty project | Create/Open/restore | New prompt, Add existing, Explorer; save pending/saved/failed/retry, unavailable required tools, no selection | [StudioEditor](../src/StudioEditor.tsx), [StudioEmptyState](../src/components/StudioEmptyState.tsx), [ProjectSaveStatus](../src/components/ProjectSaveStatus.tsx) |
-| 03 | New prompt dialog | New prompt | ID/title, optional inline tool/variable and schema details, runtime request field; create/cancel, duplicate ID/invalid JSON/saving/error | [NewPromptDialog](../src/design/NewPromptDialog.tsx) |
+| 03 | New prompt dialog | New prompt | ID/title, optional inline tool/variable, input schema editor with inference and file transfer, runtime request field; create/cancel, duplicate ID/invalid JSON/saving/error | [NewPromptDialog](../src/design/NewPromptDialog.tsx) |
 | 04 | Add existing / Adapt document | Toolbar or phone File / More tools | Choose a prompt file, skill folder or one Claude Code loading sequence instruction. Review dependencies, sections and contracts. Save opens Verify. | [AdoptPromptDialog](../src/adoption/AdoptPromptDialog.tsx), [StartupFilePicker](../src/adoption/StartupFilePicker.tsx) |
 | 05 | Explorer and section actions | Explorer / Alt+E | Search roots, select root/variant; section tree and Actions: edit/design/add sibling or child/reorder/remove; dock or phone drawer; no matches/unreadable/collapsed selection | [Sidebar](../src/components/Sidebar.tsx), [PromptOutline](../src/components/PromptOutline.tsx), [PromptExplorer](../src/components/PromptExplorer.tsx) |
 | 06 | Write | Standalone prompt selection / Alt+1 | Markdown composer, completion and formatting, Preview draft; Apply/Discard; unapplied/stale draft, line numbers | [PromptWriter](../src/components/PromptWriter.tsx), [PromptComposer](../src/composing/PromptComposer.tsx) |
 | 07 | Graph and node details | Graph / Alt+2 or Alt+R | Graph layout flyout (Columns, Radial, Auto arrange), root/section/variable/tool/file nodes, collapse/expand, file and tool groups, selection, fit/zoom, inspector Raw/Rendered, × (Back to graph), edit/design/check buttons, reference resolution states | [GraphWorkspace](../src/components/GraphWorkspace.tsx), [Inspector](../src/components/Inspector.tsx), [ProjectGraphWorkspace](../src/references/ProjectGraphWorkspace.tsx), [File grouping](../packages/prompt-graph-ui/src/group-files.ts), [Layout control](../packages/prompt-graph-ui/src/graph-layout-control.tsx), [Radial layout](../packages/prompt-graph-ui/src/radial-layout.ts) |
 | 08 | Fragment / full-source editor | Explorer Edit section or graph edit | Raw/Rendered, [linked file preview and import](../src/references/ProjectMarkdownLinks.tsx), token completion, apply/cancel/error; root editor changes the whole document | [FragmentEditDialog](../packages/prompt-graph-ui/src/FragmentEditDialog.tsx) |
-| 09 | Prompt / sub-prompt Design | Design / Alt+3 or section action | Input, Workflow, Output, contract details, tools, readiness, verification dependencies, advanced JSON, sample contract verification; save/cancel/error | [PromptDesignPanel](../src/panels/PromptDesignPanel.tsx) |
+| 09 | Prompt / sub-prompt Design | Design / Alt+3 or section action | Input and output schemas in Fields, Canvas or JSON, inference from samples, schema import/export, live example checks, workflow, tools, readiness, verification dependencies, advanced JSON, sample verification, save and cancel | [PromptDesignPanel](../src/panels/PromptDesignPanel.tsx), [JsonSchemaEditor](../src/schema-editor/JsonSchemaEditor.tsx) |
 | 09a | Workflow pattern picker | Design → Choose pattern | Pattern selection and preview, Use pattern/cancel; never executes workflow | [WorkflowPatternPicker](../src/design/WorkflowPatternPicker.tsx) |
+| 09b | Schema canvas | Design, local tool or new prompt tool → Canvas | Inline or expanded diagram, linked definitions, shared field inspector, live contract examples, zoom, fit and temporary card positions. Escape restores the inline draft. | [SchemaCanvas](../src/schema-editor/SchemaCanvas.tsx), [SchemaViewport](../src/schema-editor/SchemaViewport.tsx) |
 | 10 | Referenced file editor | Graph file node or file details | Open automatic `@` imports, preview a linked checkout file, switch between Raw and Rendered Markdown, inspect linked headings, import an editable copy, choose ambiguous paths, retry failed reads, copy error details, edit and save project files, × (Back to graph) | [GraphBackHeader](../src/components/GraphBackHeader.tsx), [FileReferenceDetails](../src/references/FileReferenceDetails.tsx), [ReferencedFileEditor](../src/references/ReferencedFileEditor.tsx), [Reference preview](../src/references/ReferencePreview.tsx), [Source lookup](../server/source-references.ts), [Automatic imports](../server/import-dependencies.ts) |
-| 11 | Project Variables / Tools | Toolbar or More tools | Definitions, add/edit/remove, references, JSON upload conflict preview/download; dirty/invalid schema/save failure; developer catalogs differ (24) | [ProjectDefinitionsPanel](../src/prompt-repo/ProjectDefinitionsPanel.tsx) |
+| 11 | Project Variables / Tools | Toolbar or More tools | Definitions, references, collection upload and conflicts, tool input schema editor, inference and schema import/export, linked MCP schema download, draft and save recovery, developer catalogs (24) | [ProjectDefinitionsPanel](../src/prompt-repo/ProjectDefinitionsPanel.tsx) |
 | 12 | Verify overview / Findings | Verify / Alt+V, graph Auto/AI counts, successful adoption | Whole prompt or section selector; automatic result; Findings, Checks & criteria, AI review; not checked/current/stale, pending, saving/error | [VerificationPanel](../src/panels/VerificationPanel.tsx) |
 | 12a | Checks & criteria | Verify tab or graph count | Presets, automatic-check CRUD and Save and recheck, explicit AI-criterion save, View source/repair; whole-prompt evaluation link | [VerificationHarness](../src/panels/verification/VerificationChecksEditor.tsx) |
 | 12b | AI review | Verify → AI review | Shared execution setup, saved profiles and evidence/freshness, explicit model request; missing setup/failure | [VerificationPanel](../src/panels/VerificationPanel.tsx), [useVerificationWorkspace](../src/hooks/use-verification-workspace.ts) |
@@ -129,7 +133,7 @@ are tracked in the dated review; this source inventory alone does not prove rend
 ## Iteration 2 — MCP tool testing
 
 - App settings → MCP servers → Register / edit address and optional bearer → Save → Discover tools.
-- Project Tools → Browse MCP tools → Use definition → editable schema → Save tool.
+- Project Tools → Browse MCP tools → Use definition → edit, infer or import an input schema → Save tool. A linked tool offers read-only schema export.
 - Run → Tool responses → select tool / alias → Predefined mock (default) or Real MCP call → Run prompt.
 - Test suites → Edit suite → case → Tool responses for this test → inherit shared setup or override bindings/fixtures.
 - Run output / Evaluation result → Tool calls → mode, arguments, result/error and timings; JSON export retains evidence.

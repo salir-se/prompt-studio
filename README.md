@@ -81,10 +81,15 @@ Every image below is the real app on the support-triage prompt from `examples/st
 
 ### Validate contracts
 
-| Input, workflow and output in one place | A sample that breaks the contract |
+![Expanded schema canvas connecting a support case to customer, routing and actions cards with the urgency field selected](docs/images/schema-canvas.png)
+
+In **Design** or **Tools**, choose **Canvas** to trace nested objects, arrays and local references.
+Select a row to edit its rules. **Expand canvas** puts the diagram and field inspector side by side.
+
+| Edit a structured contract | A sample that breaks the contract |
 |---|---|
-| ![Prompt design panel with a Mermaid routing diagram from customer message through category to four teams and a JSON routing decision, a Structured JSON output, and the status Sample matches the JSON schema](docs/images/design-contract.png) | ![Prompt design panel with the output JSON schema requiring category, urgency and next_step, a sample without urgency, and the error Instance does not have required property urgency](docs/images/design-validation.png) |
-| Design records what the prompt receives, how it works (a Mermaid diagram rendered in place) and what it must return (a strict JSON Schema). A sample answer is checked against the schema. | A sample without `urgency` is rejected with the exact schema error, before you rely on the contract. |
+| ![Design shows three required output fields, four allowed category values, and a passing billing example](docs/images/design-contract.png) | ![Prompt design panel with the output JSON schema requiring category, urgency and next_step, a sample without urgency, and the error Instance does not have required property urgency](docs/images/design-validation.png) |
+| Choose **Structured JSON** for a prompt or section. Infer an input or output schema from samples, import one or switch between **Fields**, **Canvas** and **JSON**. Check the examples and export the schema for reuse in **Tools**. | A sample without `urgency` is rejected with the exact schema error, before you rely on the contract. |
 
 | Workflow patterns | The whole prompt, dark theme |
 |---|---|

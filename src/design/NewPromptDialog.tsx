@@ -12,6 +12,9 @@ import {
   type ProjectVariable,
   validateProjectDefinitions,
 } from '../prompt-repo/project-definitions';
+import { JsonSchemaEditor } from '../schema-editor/JsonSchemaEditor';
+import type { Schema } from '../schema-editor/schema-operations';
+import { schemaProblem } from '../schema-editor/schema-problem';
 
 export interface NewPromptInput {
   readonly id: string;
@@ -32,6 +35,7 @@ export interface NewPromptDialogProps {
 }
 
 const SAFE_PROMPT_ID = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
+const DEFAULT_TOOL_SCHEMA: Schema = { type: 'object', properties: {} };
 
 function promptDependencies(
   {
@@ -41,7 +45,7 @@ function promptDependencies(
     tool,
     description,
     schema,
-  }: { variable: string; purpose: string; sample: string; tool: string; description: string; schema: string },
+  }: { variable: string; purpose: string; sample: string; tool: string; description: string; schema: Schema },
   definitions: NewPromptDialogProps['definitions'],
 ): Pick<NewPromptInput, 'variableDefinition' | 'toolDefinition'> {
   const existingTool = definitions?.tools.find((entry) => entry.name === tool.trim());
@@ -56,14 +60,6 @@ function promptDependencies(
         presentation: 'placeholder',
       })
     : undefined;
-  let inputSchema: unknown;
-  if (tool.trim() && !existingTool) {
-    try {
-      inputSchema = JSON.parse(schema);
-    } catch {
-      throw new Error('Input JSON Schema must be valid JSON. Your input is preserved.');
-    }
-  }
   const checked = validateProjectDefinitions({
     format: 'prompt-studio-project@1',
     name: 'New prompt',
@@ -73,7 +69,7 @@ function promptDependencies(
           existingTool ?? {
             name: tool.trim(),
             description: description.trim() || `Tool ${tool.trim()} available to this project.`,
-            inputSchema,
+            inputSchema: schema,
           },
         ]
       : [],
@@ -102,7 +98,10 @@ export function NewPromptDialog({
   const [purpose, setPurpose] = useState('');
   const [sample, setSample] = useState('');
   const [description, setDescription] = useState('');
-  const [schema, setSchema] = useState('{\n  "type": "object",\n  "properties": {}\n}');
+  const [schema, setSchema] = useState(DEFAULT_TOOL_SCHEMA);
+  const [schemaError, setSchemaError] = useState<string | null>(null);
+  const [schemaPending, setSchemaPending] = useState(false);
+  const hasSchemaDraft = schema !== DEFAULT_TOOL_SCHEMA || !!schemaError || schemaPending;
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   useLinkGuard(
@@ -116,6 +115,7 @@ export function NewPromptDialog({
         purpose ||
         sample ||
         description ||
+        hasSchemaDraft ||
         requestField !== 'systemPrompt'
       ),
   );
@@ -137,7 +137,9 @@ export function NewPromptDialog({
         : existingIds.includes(trimmedId)
           ? 'That prompt ID already exists.'
           : null;
-  const canCreate = idError === null && trimmedTitle !== '';
+  const newTool = !!tool.trim() && !knownTool;
+  const problem = newTool ? schemaProblem(schema) : null;
+  const canCreate = idError === null && trimmedTitle !== '' && !(newTool && (schemaError || schemaPending || problem));
 
   return (
     <Dialog
@@ -148,6 +150,12 @@ export function NewPromptDialog({
     >
       <DialogContent
         showCloseButton={false}
+        onEscapeKeyDown={(event) => {
+          // Radix listens in capture, before the nested canvas can handle Escape.
+          if (event.target instanceof Element && event.target.closest('dialog[data-schema-canvas]')) {
+            event.preventDefault();
+          }
+        }}
         className="studio flex max-h-[90dvh] flex-col overflow-hidden bg-card sm:max-h-[90dvh] sm:max-w-3xl"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
@@ -268,35 +276,18 @@ export function NewPromptDialog({
                         {'mcp' in knownTool ? `MCP · ${knownTool.mcp.toolName}` : knownTool.description}
                       </p>
                     ) : (
-                      tool.trim() && (
-                        <>
-                          <label htmlFor="new-tool-description" className="flex flex-col gap-1 text-xs font-medium">
-                            Description
-                            <Textarea
-                              id="new-tool-description"
-                              aria-label="Tool description"
-                              value={description}
-                              onChange={(event) => setDescription(event.target.value)}
-                              placeholder="What does this tool do?"
-                              rows={2}
-                            />
-                          </label>
-                          <label htmlFor="new-tool-schema" className="flex flex-col gap-1 text-xs font-medium">
-                            Input JSON Schema
-                            <Textarea
-                              id="new-tool-schema"
-                              aria-label="Input JSON Schema"
-                              value={schema}
-                              onChange={(event) => setSchema(event.target.value)}
-                              spellCheck={false}
-                              rows={5}
-                              className="font-mono text-xs"
-                            />
-                          </label>
-                          <p className="text-xs text-muted-foreground">
-                            Defines accepted inputs. Tools are not executed here.
-                          </p>
-                        </>
+                      newTool && (
+                        <label htmlFor="new-tool-description" className="flex flex-col gap-1 text-xs font-medium">
+                          Description
+                          <Textarea
+                            id="new-tool-description"
+                            aria-label="Tool description"
+                            value={description}
+                            onChange={(event) => setDescription(event.target.value)}
+                            placeholder="What does this tool do?"
+                            rows={2}
+                          />
+                        </label>
                       )
                     )}
                   </fieldset>
@@ -349,6 +340,25 @@ export function NewPromptDialog({
                     )}
                   </fieldset>
                 </div>
+                {/* Keep an unfinished schema mounted while a known tool name temporarily hides it. */}
+                {(newTool || hasSchemaDraft) && (
+                  <fieldset hidden={!newTool} disabled={!newTool} className="mt-4 min-w-0 space-y-2">
+                    <legend className="text-sm font-medium">Tool arguments</legend>
+                    <JsonSchemaEditor
+                      axis="Input"
+                      tool
+                      initialMode="JSON"
+                      filename={`${tool.trim()}.schema.json`}
+                      schema={schema}
+                      error={schemaError}
+                      problem={problem}
+                      onError={setSchemaError}
+                      onChange={setSchema}
+                      onPendingChange={setSchemaPending}
+                    />
+                    <p className="text-xs text-muted-foreground">Creating a tool definition does not run the tool.</p>
+                  </fieldset>
+                )}
               </LinkedDetails>
               <LinkedDetails param="request" className="rounded-xl border border-border p-4">
                 <summary className="cursor-pointer text-sm font-medium">Advanced request settings</summary>

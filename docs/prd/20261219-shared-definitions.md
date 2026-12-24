@@ -10,6 +10,9 @@ definitions.
 - Preview imports and distinguish new names from existing ones. Allow the author to keep existing values
   or deliberately replace them.
 - Keep failed edits recoverable. Ask before deleting a referenced definition or discarding a draft.
+- Edit, infer, import and export the input schema of a local tool, including a copy of an MCP definition.
+  Share the contract canvas and field inspector. Keep linked schemas read-only and allow downloads
+  from the discovered definition.
 
 ## Risks and boundaries
 
@@ -24,3 +27,5 @@ can affect multiple prompts.
 
 - [src/prompt-repo/ProjectDefinitionsPanel.tsx](../../src/prompt-repo/ProjectDefinitionsPanel.tsx)
 - [src/prompt-repo/project-definitions.ts](../../src/prompt-repo/project-definitions.ts)
+- [Shared schema editor](../../src/schema-editor/JsonSchemaEditor.tsx)
+- [Discovered tool schema](../../src/mcp/ToolInputSchema.tsx)

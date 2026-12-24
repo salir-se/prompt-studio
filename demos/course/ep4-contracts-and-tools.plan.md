@@ -55,7 +55,7 @@ Samples:
 
 ## tool-definition
 
-- **Person:** close Variables, click **Tools**. The `lookup_order` card shows the description; click **Edit** to show the input schema, then cancel.
+- **Person:** close Variables and click **Tools**. Click **Edit** on the `lookup_order` card, select `order_id` in **Fields**, inspect **Pattern** and cancel the edit.
 - **Expected result:** the `order_id` property with `pattern` `^ORD-[0-9]{5}$`.
 
 ## mock-run

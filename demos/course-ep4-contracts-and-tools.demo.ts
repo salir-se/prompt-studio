@@ -135,8 +135,11 @@ test(DEMO_NAME, async ({ page, narration }) => {
   await cursor.click(page.getByRole('button', { name: 'Tools', exact: true }));
   const tools = page.getByRole('complementary', { name: 'Project tools' });
   await cursor.click(tools.getByRole('button', { name: 'Edit lookup_order', exact: true }));
-  await expect(tools.locator('#project-definition-editor')).toContainText('ORD-[0-9]{5}');
-  await cursor.moveTo(tools.locator('#project-definition-editor textarea').last(), { target: { x: 0.4, y: 0.4 } });
+  const toolSchema = tools.getByRole('region', { name: 'Input schema editor' });
+  await cursor.click(toolSchema.getByRole('button', { name: 'Edit order_id', exact: true }));
+  const pattern = toolSchema.getByLabel('Pattern', { exact: true });
+  await expect(pattern).toHaveValue('^ORD-[0-9]{5}$');
+  await cursor.moveTo(pattern, { target: { x: 0.4, y: 0.4 } });
   await hold('tool-definition');
   await cursor.click(tools.getByRole('button', { name: 'Cancel edit', exact: true }));
   await cursor.click(tools.getByRole('button', { name: /close/i }).first());

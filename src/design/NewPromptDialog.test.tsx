@@ -1,9 +1,95 @@
 // @module-tag dom
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { NewPromptDialog } from './NewPromptDialog';
 
 describe('NewPromptDialog', () => {
+  it('keeps the new prompt open when escaping the expanded schema canvas', () => {
+    // Given a local tool in an unsaved prompt.
+    const onCancel = vi.fn();
+    const view = render(<NewPromptDialog open existingIds={[]} onCreate={vi.fn()} onCancel={onCancel} />);
+    fireEvent.click(screen.getByText('Inputs and tools'));
+    fireEvent.change(screen.getByLabelText('Tool'), { target: { value: 'lookup' } });
+    fireEvent.click(screen.getByText('Canvas'));
+    fireEvent.click(screen.getByRole('button', { name: 'Expand canvas' }));
+    // When the author adds a field and returns using Escape.
+    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
+    fireEvent.keyDown(screen.getByLabelText('Field name'), { key: 'Escape' });
+    // Then only the inner canvas closes, preserving the enclosing form and the new field.
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Expand canvas' })).toHaveFocus();
+    expect(screen.getByLabelText('Field name')).toHaveValue('field');
+    view.unmount();
+  });
+  it('creates a project tool from the reviewed input schema and blocks submission during a preview', () => {
+    // Given a new prompt with a local tool.
+    const onCreate = vi.fn();
+    const view = render(<NewPromptDialog open existingIds={[]} onCreate={onCreate} onCancel={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Prompt title'), { target: { value: 'Orders' } });
+    fireEvent.click(screen.getByText('Inputs and tools'));
+    fireEvent.change(screen.getByLabelText('Tool'), { target: { value: 'lookup' } });
+    const create = screen.getByRole('button', { name: 'Create prompt' });
+    const editor = within(screen.getByRole('region', { name: 'Input schema editor' }));
+    // When the author starts inferring a schema, implicit submission cannot save the previous value.
+    fireEvent.click(editor.getByRole('button', { name: 'Infer from sample' }));
+    expect(create).toBeDisabled();
+    fireEvent.submit(create.closest('form')!);
+    expect(onCreate).not.toHaveBeenCalled();
+    fireEvent.change(editor.getByRole('textbox', { name: /JSON sample/i }), { target: { value: '{"id":"ORD-123"}' } });
+    fireEvent.click(editor.getByRole('button', { name: 'Preview schema' }));
+    fireEvent.change(screen.getByLabelText('Tool'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Tool'), { target: { value: 'lookup_order' } });
+    expect(create).toBeDisabled();
+    fireEvent.click(editor.getByRole('button', { name: 'Apply schema' }));
+    // Then creation uses just the reviewed schema, with no sample values.
+    fireEvent.click(create);
+    expect(onCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        toolDefinition: expect.objectContaining({
+          name: 'lookup_order',
+          inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+        }),
+      }),
+    );
+    view.unmount();
+  });
+
+  it.each([
+    { name: 'lookup', description: 'Use saved', inputSchema: { type: 'object', required: ['order_id'] } },
+    { name: 'lookup', mcp: { serverId: 'orders', toolName: 'get_order' } },
+  ])('reuses an existing tool without overwriting the local schema draft for %j', (knownTool) => {
+    // Given a schema requiring repair.
+    const onCreate = vi.fn();
+    const view = render(
+      <NewPromptDialog
+        open
+        existingIds={[]}
+        definitions={{ variables: [], tools: [knownTool] }}
+        onCreate={onCreate}
+        onCancel={vi.fn()}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('Prompt title'), { target: { value: 'Orders' } });
+    fireEvent.click(screen.getByText('Inputs and tools'));
+    const name = screen.getByLabelText('Tool');
+    const create = screen.getByRole('button', { name: 'Create prompt' });
+    fireEvent.change(name, { target: { value: 'local' } });
+    fireEvent.change(screen.getByLabelText('Input JSON Schema'), { target: { value: '{"type":"oops"}' } });
+    expect(create).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Input JSON Schema'), { target: { value: '{"partial"' } });
+    // When a known name temporarily hides the editor, then the unfinished draft survives.
+    fireEvent.change(name, { target: { value: 'lookup' } });
+    expect(screen.queryByRole('textbox', { name: 'Input JSON Schema' })).toBeNull();
+    expect(create).toBeEnabled();
+    fireEvent.change(name, { target: { value: 'local' } });
+    expect(screen.getByLabelText('Input JSON Schema')).toHaveValue('{"partial"');
+    expect(create).toBeDisabled();
+    // Then the known definition is reused exactly when chosen.
+    fireEvent.change(name, { target: { value: 'lookup' } });
+    fireEvent.click(create);
+    expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ toolDefinition: knownTool }));
+    view.unmount();
+  });
   it('#2487: blocks duplicate creation and preserves fields with a focused async save error', async () => {
     let fail!: (cause: Error) => void;
     const pending = new Promise<void>((_resolve, reject) => {

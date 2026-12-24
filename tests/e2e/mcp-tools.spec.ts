@@ -17,6 +17,67 @@ async function discoverResearchTools(settings: Locator, url: string) {
 }
 
 test.use({ localModelRuns: true });
+
+test('previews a schema file and saves an edited local copy of an MCP tool', async ({ page }) => {
+  const fixture = await startMcpTestServer();
+  try {
+    // Given a tool copied from the server with a single required query field.
+    await page.getByRole('button', { name: 'Help', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'App settings', exact: true }).click();
+    await discoverResearchTools(page.getByRole('dialog', { name: 'App settings' }), fixture.url);
+    await page.getByRole('button', { name: 'Tools', exact: true }).click();
+    const tools = page.getByRole('complementary', { name: 'Project tools', exact: true });
+    await tools.getByRole('button', { name: 'Browse MCP tools', exact: true }).click();
+    await tools.getByRole('button', { name: 'Use lookup_company definition', exact: true }).click();
+    const editor = tools.getByRole('region', { name: 'Input schema editor' });
+    const save = tools.getByRole('button', { name: 'Save tool', exact: true });
+    await expect(editor.getByRole('button', { name: 'Edit query', exact: true })).toBeVisible();
+    const schema = {
+      type: 'object',
+      properties: { company: { type: 'string' } },
+      required: ['company'],
+      propertyNames: { minLength: 2 },
+      additionalProperties: false,
+    };
+    const review = async () => {
+      await editor.getByRole('button', { name: 'Import schema', exact: true }).click();
+      await editor.getByLabel('Choose JSON file').setInputFiles({
+        name: 'company.schema.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(schema)),
+      });
+      await expect(editor.getByRole('textbox', { name: 'Schema JSON', exact: true })).toHaveValue(/"company"/);
+      await editor.getByRole('button', { name: 'Preview schema', exact: true }).click();
+      await expect(save).toBeDisabled();
+    };
+
+    // When the author cancels a preview the original draft survives, and applying it enables further edits.
+    await review();
+    await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(editor.getByRole('button', { name: 'Edit query', exact: true })).toBeVisible();
+    await review();
+    await editor.getByRole('button', { name: 'Apply schema', exact: true }).click();
+    await editor.getByRole('button', { name: 'Canvas', exact: true }).click();
+    const canvas = editor.getByRole('region', { name: 'Schema canvas' });
+    await canvas.getByRole('button', { name: 'Edit company', exact: true }).click();
+    await editor.getByLabel('Min length').fill('3');
+    await save.click();
+    await expect(tools.getByText('Saved to this project.', { exact: true })).toBeVisible();
+    await expect(page.getByText('Saved on this computer', { exact: true })).toBeVisible();
+
+    // Then the local definition persists with the unsupported keyword and the remote tool was never called.
+    await page.reload();
+    await tools.getByRole('button', { name: 'Edit lookup_company', exact: true }).click();
+    await editor.getByRole('button', { name: 'JSON', exact: true }).click();
+    const saved = await editor.getByRole('textbox', { name: 'Input JSON Schema', exact: true }).inputValue();
+    expect(JSON.parse(saved)).toEqual({ ...schema, properties: { company: { type: 'string', minLength: 3 } } });
+    expect(fixture.counts.toolCalls).toBe(0);
+    expect(fixture.counts.modelCalls).toBe(0);
+  } finally {
+    await fixture.close();
+  }
+});
+
 // Outcome: register/discover a real local MCP endpoint, import a schema, and consume mocked then real results through the built app.
 test('authors and tests an MCP tool with explicit mock and real execution', async ({ page }) => {
   const fixture = await startMcpTestServer();
@@ -115,7 +176,7 @@ test('flags a discovered MCP name collision and links the project tool to its MC
     const [message] = await Promise.all([discard, node.click()]);
     expect(message).toContain('Discard unsaved changes in this panel?');
     await expect(name).toHaveValue('lookup_company');
-    await expect(tools.getByRole('textbox', { name: 'Description', exact: true })).toHaveValue(
+    await expect(tools.getByRole('textbox', { name: 'Tool description', exact: true })).toHaveValue(
       /connected research service/,
     );
     await tools.getByRole('button', { name: 'Cancel edit' }).click();
@@ -148,6 +209,18 @@ test('flags a discovered MCP name collision and links the project tool to its MC
     await expect(linked).not.toContainText(localDescription);
     await expect(tools).not.toContainText(/name conflict/i);
     await expect(page.getByText('Saved on this computer', { exact: true })).toBeVisible();
+
+    // A linked tool exposes the current server schema for export but stays read-only.
+    await expect(linked.getByRole('button', { name: 'Edit lookup_company' })).toHaveCount(0);
+    await linked.getByText('Input schema', { exact: true }).click();
+    const pendingSchema = page.waitForEvent('download');
+    await linked.getByRole('button', { name: 'Export schema', exact: true }).click();
+    const schemaDownload = await pendingSchema;
+    expect(JSON.parse(await readFile(await schemaDownload.path(), 'utf8'))).toEqual({
+      type: 'object',
+      properties: { query: { type: 'string' } },
+      required: ['query'],
+    });
 
     const pendingDownload = page.waitForEvent('download');
     await tools.getByRole('button', { name: 'Export tools', exact: true }).click();

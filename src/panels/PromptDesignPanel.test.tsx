@@ -1,10 +1,125 @@
 // @module-tag dom
 import { createBlankPromptDesign, parsePromptDesign } from '@prompt-studio/prompts';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { PromptDesignPanel } from './PromptDesignPanel';
 
+function editor(axis: string) {
+  return within(screen.getByRole('region', { name: axis + ' schema editor' }));
+}
+
+function showJson(axis: string) {
+  fireEvent.click(editor(axis).getByRole('button', { name: 'JSON' }));
+}
+
 describe('PromptDesignPanel', () => {
+  it.each([undefined, 'demo.mission'])(
+    'checks live examples and preserves independent contracts at %s',
+    async (sectionId) => {
+      // Given identical schemas in both directions, including keywords outside the field controls.
+      const created = createBlankPromptDesign({ id: 'demo', title: 'Demo' });
+      const schema = {
+        type: 'object',
+        $comment: 'Keep me',
+        propertyNames: { minLength: 1 },
+        properties: { tracking: { type: ['string', 'null'], pattern: '^ORD-', 'x-note': true } },
+        required: ['tracking'],
+      };
+      const contract = {
+        kind: 'json',
+        description: 'Tracking',
+        jsonSchema: schema,
+        examples: [{ tracking: null }, { tracking: 'ORD-1' }],
+      };
+      const design = parsePromptDesign(
+        JSON.stringify({
+          ...created.design,
+          input: contract,
+          output: contract,
+          sectionDesigns: created.design.sectionDesigns.map((s) =>
+            s.sectionId === sectionId ? { ...s, input: contract, output: contract } : s,
+          ),
+        }),
+      );
+      const onSave = vi.fn().mockResolvedValue(undefined);
+      const dirty = vi.fn();
+      render(
+        <PromptDesignPanel
+          design={design}
+          text={created.text}
+          sectionId={sectionId}
+          onSave={onSave}
+          onClose={vi.fn()}
+          onDirtyChange={dirty}
+        />,
+      );
+      showJson('Output');
+      fireEvent.click(editor('Output').getByRole('button', { name: 'Fields' }));
+      expect(dirty).toHaveBeenLastCalledWith(false);
+      // When the author makes tracking non-nullable, optional presence does not make null valid.
+      const output = editor('Output');
+      expect(output.getByText('null', { selector: 'code' })).toBeVisible();
+      expect(output.getByText('"ORD-1"', { selector: 'code' })).toBeVisible();
+      fireEvent.click(output.getByLabelText('Allow null'));
+      fireEvent.click(output.getByLabelText('Required'));
+      expect(output.getByText('1 of 2 pass')).toBeInTheDocument();
+      expect(screen.getByLabelText('Output schema editor')).toHaveTextContent(/tracking.*null/);
+      expect(editor('Input').getByText('2 of 2 pass')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Save prompt design' }));
+      expect(onSave).not.toHaveBeenCalled();
+      // Then repairing the field and editing the input saves both changes in just this scope.
+      fireEvent.click(output.getByLabelText('Allow null'));
+      fireEvent.change(editor('Input').getByLabelText('Description'), { target: { value: 'Tracking ID' } });
+      fireEvent.keyDown(output.getByLabelText('Required'), { key: 's', ctrlKey: true });
+      await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+      const saved = onSave.mock.calls[0][0] as typeof design;
+      const scope = sectionId ? saved.sectionDesigns.find((s) => s.sectionId === sectionId)! : saved;
+      expect(scope.input).toEqual({
+        ...contract,
+        jsonSchema: {
+          ...schema,
+          properties: { tracking: { ...schema.properties.tracking, description: 'Tracking ID' } },
+        },
+      });
+      expect(scope.output.jsonSchema?.properties).toEqual(schema.properties);
+      expect(scope.output.jsonSchema?.required ?? []).toEqual([]);
+      expect(scope.output.examples).toEqual(contract.examples);
+      if (sectionId) expect(saved.output).toEqual(design.output);
+    },
+  );
+
+  it('keeps invalid source visible while editing the other contract and invalidates verified samples', () => {
+    // Given a verified sample with both editors open.
+    const created = createBlankPromptDesign({ id: 'demo', title: 'Demo' });
+    const onSave = vi.fn();
+    render(<PromptDesignPanel design={created.design} text={created.text} onSave={onSave} onClose={vi.fn()} />);
+    for (const axis of ['Input', 'Output'])
+      fireEvent.change(screen.getByLabelText(axis), { target: { value: 'json' } });
+    fireEvent.change(screen.getByLabelText('JSON sample to verify'), { target: { value: '{}' } });
+    fireEvent.click(screen.getByText('Verify sample'));
+    expect(screen.getByText('Use verified sample as example')).toBeInTheDocument();
+    // When one schema is incomplete the other remains editable.
+    showJson('Input');
+    const source = screen.getByLabelText('Input JSON schema');
+    fireEvent.change(source, { target: { value: '{' } });
+    fireEvent.blur(source);
+    fireEvent.click(editor('Output').getByText('Add field'));
+    fireEvent.keyDown(source, { key: 's', ctrlKey: true });
+    // Then no shortcut or mode change can commit an older schema.
+    expect(source).toHaveValue('{');
+    expect(editor('Input').getByText('Fields')).toBeDisabled();
+    expect(editor('Output').getByLabelText('Field name')).toBeInTheDocument();
+    expect(screen.queryByText('Use verified sample as example')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Readiness')).not.toHaveTextContent('Structurally ready');
+    expect(onSave).not.toHaveBeenCalled();
+    fireEvent.change(source, {
+      target: { value: '{"type":"object","properties":{"a":{"type":"string","pattern":"["}}}' },
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent(/pattern/i);
+    expect(screen.getByText('Save prompt design')).toBeDisabled();
+    fireEvent.change(source, { target: { value: '{"type":"object"}' } });
+    expect(screen.getByText('Save prompt design')).toBeEnabled();
+  });
   it('saves the current workflow through the familiar save shortcut', async () => {
     // Given: a valid design draft and its existing save boundary.
     const created = createBlankPromptDesign({ id: 'demo', title: 'Demo' });
@@ -32,6 +147,7 @@ describe('PromptDesignPanel', () => {
     render(<PromptDesignPanel design={created.design} text={created.text} onSave={vi.fn()} onClose={vi.fn()} />);
 
     fireEvent.change(screen.getByLabelText('Output'), { target: { value: 'json' } });
+    showJson('Output');
     fireEvent.change(screen.getByLabelText('Output JSON schema'), {
       target: {
         value: JSON.stringify({
@@ -63,6 +179,7 @@ describe('PromptDesignPanel', () => {
 
     fireEvent.change(screen.getByLabelText('Input'), { target: { value: 'json' } });
     fireEvent.change(screen.getByLabelText('Output'), { target: { value: 'json' } });
+    showJson('Input');
     fireEvent.change(screen.getByLabelText('Input JSON schema'), {
       target: {
         value: JSON.stringify({
@@ -85,6 +202,7 @@ describe('PromptDesignPanel', () => {
     render(<PromptDesignPanel design={created.design} text={created.text} onSave={vi.fn()} onClose={vi.fn()} />);
 
     fireEvent.change(screen.getByLabelText('Input'), { target: { value: 'json' } });
+    showJson('Input');
     fireEvent.change(screen.getByLabelText('Input JSON schema'), {
       target: {
         value: JSON.stringify({
@@ -206,6 +324,7 @@ describe('PromptDesignPanel', () => {
       />,
     );
     fireEvent.change(screen.getByLabelText(axis!), { target: { value: 'json' } });
+    showJson(axis!);
     fireEvent.change(screen.getByLabelText(`${axis} JSON schema`), { target: { value: '{"type":' } });
     fireEvent.blur(screen.getByLabelText(`${axis} JSON schema`));
     fireEvent.click(screen.getByRole('button', { name: 'Save prompt design' }));

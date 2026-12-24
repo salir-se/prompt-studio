@@ -194,10 +194,47 @@ async function graphDark(page: Page): Promise<void> {
   await closeRunWorkspace(page);
   await page.getByTestId('theme-toggle').click();
   await page.getByRole('button', { name: 'Toggle prompt explorer' }).click();
+  // The previous close-up can leave the section outside the visible canvas.
+  await page.getByRole('button', { name: /fit view/i }).click();
+  await page.waitForTimeout(400);
   await page.locator('.react-flow__node[data-id="section:urgency"]').click({ position: { x: 40, y: 12 } });
   await page.getByRole('button', { name: /fit view/i }).click();
   await page.waitForTimeout(500);
   await shot(page, 'graph-dark');
+}
+
+/** Show a richer nested contract, then restore the tutorial draft before saving. */
+async function schemaCanvas(page: Page): Promise<void> {
+  const panel = page.getByRole('complementary', { name: 'Prompt design' });
+  const editor = panel.getByRole('region', { name: 'Output schema editor' });
+  const designJson = panel.getByLabel('Prompt design JSON', { exact: true });
+  const original = await designJson.inputValue();
+  const sample = {
+    case_id: 'CASE-1042',
+    customer: { name: 'Avery', account_id: 'AC-18', plan: 'Pro' },
+    routing: { category: 'billing', urgency: 'high', team: 'Accounts' },
+    actions: [{ task: 'Review charges', owner: 'Support', due_hours: 24 }],
+    needs_review: true,
+  };
+  await editor.getByRole('button', { name: 'Infer from sample' }).click();
+  await editor.getByRole('textbox', { name: 'JSON sample' }).fill(JSON.stringify(sample, null, 2));
+  await editor.getByRole('button', { name: 'Preview schema' }).click();
+  await editor.getByLabel(/Replace contract examples/).check();
+  await editor.getByRole('button', { name: 'Apply schema' }).click();
+  await editor.getByRole('button', { name: 'Canvas', exact: true }).click();
+  await editor.getByRole('button', { name: 'Expand canvas' }).click();
+  await editor.getByRole('button', { name: 'Edit urgency' }).click();
+  await editor.getByLabel('Description', { exact: true }).fill('How quickly the team should respond.');
+  await editor.getByText('Allowed values', { exact: true }).click();
+  await editor.getByLabel('Allowed values').fill('low\nnormal\nhigh');
+  await editor.getByLabel('Allowed values').blur();
+  await expect(editor.getByText('1 of 1 pass')).toBeVisible();
+  await shot(page, 'schema-canvas');
+  await editor.getByRole('button', { name: 'Return to draft' }).click();
+  const advanced = panel.locator('details', { hasText: 'Advanced: complete versioned design' });
+  await advanced.locator('summary').click();
+  await designJson.fill(original);
+  await advanced.locator('summary').click();
 }
 
 /** Design: a strict JSON output contract, a routing workflow, and samples checked against the schema. */
@@ -226,28 +263,31 @@ async function designContract(page: Page): Promise<void> {
 
   await panel.getByLabel('Output', { exact: true }).selectOption('json');
   await panel.getByLabel('Output description', { exact: true }).fill(OUTPUT_DESCRIPTION);
+  const editor = panel.getByRole('region', { name: 'Output schema editor' });
+  await editor.getByRole('button', { name: 'JSON', exact: true }).click();
   const schema = panel.getByLabel('Output JSON schema', { exact: true });
   await schema.fill(JSON.stringify(TRIAGE_SCHEMA, null, 2));
   await schema.blur();
 
   const sample = panel.getByLabel('JSON sample to verify', { exact: true });
   const status = panel.getByRole('status');
-  await sample.fill(INVALID_SAMPLE);
-  await panel.getByRole('button', { name: 'Verify sample', exact: true }).click();
-  await expect(status).toContainText('urgency');
-  await schema.evaluate((node) => node.scrollTo(0, 0));
-  await panel.getByRole('region', { name: 'Expected output', exact: true }).evaluate((node) => node.scrollIntoView());
-  await shot(page, 'design-validation');
-
   await sample.fill(VALID_SAMPLE);
   await panel.getByRole('button', { name: 'Verify sample', exact: true }).click();
   await panel.getByRole('button', { name: 'Use verified sample as example', exact: true }).click();
   await expect(panel.getByRole('region', { name: 'Readiness' })).toContainText('Structurally ready');
+  await editor.getByRole('button', { name: 'Fields', exact: true }).click();
   await panel.getByRole('button', { name: 'Verify sample', exact: true }).click();
   await expect(status).toHaveText('Sample matches the JSON schema.');
-  await panel.getByLabel('Major workflow Mermaid', { exact: true }).evaluate((node) => node.scrollTo(0, 0));
-  await panel.getByRole('region', { name: 'Workflow', exact: true }).evaluate((node) => node.scrollIntoView());
+  await editor.evaluate((node) => node.scrollIntoView());
   await shot(page, 'design-contract');
+  if (!ONLY || ONLY.includes('schema-canvas')) await schemaCanvas(page);
+
+  await editor.getByRole('button', { name: 'JSON', exact: true }).click();
+  await sample.fill(INVALID_SAMPLE);
+  await panel.getByRole('button', { name: 'Verify sample', exact: true }).click();
+  await expect(status).toContainText('urgency');
+  await editor.evaluate((node) => node.scrollIntoView());
+  await shot(page, 'design-validation');
 
   await panel.getByRole('button', { name: 'Save prompt design', exact: true }).click();
   await expect(status).toHaveText('Prompt design saved and ready.');

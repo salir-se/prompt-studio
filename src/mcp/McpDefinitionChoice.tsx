@@ -2,6 +2,7 @@ import { useInitialLink, useLinkParam } from '../hooks/studio-links';
 import { Button } from '@prompt-studio/ui/button';
 import { useState } from 'react';
 import type { LinkedProjectTool, ProjectTool } from '../prompt-repo/project-definitions';
+import { ToolInputSchema } from './ToolInputSchema';
 import { resolveLinkedTool } from './resolve-linked-tool';
 import type { useMcpCatalog } from './use-mcp-catalog';
 
@@ -25,6 +26,7 @@ export function McpDefinitionSummary({ entry, catalog }: Pick<Props, 'entry' | '
               Linked to MCP · {current.server.name} / {current.tool.name}
             </p>
             <p className="text-muted-foreground">{current.tool.description}</p>
+            <ToolInputSchema tool={current.tool} filename={`${entry.name}.schema.json`} />
           </div>
         ) : (
           <p className="break-words text-xs" role="status">
@@ -71,10 +73,7 @@ export function McpDefinitionChoice({ entry, catalog, disabled, onLink }: Props)
           </strong>
           {alternatives.length > 1 && <p>{server.url}</p>}
           <p>{tool.description}</p>
-          <details>
-            <summary className="cursor-pointer">Input schema</summary>
-            <pre className="whitespace-pre-wrap break-all">{JSON.stringify(tool.inputSchema, null, 2)}</pre>
-          </details>
+          <ToolInputSchema tool={tool} />
           <Button
             type="button"
             size="sm"

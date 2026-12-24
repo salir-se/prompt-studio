@@ -43,6 +43,42 @@ type Story = StoryObj<typeof meta>;
 
 export const FreeText: Story = {};
 export const StructuredJson: Story = { args: { design: structured } };
+export const NestedSchemaCanvas: Story = {
+  args: {
+    design: parsePromptDesign(
+      JSON.stringify({
+        ...structured,
+        output: {
+          ...structured.output,
+          jsonSchema: {
+            type: 'object',
+            properties: {
+              accounts: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  required: ['name'],
+                  properties: {
+                    name: { type: 'string' },
+                    contact: { $ref: '#/$defs/Person' },
+                  },
+                },
+              },
+            },
+            $defs: { Person: { type: 'object', properties: { email: { type: 'string' } } } },
+          },
+          examples: [{ accounts: [{ name: 'Acme', contact: { email: 'alex@example.com' } }] }],
+        },
+      }),
+    ),
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getAllByRole('button', { name: 'Canvas' })[1]);
+    await userEvent.click(canvas.getByRole('button', { name: 'Expand canvas' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Edit name' }));
+    await expect(canvas.getByRole('dialog', { name: 'Output schema canvas' })).toBeVisible();
+  },
+};
 /** A real schema violation remains visible for visual and instructional review. */
 export const StructuredJsonSchemaViolation: Story = {
   args: { design: structured },
@@ -123,6 +159,7 @@ export const InvalidWorkflow: Story = {
 export const InvalidVisibleSchema: Story = {
   args: { design: structured },
   play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getAllByRole('button', { name: 'JSON' })[0]);
     const schema = canvas.getByLabelText('Input JSON schema');
     await userEvent.clear(schema);
     await userEvent.type(schema, '{{"type":');

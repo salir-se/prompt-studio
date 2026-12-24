@@ -30,8 +30,8 @@ that still needs an implementation. See the [record conventions](../README.md#ho
 | [Reasoning notes](20261219-reasoning-notes.md) | Preserve rationale without adding it to normal model input. | Implemented |
 | [Section feedback previews](20261219-section-feedback.md) | Place notes and review comments beside the passage being inspected. | Implemented |
 | [Workflow design](20261219-workflow-design.md) | Specify how a prompt or section handles decisions and exits. | Implemented |
-| [Structured prompt contracts](20261219-structured-contracts.md) | Validate examples against the selected input or output schema. | Implemented |
-| [Project definitions](20261219-shared-definitions.md) | Reuse project variables and tool schemas with explicit conflict handling. | Implemented |
+| [Structured prompt contracts](20261219-structured-contracts.md) | Infer, import and export schemas. Edit contracts on a canvas with live example checks. | Implemented |
+| [Project definitions](20261219-shared-definitions.md) | Reuse variables, edit local tool schemas and resolve MCP conflicts. | Implemented |
 | [Final prompt preview](20261219-final-prompt-preview.md) | Inspect canonical Markdown and sample substitutions before a run. | Implemented |
 
 ## Agent collaboration and continuity

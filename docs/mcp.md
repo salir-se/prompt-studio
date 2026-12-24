@@ -184,6 +184,11 @@ A design records, for the whole prompt and for each section, the expected **inpu
 Schema), the **workflow** (a Mermaid flowchart) and the expected **output** (free text, a tool call, or JSON with a
 JSON Schema). Only prompts created or adopted in Prompt Studio have a design.
 
+After an author saves an inferred or imported schema in **Design**, `get_design` returns it in
+the selected contract's `jsonSchema`. Inference samples appear in `examples` only if the author
+chose to keep them. See the [project workflow](user-guide.md#project-workflow) for copying a discovered
+MCP tool into the project or following its server-managed schema.
+
 | Tool | What it does |
 |---|---|
 | `get_design` | Returns the input contract, workflow and output contract of the whole prompt, or of one section with `sectionId`, plus the readiness issues shown in **Design**. |
