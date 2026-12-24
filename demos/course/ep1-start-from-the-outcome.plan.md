@@ -65,17 +65,19 @@ Values used below:
 
 ## input-contract
 
-- **Person:** click **Design**. In **Expected input**, set **Input format** to **Structured JSON**. Replace
-  **Input JSON schema** with the input schema. Readiness lists "Structured JSON input needs at least one valid
-  example." In **Test structured JSON**, set **JSON contract to verify** to **Input**, paste the input example, click
+- **Person:** click **Design**. In **Expected input**, set **Input format** to **Structured JSON**. Choose **JSON**
+  and replace **Input JSON schema** with the input schema. Readiness flags the placeholder example.
+  In **Test structured JSON**, paste the input example, click
   **Verify sample**, then **Use verified sample as example**.
 - **Expected result:** the Readiness input issue disappears.
 
 ## output-contract
 
-- **Person:** in **Expected output**, set **Output format** to **Structured JSON**, type the description
-  `One JSON object: a reply for the customer, the next action, and the order ID used.`, replace **Output JSON
-  schema** with the output schema. Readiness: "Structurally ready…". Click **Save prompt design**.
+- **Person:** in **Expected output**, set **Output format** to **Structured JSON** and type the description
+  `One JSON object: a reply for the customer, the next action, and the order ID used.` Choose **JSON** and
+  replace **Output JSON schema** with the output schema. Set **JSON contract to verify** to **Output** and paste
+  the second output example. Click **Verify sample**, then **Use verified sample as example**. Once Readiness
+  shows "Structurally ready", click **Save prompt design**.
 - **Overlay:** callout "Contract first: reply · next_action · order_id".
 - **Expected result:** the footer reads "Structurally ready · Saved version"; close the panel.
 

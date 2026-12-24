@@ -1,5 +1,6 @@
 import { useInitialLink, useLinkParam } from '../hooks/studio-links';
 import { useState } from 'react';
+import { schemaProblem } from '../schema-editor/schema-problem';
 import {
   type DefinitionImport,
   type DefinitionKind,
@@ -24,7 +25,9 @@ export type DefinitionEditor = {
   lifecycle: ProjectVariable['lifecycle'];
   encoding: ProjectVariable['encoding'];
   presentation: ProjectVariable['presentation'];
-  schema: string;
+  schema: LocalProjectTool['inputSchema'];
+  schemaError: string | null;
+  schemaPending: boolean;
 };
 const blank: DefinitionEditor = {
   name: '',
@@ -34,7 +37,9 @@ const blank: DefinitionEditor = {
   lifecycle: 'runtime',
   encoding: 'xml-text',
   presentation: 'placeholder',
-  schema: '{\n  "type": "object",\n  "properties": {},\n  "additionalProperties": false\n}',
+  schema: { type: 'object', properties: {}, additionalProperties: false },
+  schemaError: null,
+  schemaPending: false,
 };
 
 function editorFor(entry: ProjectVariable | LocalProjectTool): DefinitionEditor {
@@ -44,7 +49,7 @@ function editorFor(entry: ProjectVariable | LocalProjectTool): DefinitionEditor 
         ...blank,
         name: entry.name,
         description: entry.description,
-        schema: JSON.stringify(entry.inputSchema, null, 2),
+        schema: entry.inputSchema,
         originalName: entry.name,
       };
 }
@@ -65,6 +70,8 @@ export function useDefinitionsEditor({
     return entry && !('mcp' in entry) ? editorFor(entry) : null;
   });
   const [initialEditor, setInitialEditor] = useState<DefinitionEditor | null>(editor);
+  // A confirmed replacement may reopen the same tool. Reset the schema editor's local text and selection too.
+  const [editorSession, setEditorSession] = useState(0);
   useLinkParam('definition', editor ? (editor.originalName ? `edit.${editor.originalName}` : 'new') : undefined);
   const [imported, setImported] = useState<DefinitionImport | null>(null);
   const [conflictChoice, setConflictChoice] = useState<'keep' | 'replace' | ''>('');
@@ -78,6 +85,8 @@ export function useDefinitionsEditor({
       .map((entry) => entry.name) ?? [];
 
   const dirty = editor !== null && JSON.stringify(editor) !== JSON.stringify(initialEditor);
+  const problem = kind === 'tools' && editor ? schemaProblem(editor.schema) : null;
+  const schemaBlocked = !!(editor?.schemaError || editor?.schemaPending || problem);
   function confirmReplaceEditor(): boolean {
     return !dirty || window.confirm('Discard unsaved changes in this panel? Choose Cancel to keep editing.');
   }
@@ -98,18 +107,19 @@ export function useDefinitionsEditor({
       setBusy(false);
     }
   }
-  function edit(entry: ProjectVariable | LocalProjectTool) {
-    if (!confirmReplaceEditor()) return;
+  function openEditor(next: DefinitionEditor, initial = next) {
+    if (!confirmReplaceEditor()) return false;
     setError(null);
     setNotice(null);
     setImported(null);
     setPendingDelete(null);
-    const next = editorFor(entry);
     setEditor(next);
-    setInitialEditor(next);
+    setInitialEditor(initial);
+    setEditorSession((session) => session + 1);
+    return true;
   }
   function saveEditor() {
-    if (!editor) return;
+    if (!editor || busy || schemaBlocked) return;
     return save(
       () => {
         const entry: ProjectVariable | LocalProjectTool =
@@ -126,7 +136,7 @@ export function useDefinitionsEditor({
             : {
                 name: editor.name.trim(),
                 description: editor.description.trim(),
-                inputSchema: JSON.parse(editor.schema),
+                inputSchema: editor.schema,
               };
         const remaining = definitions[kind].filter((item) => item.name !== editor.originalName);
         return { ...definitions, [kind]: [...remaining, entry] };
@@ -172,27 +182,11 @@ export function useDefinitionsEditor({
       setError(failure instanceof Error ? failure.message : 'Could not export these definitions.');
     }
   }
-  function startNew(tool?: LocalProjectTool) {
-    if (!confirmReplaceEditor()) return false;
-    setEditor(
-      tool
-        ? {
-            ...blank,
-            name: tool.name,
-            description: tool.description,
-            schema: JSON.stringify(tool.inputSchema, null, 2),
-          }
-        : { ...blank },
-    );
-    setInitialEditor({ ...blank });
-    setImported(null);
-    setPendingDelete(null);
-    setError(null);
-    setNotice(null);
-    return true;
-  }
   return {
     editor,
+    editorSession,
+    schemaProblem: problem,
+    schemaBlocked,
     dirty,
     setEditor,
     imported,
@@ -205,12 +199,13 @@ export function useDefinitionsEditor({
     error,
     notice,
     conflicts,
-    edit,
+    edit: (entry: ProjectVariable | LocalProjectTool) => openEditor(editorFor(entry)),
     saveEditor,
     upload,
     download,
-    create: () => startNew(),
-    createFromTool: (tool: LocalProjectTool) => startNew(tool),
+    create: () => openEditor(blank),
+    createFromTool: (tool: LocalProjectTool) =>
+      openEditor({ ...blank, name: tool.name, description: tool.description, schema: tool.inputSchema }, blank),
     applyImport: () =>
       imported &&
       save(

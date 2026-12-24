@@ -12,6 +12,43 @@ import { useMcpCatalog } from './use-mcp-catalog';
 vi.mock('../prompt-repo/prompt-repo-client', () => ({ studioJson: vi.fn() }));
 afterEach(() => vi.resetAllMocks());
 
+it('keeps linked MCP schemas read-only and edits a separate copy before saving', async () => {
+  // Given a server-owned definition linked to the project.
+  const tool = MCP_SERVER.tools[0];
+  const originalSchema = structuredClone(tool.inputSchema);
+  const linked = { name: tool.name, mcp: { serverId: MCP_SERVER.id, toolName: tool.name } };
+  const definitions = { ...emptyProjectDefinitions('Research'), tools: [linked] };
+  vi.mocked(studioJson).mockResolvedValue({ servers: [MCP_SERVER] });
+  const save = vi.fn(async () => {});
+  render(<ProjectDefinitionsPanel kind="tools" definitions={definitions} onSave={save} onClose={vi.fn()} />);
+  fireEvent.click(await screen.findByText('Input schema'));
+  expect(screen.getByText(/"query"/)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Export schema' })).toBeEnabled();
+  expect(screen.queryByRole('button', { name: 'Edit lookup_company' })).toBeNull();
+  // When the author imports a copy, only the draft receives schema edits.
+  fireEvent.click(screen.getByRole('button', { name: 'Browse MCP tools' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Use lookup_company definition' }));
+  const schema = within(screen.getByRole('region', { name: 'Input schema editor' }));
+  fireEvent.change(schema.getByLabelText('Field name'), { target: { value: 'company' } });
+  expect(save).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Save tool' }));
+  // Then saving preserves the original link and discovery cache.
+  await waitFor(() =>
+    expect(save).toHaveBeenCalledExactlyOnceWith({
+      ...definitions,
+      tools: [
+        linked,
+        {
+          name: 'lookup_company_2',
+          description: tool.description,
+          inputSchema: { type: 'object', properties: { company: { type: 'string' } }, required: ['company'] },
+        },
+      ],
+    }),
+  );
+  expect(tool.inputSchema).toEqual(originalSchema);
+});
+
 it('shows the linked source without a conflict and imports an independent copy on request', async () => {
   const tool = MCP_SERVER.tools[0];
   const linked = { name: tool.name, mcp: { serverId: MCP_SERVER.id, toolName: tool.name } };

@@ -65,6 +65,11 @@ submits a form, starts a paid run or grants access to the project.
    If a link becomes unavailable, rediscover the original tool or use **Change MCP source** to choose a new match.
    **Browse MCP tools** opens a discovered schema for review. If the name is taken, Studio suggests a free name
    such as `list_targets_2`. Review or edit it before saving. The existing project tool stays unchanged.
+   Choose **Use definition** to make a local copy. Edit its input schema in **Fields**, **Canvas** or **JSON**, infer
+   it from an example of the arguments, or import a schema. Choose **Save tool** to keep the copy.
+   The same editor is available for project tools and a new tool in **New prompt**.
+   With **Follow MCP**, the server owns the schema. Expand **Input schema** in Tools or Graph to
+   inspect it or choose **Export schema**. These actions never invoke the tool.
    In **Graph**, a small corner triangle marks toolbar buttons with more options. Hover over
    **Graph layout** below **Fit view** in the lower-left toolbar, or click, tap or press Enter.
    Choose **Columns** or **Radial** from the options that open to the right.
@@ -88,8 +93,50 @@ submits a form, starts a paid run or grants access to the project.
    In **App settings → MCP servers**, register an HTTP(S) endpoint and discover its tools. **Run → Tool responses**
    chooses predefined JSON mocks or explicit real calls; test cases can override those choices. Calls and their modes
    appear in captured run/evaluation details. Bearer tokens stay in server memory.
-   Save changes in Design, Variables and Tools before leaving the editor. Invalid schema JSON stays visible with an
-   error and cannot be saved as the previous schema.
+   In **Design**, choose **Structured JSON** for the expected input or output of a prompt or section.
+   In **Fields**, select **Root** or a nested object and choose **Add field**. Edit its name, type and rules.
+   For an array, select **Items** to define each element. **Required** means the key must appear.
+   **Allow null** lets its value be `null`. These settings are independent.
+
+   Open **Canvas** to see how the fields fit together. Select a row to edit a field or a card header
+   to edit the whole object or array. Select **Items** to define array elements. A star marks a
+   required field. Solid lines connect nested cards. Dashed lines connect local references, including
+   recursive ones. Select a linked row and choose **Follow reference** to see the target.
+   Use **JSON** for shared definitions and composition rules. Studio leaves external references unresolved.
+
+   Choose **Expand canvas** for more room. Drag the background to pan or a card header to rearrange it.
+   **Auto arrange** resets moved cards. Focus the canvas and use the arrow keys to pan, **+** and **−**
+   to zoom, or **Home** to fit the diagram. **Return to draft** or **Escape** keeps field edits in the
+   draft. Use the usual save action to keep them in the project. Card positions and zoom are temporary.
+   Large schemas may show a partial diagram. The complete schema remains available in **JSON**.
+
+   ![Editing urgency in a nested routing object on the expanded canvas](images/schema-canvas.png)
+
+   To start with real data, choose **Infer from sample**. Paste JSON, choose a file, or reuse
+   **Use contract examples** or **Use test sample** for the selected contract. An array is one payload
+   unless you select **Treat array as separate samples**. For example, try
+   `[{"tracking":"T42","carrier":"Post"},{"tracking":null}]` as separate samples. Both records have
+   `tracking`, so it is required and allows a string or `null`. Only one has `carrier`, so it is optional.
+   Review the result for rules the data cannot show, such as a minimum length or an allowed list.
+
+   Choose **Import schema** for a standalone JSON Schema object. Both import and inference accept
+   up to 2 MB of JSON. Choose **Preview schema** to check existing examples, then **Apply schema**
+   to replace just that schema in the draft. **Cancel** leaves the draft unchanged.
+   Inference runs locally. Sample values stay out of the contract unless you select **Replace contract
+   examples** before applying (up to 100 samples). Tool definitions keep only the inferred schema.
+   **Export schema** downloads the current schema as a JSON file. Use the separate project Tools
+   upload and download actions to transfer an entire tool collection.
+
+   Expand a **Contract examples** row to see the full value. Changing a rule rechecks the examples for
+   that contract. For example, in **Order status**, turn off **Allow null** on the output field `order_id`.
+   The second example fails because the customer supplied no ID. Turn it back on to restore all three passes.
+   Use **Test structured JSON** to check a new sample. **Use verified sample as example** replaces the
+   contract's example list with that sample.
+
+   Switch to **JSON** to edit the same schema directly, including references and composition rules.
+   Switching views alone leaves the schema unchanged. **Save prompt design** checks the full design,
+   including its examples, before saving. Save changes in Design, Variables and Tools before leaving the editor.
+   Invalid schema JSON stays visible with an error and cannot be saved as the previous schema.
 4. Applied edits use one project save path. **Saving changes…** becomes **Saved on this computer** after the recovery
    snapshot is written. **Versions → Save version** records a Git commit; version history can restore an earlier document
    through a new commit. Failed saves keep the pending work available for retry instead of claiming success.

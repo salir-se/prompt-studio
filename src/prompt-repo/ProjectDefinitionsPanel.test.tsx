@@ -1,5 +1,5 @@
 // @module-tag dom
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { StudioLinks, useLinkReady } from '../hooks/studio-links';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -27,6 +27,14 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+
+const lookupTool = { name: 'lookup', description: 'Look up a company', inputSchema: { type: 'object' } };
+function stubEmptyCatalog() {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ servers: [] })),
+  );
+}
 
 function upload(text: string, kind = 'variables') {
   const file = new File([text], `${kind}.json`, { type: 'application/json' });
@@ -165,10 +173,7 @@ describe('ProjectDefinitionsPanel', () => {
   });
 
   it('imports and edits tools with their input schemas', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => Response.json({ servers: [] })),
-    );
+    stubEmptyCatalog();
     const saved = vi.fn(async (_value: ProjectDefinitions) => {});
     const tool = {
       name: 'lookup',
@@ -182,12 +187,166 @@ describe('ProjectDefinitionsPanel', () => {
     await screen.findByText('Saved to this project.');
     expect(saved.mock.calls[0][0].tools).toEqual([tool]);
     fireEvent.click(screen.getByRole('button', { name: 'Edit lookup' }));
+    fireEvent.click(screen.getByRole('button', { name: 'JSON' }));
     fireEvent.change(screen.getByRole('textbox', { name: /Input JSON Schema/ }), {
       target: { value: '{"type":"object","required":["name"]}' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save tool' }));
     await waitFor(() => expect(saved).toHaveBeenCalledTimes(2));
     expect(saved.mock.calls[1][0].tools[0].inputSchema).toEqual({ type: 'object', required: ['name'] });
+  });
+
+  it('creates a project tool from fields and blocks invalid nested rules until repaired', async () => {
+    // Given a local tool with a new input field.
+    stubEmptyCatalog();
+    const saved = vi.fn(async (_value: ProjectDefinitions) => {});
+    render(<Harness kind="tools" save={saved} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add tool' }));
+    expect(screen.getByLabelText('Name')).toHaveFocus();
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'lookup' } });
+    fireEvent.change(screen.getByLabelText('Tool description'), { target: { value: 'Look up an ID' } });
+    const schema = within(screen.getByRole('region', { name: 'Input schema editor' }));
+    fireEvent.click(schema.getByRole('button', { name: 'Add field' }));
+    fireEvent.change(schema.getByLabelText('Field name'), { target: { value: 'id' } });
+    fireEvent.click(schema.getByLabelText('Required'));
+    // When the pattern is invalid, even a direct form submission must not save a stale schema.
+    const save = screen.getByRole('button', { name: 'Save tool' });
+    fireEvent.change(schema.getByLabelText('Pattern'), { target: { value: '[' } });
+    expect(save).toBeDisabled();
+    fireEvent.submit(screen.getByLabelText('Name').closest('form')!);
+    expect(saved).not.toHaveBeenCalled();
+    // Then the repaired schema saves with the rest of the definition.
+    fireEvent.change(schema.getByLabelText('Pattern'), { target: { value: '^ID-' } });
+    fireEvent.click(save);
+    await screen.findByText('Saved to this project.');
+    expect(saved.mock.calls[0][0].tools).toEqual([
+      {
+        name: 'lookup',
+        description: 'Look up an ID',
+        inputSchema: {
+          type: 'object',
+          properties: { id: { type: 'string', pattern: '^ID-' } },
+          required: ['id'],
+          additionalProperties: false,
+        },
+      },
+    ]);
+  });
+
+  it('protects invalid source and pending schema imports until the draft is explicitly replaced', async () => {
+    // Given an existing tool with incomplete schema text.
+    stubEmptyCatalog();
+    const confirm = vi.fn().mockReturnValue(false);
+    vi.stubGlobal('confirm', confirm);
+    const saved = vi.fn();
+    render(<Harness kind="tools" save={saved} initial={{ ...project, tools: [lookupTool] }} />);
+    const edit = screen.getByRole('button', { name: 'Edit lookup' });
+    fireEvent.click(edit);
+    expect(screen.getByLabelText('Tool description')).toHaveFocus();
+    const save = screen.getByRole('button', { name: 'Save tool' });
+    fireEvent.click(screen.getByRole('button', { name: 'JSON' }));
+    const source = screen.getByRole('textbox', { name: 'Input JSON Schema' });
+    fireEvent.change(source, { target: { value: '{' } });
+    expect(save).toBeDisabled();
+    // When the first replacement is declined, keep the text. Confirming a second attempt resets the editor.
+    fireEvent.click(edit);
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(source).toHaveValue('{');
+    confirm.mockReturnValueOnce(true);
+    fireEvent.click(edit);
+    expect(screen.getByRole('button', { name: 'Root' })).toBeInTheDocument();
+    expect(save).toBeEnabled();
+    // Then an unfinished import also blocks saving and participates in the discard guard.
+    const schema = within(screen.getByRole('region', { name: 'Input schema editor' }));
+    fireEvent.click(schema.getByRole('button', { name: 'Import schema' }));
+    fireEvent.change(schema.getByLabelText('Schema JSON'), { target: { value: '{"type":"object"}' } });
+    expect(save).toBeDisabled();
+    fireEvent.click(edit);
+    expect(confirm).toHaveBeenCalledTimes(3);
+    fireEvent.submit(screen.getByLabelText('Name').closest('form')!);
+    expect(saved).not.toHaveBeenCalled();
+    fireEvent.click(schema.getByRole('button', { name: 'Cancel' }));
+    expect(save).toBeEnabled();
+    expect(screen.getByText('No changes yet')).toBeInTheDocument();
+  });
+
+  it('infers a local schema and retries a failed save without retaining the sample', async () => {
+    // Given a project tool and a JSON sample that stays local to the preview.
+    stubEmptyCatalog();
+    const saved = vi.fn().mockRejectedValueOnce(new Error('Try again.')).mockResolvedValueOnce(undefined);
+    render(<Harness kind="tools" save={saved} initial={{ ...project, tools: [lookupTool] }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit lookup' }));
+    const schema = within(screen.getByRole('region', { name: 'Input schema editor' }));
+    fireEvent.click(schema.getByText('Infer from sample'));
+    fireEvent.change(schema.getByLabelText('JSON sample'), { target: { value: '{"company":"Example Ltd"}' } });
+    fireEvent.click(schema.getByText('Preview schema'));
+    expect(schema.queryByLabelText(/Replace contract examples/)).toBeNull();
+    // When the author applies and the project save fails, the inferred fields remain available.
+    fireEvent.click(schema.getByText('Apply schema'));
+    expect(saved).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Save tool'));
+    await screen.findByText('Try again.');
+    expect(schema.getByLabelText('Field name')).toHaveValue('company');
+    // Then retry saves only the approved schema.
+    fireEvent.click(screen.getByText('Save tool'));
+    await screen.findByText('Saved to this project.');
+    expect(saved.mock.calls[1][0].tools).toEqual([
+      {
+        ...lookupTool,
+        inputSchema: {
+          type: 'object',
+          properties: { company: { type: 'string' } },
+          required: ['company'],
+        },
+      },
+    ]);
+  });
+
+  it('cancels a pending schema file read without applying its result to a later tool draft', async () => {
+    // Given a clean tool that starts reading a schema file.
+    stubEmptyCatalog();
+    const dirty = vi.fn();
+    const save = vi.fn();
+    render(
+      <ProjectDefinitionsPanel
+        kind="tools"
+        definitions={{ ...project, tools: [lookupTool] }}
+        onSave={save}
+        onClose={vi.fn()}
+        onDirtyChange={dirty}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Edit lookup' }));
+    const schema = within(screen.getByRole('region', { name: 'Input schema editor' }));
+    fireEvent.click(schema.getByText('Import schema'));
+    let finish!: (value: string) => void;
+    const file = new File([], 'input.schema.json');
+    vi.spyOn(file, 'text').mockReturnValue(
+      new Promise<string>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    fireEvent.change(schema.getByLabelText('Choose JSON file'), { target: { files: [file] } });
+    expect(dirty).toHaveBeenLastCalledWith(true);
+    expect(schema.getByLabelText('Schema JSON')).toBeDisabled();
+    expect(screen.getByText('Save tool')).toBeDisabled();
+    // When the user cancels this transfer and opens another, the first read finishes late.
+    fireEvent.click(schema.getByText('Cancel'));
+    expect(dirty).toHaveBeenLastCalledWith(false);
+    fireEvent.click(schema.getByText('Import schema'));
+    const next = '{"type":"object","properties":{"company":{"type":"string"}}}';
+    fireEvent.change(schema.getByLabelText('Schema JSON'), { target: { value: next } });
+    await act(async () => finish('{"type":"object"}'));
+    // Then only the current proposal can be accepted and saved.
+    expect(schema.getByLabelText('Schema JSON')).toHaveValue(next);
+    fireEvent.click(schema.getByText('Preview schema'));
+    fireEvent.click(schema.getByText('Apply schema'));
+    expect(dirty).toHaveBeenLastCalledWith(true);
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Save tool'));
+    await screen.findByText('Saved to this project.');
+    expect(save.mock.calls[0][0].tools).toEqual([{ ...lookupTool, inputSchema: JSON.parse(next) }]);
+    await waitFor(() => expect(dirty).toHaveBeenLastCalledWith(false));
   });
 
   it('requires confirmation to delete a referenced definition', async () => {

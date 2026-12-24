@@ -37,8 +37,9 @@ A passing example provides evidence for that behavior only. See the
 | [Save a reasoning note](20261219-save-a-reasoning-note.md) | Explain why a passage matters without changing the model input. | Implemented |
 | [Inspect section feedback](20261219-inspect-section-feedback.md) | Review a section’s rationale and pending requests before revising it. | Implemented |
 | [Apply a workflow pattern](20261219-apply-a-workflow-pattern.md) | Preview a decision pattern before replacing my current workflow. | Implemented |
+| [Edit a structured contract](20261224-edit-a-structured-contract.md) | Infer or import a schema, edit nested fields on the canvas and check examples. | Implemented |
 | [Validate an output example](20261219-validate-an-output-example.md) | Test acceptable and unacceptable replies before relying on a structured response. | Implemented |
-| [Resolve definition conflicts](20261219-resolve-definition-conflicts.md) | Reuse an imported collection while keeping deliberate local choices. | Implemented |
+| [Resolve definition conflicts](20261219-resolve-definition-conflicts.md) | Review imports, edit local tool copies and keep MCP links intact. | Implemented |
 | [Inspect sample substitution](20261219-inspect-sample-substitution.md) | Locate missing variable values before submitting a request. | Implemented |
 
 ## Agent collaboration and continuity

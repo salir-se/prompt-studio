@@ -89,6 +89,7 @@ test(DEMO_NAME, async ({ page, narration }) => {
   const input = design.getByRole('region', { name: 'Expected input' });
   await cursor.click(input.getByRole('combobox', { name: 'Input' }));
   await input.getByRole('combobox', { name: 'Input' }).selectOption('json');
+  await cursor.click(input.getByRole('button', { name: 'JSON', exact: true }));
   await pasteInto(
     cursor,
     input.getByRole('textbox', { name: 'Input JSON schema' }),
@@ -109,6 +110,7 @@ test(DEMO_NAME, async ({ page, narration }) => {
   await cursor.click(output.getByRole('combobox', { name: 'Output' }));
   await output.getByRole('combobox', { name: 'Output' }).selectOption('json');
   await typeInto(cursor, output.getByRole('textbox', { name: 'Output description' }), OUTPUT_DESCRIPTION, 6);
+  await cursor.click(output.getByRole('button', { name: 'JSON', exact: true }));
   await pasteInto(
     cursor,
     output.getByRole('textbox', { name: 'Output JSON schema' }),

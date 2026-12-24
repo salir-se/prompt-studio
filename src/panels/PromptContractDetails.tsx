@@ -1,30 +1,41 @@
 import { MermaidDiagram } from '@prompt-studio/prompt-graph-ui';
-import { PROMPT_WORKFLOW_TEMPLATE, type PromptDesign } from '@prompt-studio/prompts';
+import { PROMPT_WORKFLOW_TEMPLATE, type JsonValue, type PromptDesign } from '@prompt-studio/prompts';
 import { WorkflowPatternPicker } from '../design/WorkflowPatternPicker';
-import { JsonSchemaEditor, type JsonSchemaValue } from './PromptDesignSchemaEditor';
+import type { Schema } from '../schema-editor/schema-operations';
+import { JsonSchemaEditor } from '../schema-editor/JsonSchemaEditor';
 
 const FIELD = 'w-full rounded-md border border-input bg-background px-3 py-2 text-sm';
 const JSON_FIELD = `${FIELD} min-h-28 font-mono`;
-const pretty = (value: unknown) => JSON.stringify(value, null, 2);
+type Axis = 'input' | 'output';
 
 export function PromptContractDetails({
   scope,
   sectionId,
-  schemaDrafts,
+  schemaErrors,
+  pendingSchemas,
+  onPendingChange,
+  sample,
+  sampleAxis,
+  schemaProblems,
   onDescriptionChange,
   onContractChange,
   onSchemaChange,
-  onSchemaCommit,
+  onSchemaError,
   onRequiredToolChange,
   onWorkflowChange,
 }: {
   scope: Pick<PromptDesign, 'input' | 'output' | 'workflow'>;
   sectionId?: string;
-  schemaDrafts: Partial<Record<'input' | 'output', string>>;
+  sample: string;
+  sampleAxis: Axis;
+  pendingSchemas: Partial<Record<Axis, boolean>>;
+  onPendingChange: (axis: Axis, pending: boolean) => void;
+  schemaErrors: Partial<Record<Axis, string | null>>;
+  schemaProblems: Record<Axis, string | null>;
   onContractChange: (axis: 'input' | 'output', value: string) => void;
   onDescriptionChange: (axis: 'input' | 'output', value: string) => void;
-  onSchemaChange: (axis: 'input' | 'output', value: string) => void;
-  onSchemaCommit: (axis: 'input' | 'output', value: JsonSchemaValue) => void;
+  onSchemaChange: (axis: Axis, value: Schema, examples?: readonly JsonValue[]) => void;
+  onSchemaError: (axis: Axis, error: string | null) => void;
   onRequiredToolChange: (name: string) => void;
   onWorkflowChange: (value: string) => void;
 }): React.JSX.Element {
@@ -41,6 +52,7 @@ export function PromptContractDetails({
           Input format
           <select
             aria-label="Input"
+            disabled={!!schemaErrors.input || pendingSchemas.input}
             className={FIELD}
             value={scope.input.kind}
             onChange={(event) => onContractChange('input', event.target.value)}
@@ -62,9 +74,14 @@ export function PromptContractDetails({
         {scope.input.kind === 'json' && (
           <JsonSchemaEditor
             axis="Input"
-            value={schemaDrafts.input ?? pretty(scope.input.jsonSchema)}
-            onChange={(value) => onSchemaChange('input', value)}
-            onCommit={(schema) => onSchemaCommit('input', schema)}
+            schema={scope.input.jsonSchema}
+            examples={scope.input.examples ?? []}
+            error={schemaErrors.input}
+            problem={schemaProblems.input}
+            testSample={sampleAxis === 'input' || scope.output.kind !== 'json' ? sample : undefined}
+            onPendingChange={(pending) => onPendingChange('input', pending)}
+            onChange={(value, examples) => onSchemaChange('input', value, examples)}
+            onError={(error) => onSchemaError('input', error)}
           />
         )}
       </section>
@@ -113,6 +130,7 @@ export function PromptContractDetails({
           Output format
           <select
             aria-label="Output"
+            disabled={!!schemaErrors.output || pendingSchemas.output}
             className={FIELD}
             value={scope.output.kind}
             onChange={(event) => onContractChange('output', event.target.value)}
@@ -135,9 +153,14 @@ export function PromptContractDetails({
         {scope.output.kind === 'json' && scope.output.jsonSchema && (
           <JsonSchemaEditor
             axis="Output"
-            value={schemaDrafts.output ?? pretty(scope.output.jsonSchema)}
-            onChange={(value) => onSchemaChange('output', value)}
-            onCommit={(schema) => onSchemaCommit('output', schema)}
+            schema={scope.output.jsonSchema}
+            examples={scope.output.examples ?? []}
+            error={schemaErrors.output}
+            problem={schemaProblems.output}
+            testSample={sampleAxis === 'output' || scope.input.kind !== 'json' ? sample : undefined}
+            onPendingChange={(pending) => onPendingChange('output', pending)}
+            onChange={(value, examples) => onSchemaChange('output', value, examples)}
+            onError={(error) => onSchemaError('output', error)}
           />
         )}
         {scope.output.kind === 'tool-call' && (

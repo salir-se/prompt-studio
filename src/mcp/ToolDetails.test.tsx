@@ -44,6 +44,9 @@ it('identifies each server behind a shared tool name without invoking any tool',
   expect(screen.getByText('MCP · Research tools')).toBeVisible();
   expect(screen.getByText('MCP · Directory')).toBeVisible();
   expect(screen.getAllByText('Input schema')).toHaveLength(2);
+  fireEvent.click(screen.getAllByText('Input schema')[0]);
+  expect(screen.getAllByText('Export schema')).toHaveLength(2);
+  expect(screen.queryByText('Import schema')).toBeNull();
   expect(studioJson).toHaveBeenCalledExactlyOnceWith('/__studio/run/mcp-servers');
 });
 

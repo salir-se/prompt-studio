@@ -53,7 +53,20 @@ export const InvalidToolSchema: Story = {
     await WithDependencies.play?.({} as never);
     await userEvent.clear(canvas.getByLabelText('Input JSON Schema'));
     await userEvent.type(canvas.getByLabelText('Input JSON Schema'), 'not valid JSON');
-    await userEvent.click(canvas.getByRole('button', { name: 'Create prompt' }));
+    await expect(canvas.getByRole('alert')).toHaveTextContent('JSON');
+    await expect(canvas.getByRole('button', { name: 'Create prompt' })).toBeDisabled();
+  },
+};
+
+export const ToolSchemaPreview: Story = {
+  play: async () => {
+    const canvas = within(document.body);
+    await WithDependencies.play?.({} as never);
+    await userEvent.click(canvas.getByRole('button', { name: 'Infer from sample' }));
+    await userEvent.type(canvas.getByLabelText('JSON sample'), '{{"source_id":"doc-9"}');
+    await userEvent.click(canvas.getByRole('button', { name: 'Preview schema' }));
+    await expect(canvas.getByRole('button', { name: 'Apply schema' })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: 'Create prompt' })).toBeDisabled();
   },
 };
 

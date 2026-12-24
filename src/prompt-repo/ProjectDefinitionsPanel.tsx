@@ -13,6 +13,7 @@ import {
 import { McpDefinitionChoice, McpDefinitionSummary } from '../mcp/McpDefinitionChoice';
 import { McpToolImport } from '../mcp/McpToolImport';
 import { useMcpCatalog } from '../mcp/use-mcp-catalog';
+import { JsonSchemaEditor } from '../schema-editor/JsonSchemaEditor';
 import type { DefinitionKind } from './definition-transfer';
 import type { ProjectDefinitions, ProjectVariable } from './project-definitions';
 import { type DefinitionEditor, useDefinitionsEditor } from './use-definitions-editor';
@@ -38,6 +39,11 @@ export function ProjectDefinitionsPanel(props: ProjectDefinitionsPanelProps) {
   }, [state.dirty, onDirtyChange]);
   const uploadInput = useRef<HTMLInputElement>(null);
   const editorForm = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (kind === 'tools' && state.editorSession > 0) {
+      editorForm.current?.querySelector<HTMLElement>('input:not([disabled]), textarea')?.focus();
+    }
+  }, [kind, state.editorSession]);
   const singular = kind === 'variables' ? 'variable' : 'tool';
   const title = kind === 'variables' ? 'Variables' : 'Tools';
   const { editor } = state;
@@ -119,11 +125,7 @@ export function ProjectDefinitionsPanel(props: ProjectDefinitionsPanelProps) {
             catalog={catalog}
             projectTools={definitions.tools}
             batch={{ onFollow: state.linkTools, disabled: followDisabled, error: state.error }}
-            onChoose={(tool) => {
-              if (!state.createFromTool(tool)) return false;
-              requestAnimationFrame(() => editorForm.current?.querySelector('input')?.focus());
-              return true;
-            }}
+            onChoose={state.createFromTool}
             disabled={state.busy}
           />
         )}
@@ -203,7 +205,7 @@ export function ProjectDefinitionsPanel(props: ProjectDefinitionsPanelProps) {
                 </p>
               )}
               <label className="block space-y-1 text-sm">
-                <span>{kind === 'variables' ? 'Purpose' : 'Description'}</span>
+                <span>{kind === 'variables' ? 'Purpose' : 'Tool description'}</span>
                 <textarea
                   required
                   rows={2}
@@ -280,20 +282,18 @@ export function ProjectDefinitionsPanel(props: ProjectDefinitionsPanelProps) {
                   </LinkedDetails>
                 </>
               ) : (
-                <label className="block space-y-1 text-sm">
-                  <span>Input JSON Schema</span>
-                  <textarea
-                    required
-                    rows={8}
-                    spellCheck={false}
-                    className={`${fieldClass} font-mono`}
-                    value={editor.schema}
-                    onChange={(event) => change({ schema: event.target.value })}
-                  />
-                  <span className="block text-xs text-muted-foreground">
-                    Describe the input fields the tool accepts as a JSON object.
-                  </span>
-                </label>
+                <JsonSchemaEditor
+                  key={state.editorSession}
+                  axis="Input"
+                  tool
+                  filename={`${editor.name.trim() || 'tool'}.schema.json`}
+                  schema={editor.schema}
+                  error={editor.schemaError}
+                  problem={state.schemaProblem}
+                  onChange={(schema) => change({ schema })}
+                  onError={(schemaError) => change({ schemaError })}
+                  onPendingChange={(schemaPending) => change({ schemaPending })}
+                />
               )}
             </fieldset>
           </form>
@@ -399,7 +399,7 @@ export function ProjectDefinitionsPanel(props: ProjectDefinitionsPanelProps) {
             type="submit"
             form="project-definition-editor"
             className={primary}
-            disabled={state.busy || !!duplicateTool}
+            disabled={state.busy || !!duplicateTool || state.schemaBlocked}
           >
             Save {singular}
           </button>

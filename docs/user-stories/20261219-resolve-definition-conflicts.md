@@ -10,6 +10,10 @@ As an author, I want to reuse an imported collection while keeping deliberate lo
   definitions, **then** the local value survives and the new name is added.
 - **Given** an edited definition, **when** saving fails, **then** my pending changes are available for
   correction or retry.
+- **Given** a discovered MCP tool, **when** I use its definition and edit the input schema,
+  **then** saving creates a local copy and leaves the server definition unchanged.
+- **Given** a linked tool, **when** I export its input schema, **then** I receive the discovered
+  schema and keep the link without invoking the tool.
 
 **Requirement** [Project definitions](../prd/20261219-shared-definitions.md).
 
@@ -21,3 +25,4 @@ As an author, I want to reuse an imported collection while keeping deliberate lo
 ## Verified by
 
 - [src/prompt-repo/ProjectDefinitionsPanel.test.tsx](../../src/prompt-repo/ProjectDefinitionsPanel.test.tsx)
+- [MCP import and schema export](../../tests/e2e/mcp-tools.spec.ts)

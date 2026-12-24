@@ -7,13 +7,20 @@ import {
   type PromptSectionDesign,
   validatePromptDesign,
 } from '@prompt-studio/prompts';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CloseButton } from '../components/CloseButton';
-import { designIssueMessages, designScope, verifyDesignSample, workflowProblems } from '../design/design-scope';
+import {
+  designIssueMessages,
+  designScope,
+  updateDesignScope,
+  verifyDesignSample,
+  workflowProblems,
+} from '../design/design-scope';
 import { withSectionDesign } from '../design/section-metadata';
 import { ShortcutControl } from '../shortcuts/ShortcutControl';
 import { PromptContractDetails } from './PromptContractDetails';
-import { type JsonSchemaValue, parseJsonSchema, schemaError } from './PromptDesignSchemaEditor';
+import type { Schema } from '../schema-editor/schema-operations';
+import { schemaProblem } from '../schema-editor/schema-problem';
 import { PromptDesignTools } from './PromptDesignTools';
 
 const FIELD = 'w-full rounded-md border border-input bg-background px-2 py-1.5 text-xs';
@@ -44,7 +51,8 @@ export function PromptDesignPanel({
 }: PromptDesignPanelProps): React.JSX.Element {
   const [draft, setDraft] = useState(() => pretty(withSectionDesign(design, sectionId)));
   const [savedDraft, setSavedDraft] = useState(() => pretty(withSectionDesign(design, sectionId)));
-  const [schemaDrafts, setSchemaDrafts] = useState<Partial<Record<'input' | 'output', string>>>({});
+  const [schemaErrors, setSchemaErrors] = useState<Partial<Record<'input' | 'output', string | null>>>({});
+  const [pendingSchemas, setPendingSchemas] = useState<Partial<Record<'input' | 'output', boolean>>>({});
   const [sample, setSample] = useState('');
   const [sampleAxis, setSampleAxis] = useState<'input' | 'output'>(
     useInitialLink('sampleAxis') === 'input' ? 'input' : 'output',
@@ -58,35 +66,20 @@ export function PromptDesignPanel({
     const next = pretty(withSectionDesign(design, sectionId));
     setDraft(next);
     setSavedDraft(next);
-    setSchemaDrafts({});
+    setSchemaErrors({});
+    setPendingSchemas({});
+    setVerifiedSampleAxis(null);
+    setMessage(null);
   }, [design, sectionId]);
-  const dirty = draft !== savedDraft || Object.keys(schemaDrafts).length > 0;
+  const unfinishedSchema = !!(schemaErrors.input || schemaErrors.output);
+  const pendingSchema = !!(pendingSchemas.input || pendingSchemas.output);
+  const dirty = draft !== savedDraft || unfinishedSchema || pendingSchema;
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
-  const invalidSchema = Object.values(schemaDrafts).some((value) => schemaError(value) !== null);
-
   function parsed(): PromptDesign | null {
     try {
-      const current = parsePromptDesign(draft);
-      const apply = <T extends Pick<PromptSectionDesign, 'input' | 'output'>>(scope: T): T => {
-        let next = scope;
-        for (const axis of ['input', 'output'] as const) {
-          const raw = schemaDrafts[axis];
-          if (raw !== undefined && scope[axis].kind === 'json') {
-            next = { ...next, [axis]: { ...scope[axis], jsonSchema: parseJsonSchema(raw) } };
-          }
-        }
-        return next;
-      };
-      return sectionId
-        ? {
-            ...current,
-            sectionDesigns: current.sectionDesigns.map((section) =>
-              section.sectionId === sectionId ? apply(section) : section,
-            ),
-          }
-        : apply(current);
+      return parsePromptDesign(draft);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : String(error));
       return null;
@@ -94,6 +87,7 @@ export function PromptDesignPanel({
   }
 
   function replaceContract(axis: 'input' | 'output', value: string): void {
+    setVerifiedSampleAxis(null);
     const current = parsed();
     if (!current) return;
     const scope = sectionId ? current.sectionDesigns.find((section) => section.sectionId === sectionId) : current;
@@ -141,24 +135,16 @@ export function PromptDesignPanel({
     );
   }
 
-  function replaceJsonSchema(axis: 'input' | 'output', jsonSchema: JsonSchemaValue): void {
+  function replaceJsonSchema(axis: 'input' | 'output', jsonSchema: Schema, examples?: readonly JsonValue[]): void {
+    const current = parsed();
+    if (!current) return;
+    const next = updateDesignScope(current, sectionId, (scope) => ({
+      ...scope,
+      [axis]: { ...scope[axis], jsonSchema, ...(examples ? { examples } : {}) },
+    }));
+    setDraft(pretty(next));
+    setMessage(null);
     setVerifiedSampleAxis(null);
-    updateDesign((prompt) => {
-      const updateScope = (current: PromptSectionDesign): PromptSectionDesign => {
-        const contract = current[axis];
-        return contract.kind === 'json' ? { ...current, [axis]: { ...contract, jsonSchema } } : current;
-      };
-      if (sectionId) {
-        return {
-          ...prompt,
-          sectionDesigns: prompt.sectionDesigns.map((section) =>
-            section.sectionId === sectionId ? updateScope(section) : section,
-          ),
-        };
-      }
-      const contract = prompt[axis];
-      return contract.kind === 'json' ? { ...prompt, [axis]: { ...contract, jsonSchema } } : prompt;
-    });
   }
 
   function replaceExamples(axis: 'input' | 'output', example: JsonValue): void {
@@ -202,8 +188,17 @@ export function PromptDesignPanel({
   function updateDesign(update: (current: PromptDesign) => PromptDesign): void {
     const current = parsed();
     if (!current) return;
-    setDraft(pretty({ ...update(current), version: current.version + 1 }));
-    setSchemaDrafts({});
+    const next = pretty({ ...update(current), version: current.version + 1 });
+    // An unparseable design unmounts both editors, losing any text that isn't in the design yet.
+    if (pendingSchema || unfinishedSchema) {
+      try {
+        parsePromptDesign(next);
+      } catch {
+        setMessage('Finish the schema edit before clearing required design fields.');
+        return;
+      }
+    }
+    setDraft(next);
     setMessage(null);
   }
 
@@ -243,7 +238,6 @@ export function PromptDesignPanel({
       const saved = pretty(current);
       setDraft(saved);
       setSavedDraft(saved);
-      setSchemaDrafts({});
       setMessage('Prompt design saved and ready.');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : String(error));
@@ -252,15 +246,24 @@ export function PromptDesignPanel({
     }
   }
 
-  const current = (() => {
+  const current = useMemo(() => {
     try {
       return parsePromptDesign(draft);
     } catch {
       return null;
     }
-  })();
-  const issues = current ? validatePromptDesign(current, text) : [];
+  }, [draft]);
   const scope = sectionId ? current?.sectionDesigns.find((section) => section.sectionId === sectionId) : current;
+
+  const schemaProblems = {
+    input: scope?.input.kind === 'json' ? schemaProblem(scope.input.jsonSchema) : null,
+    output: scope?.output.kind === 'json' && scope.output.jsonSchema ? schemaProblem(scope.output.jsonSchema) : null,
+  };
+  const invalidSchema = pendingSchema || unfinishedSchema || !!(schemaProblems.input || schemaProblems.output);
+  const issues = useMemo(
+    () => (current && !invalidSchema ? validatePromptDesign(current, text) : []),
+    [current, invalidSchema, text],
+  );
 
   return (
     <aside
@@ -310,13 +313,24 @@ export function PromptDesignPanel({
           <PromptContractDetails
             scope={scope}
             sectionId={sectionId}
-            schemaDrafts={schemaDrafts}
+            key={JSON.stringify([design.id, design.version, sectionId])}
+            sample={sample}
+            sampleAxis={sampleAxis}
+            pendingSchemas={pendingSchemas}
+            onPendingChange={(axis, pending) => {
+              setPendingSchemas((previous) => ({ ...previous, [axis]: pending }));
+              setMessage(null);
+              setVerifiedSampleAxis(null);
+            }}
+            schemaErrors={schemaErrors}
+            schemaProblems={schemaProblems}
             onDescriptionChange={replaceDescription}
             onContractChange={replaceContract}
-            onSchemaCommit={replaceJsonSchema}
+            onSchemaChange={replaceJsonSchema}
             onRequiredToolChange={replaceRequiredToolName}
-            onSchemaChange={(axis, value) => {
-              setSchemaDrafts((current) => ({ ...current, [axis]: value }));
+            onSchemaError={(axis, error) => {
+              setSchemaErrors((previous) => (previous[axis] === error ? previous : { ...previous, [axis]: error }));
+              setMessage(null);
               setVerifiedSampleAxis(null);
             }}
             onWorkflowChange={(workflow) =>
@@ -342,9 +356,11 @@ export function PromptDesignPanel({
               aria-label="Prompt design JSON"
               className={JSON_FIELD}
               rows={24}
+              readOnly={unfinishedSchema || pendingSchema}
               value={draft}
               onChange={(event) => {
                 setDraft(event.target.value);
+                setVerifiedSampleAxis(null);
                 setMessage(null);
               }}
             />
@@ -361,7 +377,11 @@ export function PromptDesignPanel({
                   aria-label="JSON contract to verify"
                   className={FIELD}
                   value={sampleAxis}
-                  onChange={(event) => setSampleAxis(event.target.value as 'input' | 'output')}
+                  onChange={(event) => {
+                    setSampleAxis(event.target.value as 'input' | 'output');
+                    setVerifiedSampleAxis(null);
+                    setMessage(null);
+                  }}
                 >
                   <option value="input">Input</option>
                   <option value="output">Output</option>
@@ -379,7 +399,12 @@ export function PromptDesignPanel({
               placeholder="Paste an actual model payload"
             />
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={testSample} className="rounded-md border border-input px-3 py-1.5 text-xs">
+              <button
+                type="button"
+                disabled={invalidSchema}
+                onClick={testSample}
+                className="rounded-md border border-input px-3 py-1.5 text-xs"
+              >
                 Verify sample
               </button>
               {verifiedSampleAxis && (
@@ -399,6 +424,10 @@ export function PromptDesignPanel({
           <h3 className="font-semibold">Readiness</h3>
           {!current ? (
             <p className="mt-1 text-destructive">The design JSON is invalid.</p>
+          ) : pendingSchema ? (
+            <p className="mt-1">Apply or cancel the schema preview before saving.</p>
+          ) : invalidSchema ? (
+            <p className="mt-1 text-destructive">Fix the JSON schema before saving.</p>
           ) : issues.length === 0 ? (
             <p className="mt-1 text-emerald-700 dark:text-emerald-300">
               Structurally ready. Mermaid syntax is previewed here and checked before saving.
@@ -406,7 +435,7 @@ export function PromptDesignPanel({
           ) : (
             <ul className="mt-1 list-disc space-y-1 pl-4 text-amber-700 dark:text-amber-300">
               {issues.map((issue) => (
-                <li key={`${issue.code}-${issue.subject ?? issue.message}`}>{issue.message}</li>
+                <li key={`${issue.code}-${issue.subject}-${issue.message}`}>{issue.message}</li>
               ))}
             </ul>
           )}
@@ -441,11 +470,13 @@ export function PromptDesignPanel({
         <p className="text-xs text-muted-foreground">
           {!current
             ? 'Invalid design JSON'
-            : invalidSchema
-              ? 'Check the JSON schema'
-              : issues.length
-                ? `${issues.length} readiness issues to review`
-                : 'Structurally ready'}{' '}
+            : pendingSchema
+              ? 'Schema review in progress'
+              : invalidSchema
+                ? 'Check the JSON schema'
+                : issues.length
+                  ? `${issues.length} readiness issues to review`
+                  : 'Structurally ready'}{' '}
           · {dirty ? 'Unsaved changes' : 'Saved version'} · Ctrl / ⌘ + S
         </p>
         {message && (

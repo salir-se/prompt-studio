@@ -1,5 +1,6 @@
 import { buildToolDirectory } from '../catalog/tool-directory';
 import type { LocalProjectTool, ProjectTool } from '../prompt-repo/project-definitions';
+import { ToolInputSchema } from './ToolInputSchema';
 import { resolveLinkedTool } from './resolve-linked-tool';
 import { useMcpCatalog } from './use-mcp-catalog';
 
@@ -8,12 +9,7 @@ function Definition({ title, tool }: { title: string; tool: LocalProjectTool }) 
     <section className="grid min-w-0 gap-2 rounded-lg border p-3">
       <h3 className="text-sm font-semibold">{title}</h3>
       <p className="whitespace-pre-wrap text-sm">{tool.description}</p>
-      <details>
-        <summary className="cursor-pointer text-xs font-medium">Input schema</summary>
-        <pre className="mt-2 whitespace-pre-wrap rounded-md bg-muted p-3 text-xs">
-          {JSON.stringify(tool.inputSchema, null, 2)}
-        </pre>
-      </details>
+      <ToolInputSchema tool={tool} />
     </section>
   );
 }

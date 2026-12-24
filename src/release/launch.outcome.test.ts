@@ -195,7 +195,11 @@ describe('prompt-studio with no arguments', () => {
       await browserPage.getByRole('button', { name: 'Tools', exact: true }).click();
       await browserPage.getByRole('button', { name: 'Add tool', exact: true }).click();
       await browserPage.getByLabel('Name', { exact: true }).fill('lookup_company');
-      await browserPage.getByLabel('Description', { exact: true }).fill('Find company information');
+      await browserPage.getByLabel('Tool description', { exact: true }).fill('Find company information');
+      await browserPage
+        .getByRole('region', { name: 'Input schema editor' })
+        .getByRole('button', { name: 'JSON', exact: true })
+        .click();
       await browserPage
         .getByRole('textbox', { name: /Input JSON Schema/ })
         .fill('{"type":"object","properties":{"company":{"type":"string"}},"required":["company"]}');
