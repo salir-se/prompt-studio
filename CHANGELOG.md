@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-24
+
 ### Added
 
 - [Edit JSON schemas in Design and Project Tools](docs/user-guide.md#project-workflow). Infer a contract from samples, edit nested fields on the canvas and check examples as you work. Import or export a schema and inspect schemas from MCP tools.
